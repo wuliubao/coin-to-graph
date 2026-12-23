@@ -4,7 +4,7 @@ Dec 23, 2026
 
 一套机器学习基础的交互课，做给没学过的人看。18 层主线、1 个汇总层、10 条支线，每一层只回答一个问题，只多一两个零件。主角只有两个：一枚硬币，和 342 只真的企鹅。
 
-内容范围参照王天一的《人工智能基础课》和《机器学习 40 讲》，讲法、画面、例子和代码是重新写的。“用一条式子把整门课串起来”这个想法也来自他的课。
+内容范围参照王天一的《人工智能基础课》和《机器学习 40 讲》，讲法、画面、例子和代码是重新写的。“用一条式子把整门课串起来”这个想法也来自他的课。哪一层对应哪几讲，见最后的[和两门课对照](#和两门课对照)。
 
 ## 总纲：两行代码，两条线，一个谜
 
@@ -34,44 +34,44 @@ b = 先验 * 似然;  b = b / b.sum()               # 第二行：改主意
 
 第一段学怎么猜、猜得准不准；第二段把直线改一改；第三段把不确定画成图。
 
-| 层 | 名字 | 要回答的问题 | 新零件 | 状态 |
-| --- | --- | --- | --- | --- |
-| 第0层 | 一枚硬币 | 抛 10 次出 7 次正面，它偏不偏？ | 似然、先验、后验、分母 | 做好了 |
-| 第1层 | 一条直线 | 鳍长多 1 毫米，体重多几克？ | 最小二乘的两种看法：投影、最大似然 | 做好了 |
-| 第2层 | 弯过头 | 线越弯贴得越紧，是不是越好？ | 换 Φ；偏差和方差；交叉验证 | |
-| 第3层 | 拴住它 | 不减零件，怎么让它别乱弯？ | 加 λ：岭、LASSO，就是先验 | |
-| 第4层 | 画一条分界线 | 看体重和嘴厚，是雄是雌？ | 换 y 和 K：逻辑回归、泊松回归 | |
-| 第5层 | 反过来猜 | 每种企鹅长什么样，新来的更像谁？ | 每类一座山：LDA、朴素贝叶斯 | |
-| 第6层 | 判错分两种 | 准确率 90%，够不够好？ | 混淆矩阵、阈值、ROC | |
-| 第7层 | 最宽的路 | 能分开的线有无数条，选哪条？ | 间隔、支持向量、合页损失 | |
-| 第8层 | 只问附近的 | 不要一条管全局的线，行不行？ | 换 K：近邻、核；统一单位 | |
-| 第9层 | 一刀一刀切 | 只问几个是非题，能不能分清？ | 熵、分裂、剪枝 | |
-| 第10层 | 一群人投票 | 一棵树不靠谱，一百棵呢？ | 抽样再平均；盯着错的补 | |
-| 第11层 | 少留几个方向 | 四个尺寸压成两个，还认得出来吗？ | 主成分、流形 | |
-| 第12层 | 混在一起的几群 | 标签全撕掉，还能分出来吗？ | 隐变量、责任、EM | |
-| 第13层 | 画成图 | 灯亮着，没听见狗叫，家里有没有人？ | 有向图、条件独立、变量消除 | |
-| 第14层 | 没有箭头的图 | 只知道邻居差不多，怎么办？ | 势、分母 Z | |
-| 第15层 | 分母算不动 | 总和算不出来，后验还能用吗？ | 抽样、变分 | |
-| 第16层 | 会动的图 | 雾里的企鹅走到哪了？ | 隐马尔可夫、卡尔曼、粒子滤波 | |
-| 第17层 | 一整条曲线 | 不选形状，直接信“所有曲线”？ | 高斯过程，两行代码合上 | |
-| 汇总层 | 一张地图 | 这么多方法，哪个是哪个换来的？ | 四个旋钮、两派对照、同场比一遍、选型图 | |
+| 层 | 名字 | 要回答的问题 | 新零件 | 两门课里对应的讲 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| 第0层 | 一枚硬币 | 抛 10 次出 7 次正面，它偏不偏？ | 似然、先验、后验、分母 | 基础课 02、03；40 讲 01、02、04 | 做好了 |
+| 第1层 | 一条直线 | 鳍长多 1 毫米，体重多几克？ | 最小二乘的两种看法：投影、最大似然 | 基础课 01、03、08；40 讲 11 | 做好了 |
+| 第2层 | 弯过头 | 线越弯贴得越紧，是不是越好？ | 换 Φ；偏差和方差；交叉验证 | 基础课 07；40 讲 03、06、07、21 | |
+| 第3层 | 拴住它 | 不减零件，怎么让它别乱弯？ | 加 λ：岭、LASSO，就是先验 | 基础课 04、08、15、24；40 讲 02、12 | |
+| 第4层 | 画一条分界线 | 看体重和嘴厚，是雄是雌？ | 换 y 和 K：逻辑回归、泊松回归 | 基础课 04、10；40 讲 15、16 | |
+| 第5层 | 反过来猜 | 每种企鹅长什么样，新来的更像谁？ | 每类一座山：LDA、朴素贝叶斯 | 基础课 09；40 讲 05、10、15、28 | |
+| 第6层 | 判错分两种 | 准确率 90%，够不够好？ | 混淆矩阵、阈值、ROC | 40 讲 08 | |
+| 第7层 | 最宽的路 | 能分开的线有无数条，选哪条？ | 间隔、支持向量、合页损失 | 基础课 12、17；40 讲 04、17、18、22 | |
+| 第8层 | 只问附近的 | 不要一条管全局的线，行不行？ | 换 K：近邻、核；统一单位 | 基础课 12、19；40 讲 05、10、18、19 | |
+| 第9层 | 一刀一刀切 | 只问几个是非题，能不能分清？ | 熵、分裂、剪枝 | 基础课 05、11；40 讲 25 | |
+| 第10层 | 一群人投票 | 一棵树不靠谱，一百棵呢？ | 抽样再平均；盯着错的补 | 基础课 13；40 讲 26、27 | |
+| 第11层 | 少留几个方向 | 四个尺寸压成两个，还认得出来吗？ | 主成分、流形 | 基础课 01、15、20；40 讲 13、14 | |
+| 第12层 | 混在一起的几群 | 标签全撕掉，还能分出来吗？ | 隐变量、责任、EM | 基础课 14；40 讲 20、39 | |
+| 第13层 | 画成图 | 灯亮着，没听见狗叫，家里有没有人？ | 有向图、条件独立、变量消除 | 基础课 33；40 讲 29、35、38 | |
+| 第14层 | 没有箭头的图 | 只知道邻居差不多，怎么办？ | 势、分母 Z | 40 讲 30、38 | |
+| 第15层 | 分母算不动 | 总和算不出来，后验还能用吗？ | 抽样、变分 | 基础课 04、05、28；40 讲 36、37 | |
+| 第16层 | 会动的图 | 雾里的企鹅走到哪了？ | 隐马尔可夫、卡尔曼、粒子滤波 | 基础课 38；40 讲 33、34 | |
+| 第17层 | 一整条曲线 | 不选形状，直接信“所有曲线”？ | 高斯过程，两行代码合上 | 40 讲 31、32 | |
+| 汇总层 | 一张地图 | 这么多方法，哪个是哪个换来的？ | 四个旋钮、两派对照、同场比一遍、选型图 | 基础课 直播回顾；40 讲 06、两篇总结课 | |
 
 先做第1层和第0层当样板，一条线一个；再做第2到6层，然后按编号往下。想先看概率图，可以从第6层跳到第12层，回头再补。想快点走一遍，有一条近路：0、1、2、3、5、8、12、13、14、15、17。
 
 支线可以穿插着做：
 
-| 支线 | 内容 | 接在 |
-| --- | --- | --- |
-| 下山的几种走法 | 梯度下降、动量、Nesterov、Adam、牛顿法一起下山：窄谷里来回撞，马鞍面上停住 | 第3层后 |
-| 会看图的网络 | 卷积就是拿一枚小图章到处比一比；从 AlexNet 到残差网络 | 第11层后 |
-| 会造样本的网络 | 自编码器、变分自编码器、对抗网络；接着用第15层的“拿一座简单的山去贴” | 第15层后 |
-| 有记性的网络 | 循环网络和 LSTM 的三道门；和隐马尔可夫对着看 | 第16层后 |
-| 样本少怎么办 | 迁移、微调、原型网络：每类取个平均，新来的找最近的 | 第8层后 |
-| 打开黑箱 | 蒸馏、显著图、LIME、类激活图：同一个答案，四种解释 | 第10层后 |
-| 让机器自己调 | 挨个试、随机试、贝叶斯优化，给同样多次机会，比谁先找到山顶 | 第17层后 |
-| 图也能学出来 | 只给数据，反推箭头怎么画 | 第13层后 |
-| 规则和知识 | 规则系统、知识图谱：在图上一步步推出一条没写过的关系 | 第13层后 |
-| 蚁群 | 石板路上的蚂蚁靠气味找到近路，整页只用 mvworld | 随时 |
+| 支线 | 内容 | 两门课里对应的讲 | 接在 |
+| --- | --- | --- | --- |
+| 下山的几种走法 | 梯度下降、动量、Nesterov、Adam、牛顿法一起下山：窄谷里来回撞，马鞍面上停住 | 基础课 04、24、25 | 第3层后 |
+| 会看图的网络 | 卷积就是拿一枚小图章到处比一比；从 AlexNet 到残差网络 | 基础课 22、29、37 | 第11层后 |
+| 会造样本的网络 | 自编码器、变分自编码器、对抗网络；接着用第15层的“拿一座简单的山去贴” | 基础课 26、28、31；40 讲 24 | 第15层后 |
+| 有记性的网络 | 循环网络和 LSTM 的三道门；和隐马尔可夫对着看 | 基础课 30、32、40 | 第16层后 |
+| 样本少怎么办 | 迁移、微调、原型网络：每类取个平均，新来的找最近的 | 基础课 35；40 讲 迭代课 | 第8层后 |
+| 打开黑箱 | 蒸馏、显著图、LIME、类激活图：同一个答案，四种解释 | 40 讲 迭代课 | 第10层后 |
+| 让机器自己调 | 挨个试、随机试、贝叶斯优化，给同样多次机会，比谁先找到山顶 | 40 讲 09、迭代课 | 第17层后 |
+| 图也能学出来 | 只给数据，反推箭头怎么画 | 40 讲 40 | 第13层后 |
+| 规则和知识 | 规则系统、知识图谱：在图上一步步推出一条没写过的关系 | 基础课 06、36 | 第13层后 |
+| 蚁群 | 石板路上的蚂蚁靠气味找到近路，整页只用 mvworld | 基础课 34 | 随时 |
 
 全连接网络和反向传播在[从 y = kx + b 到 Transformer](https://github.com/wuliubao/kxb-to-transformer) 里做过，强化学习在[从多臂老虎机到 RLHF](https://github.com/wuliubao/bandit-to-rlhf) 里做过，这里不重做。三套课各自讲得完整，不要求先看过哪一套。
 
@@ -85,7 +85,7 @@ b = 先验 * 似然;  b = b / b.sum()               # 第二行：改主意
 6. **三个小实验。** 点一下就跑，每个演示一个现象，有自己的说明。
 7. **这些零件后面去哪了。** 指向后面哪一层还会用到。
 8. **容易想错的地方。** 常见的误会，还有在这份数据上不成立的说法。
-9. **路线。** 做好的可以点过去。
+9. **路线。** 做好的可以点过去；小字是两门课里对应的讲，完整的对照在首页。
 
 画面上有几条约定：
 
@@ -188,6 +188,8 @@ b = 先验 * 似然;  b = b / b.sum()               # 第二行：改主意
 
 ## 第0层 一枚硬币
 
+**两门课里：** 基础课 [02 概率论](https://time.geekbang.org/column/article/1341)、[03 数理统计](https://time.geekbang.org/column/article/1498)；40 讲 [01 频率视角下的机器学习](https://time.geekbang.org/column/article/8530)、[02 贝叶斯视角下的机器学习](https://time.geekbang.org/column/article/8652)、[04 计算学习理论](https://time.geekbang.org/column/article/8837)。
+
 **问题：** 抛 10 次出了 7 次正面，这枚硬币偏不偏，有几分把握？
 
 **新零件：** 似然、先验、后验、分母，也就是第二行代码本身。
@@ -238,6 +240,8 @@ b = 先验 * 似然;  b = b / b.sum()     # 41 格，一格是一种可能的偏
 
 ## 第1层 一条直线
 
+**两门课里：** 基础课 [01 线性代数](https://time.geekbang.org/column/article/1340)、[03 数理统计](https://time.geekbang.org/column/article/1498)、[08 线性回归](https://time.geekbang.org/column/article/1865)；40 讲 [11 基础线性回归：一元与多元](https://time.geekbang.org/column/article/9789)。
+
 **问题：** 鳍长多 1 毫米，体重多几克？
 
 **新零件：** 第一行代码本身，K 全是 1，λ 是 0。
@@ -276,6 +280,8 @@ w = solve(Φ.T @ Φ, Φ.T @ y)     # Φ 两列：全是 1 的一列，和鳍长
 **往后看。** Φ 在第2层加几列，λ 在第3层大于 0，K 在第4、8层给每只企鹅不同的分量，y 在第4、10层换成别的。
 
 ## 第2层 弯过头
+
+**两门课里：** 基础课 [07 机器学习概论](https://time.geekbang.org/column/article/1669)；40 讲 [03 学什么与怎么学](https://time.geekbang.org/column/article/8666)、[06 模型的设计准则](https://time.geekbang.org/column/article/8853)、[07 模型的验证方法](https://time.geekbang.org/column/article/9295)、[21 基函数扩展：属性的非线性化](https://time.geekbang.org/column/article/11268)。
 
 **问题：** 线越弯，贴得越紧，是不是越好？
 
@@ -320,6 +326,8 @@ w = solve(Φ.T @ Φ, Φ.T @ y)     # Φ 两列：全是 1 的一列，和鳍长
 
 ## 第3层 拴住它
 
+**两门课里：** 基础课 [04 最优化方法](https://time.geekbang.org/column/article/1507)、[08 线性回归](https://time.geekbang.org/column/article/1865)、[15 降维学习](https://time.geekbang.org/column/article/2197)、[24 深度学习中的正则化](https://time.geekbang.org/column/article/2875)；40 讲 [02 贝叶斯视角下的机器学习](https://time.geekbang.org/column/article/8652)、[12 正则化处理：收缩方法与边际化](https://time.geekbang.org/column/article/9794)。
+
 **问题：** 不减零件，怎么让它别乱弯？
 
 **新零件：** λ。先当约束讲，后来发现它就是先验。
@@ -355,6 +363,8 @@ w = solve(Φ.T @ Φ + λ * I, Φ.T @ y)     # 对角线加一点
 - 看分母挑出来的 λ 是 5.2，交叉验证挑的是 1.0，两个都能用，没有唯一的答案。
 
 ## 第4层 画一条分界线
+
+**两门课里：** 基础课 [04 最优化方法](https://time.geekbang.org/column/article/1507)、[10 逻辑回归](https://time.geekbang.org/column/article/1867)；40 讲 [15 从回归到分类：联系函数与降维](https://time.geekbang.org/column/article/10245)、[16 建模非正态分布：广义线性模型](https://time.geekbang.org/column/article/10636)。
 
 **问题：** 只量体重和嘴厚，怎么猜雌雄？
 
@@ -392,6 +402,8 @@ w = solve(Φ.T @ K @ Φ, Φ.T @ K @ z)     # 解七八遍就不动了
 - 为什么两个没用的合起来有用：品种藏在后面。金图重而嘴薄，另两种轻而嘴厚，只看一个尺寸，分不清是品种不同还是雌雄不同。
 
 ## 第5层 反过来猜
+
+**两门课里：** 基础课 [09 朴素贝叶斯方法](https://time.geekbang.org/column/article/1866)；40 讲 [05 模型的分类方式](https://time.geekbang.org/column/article/8852)、[10 特征预处理](https://time.geekbang.org/column/article/9762)、[15 从回归到分类：联系函数与降维](https://time.geekbang.org/column/article/10245)、[28 最简单的概率图：朴素贝叶斯](https://time.geekbang.org/column/article/12844)。
 
 **问题：** 不画分界线，先弄清每种企鹅长什么样，新来的更像谁？
 
@@ -435,6 +447,8 @@ b = 各品种的比例 * 三座山在它脚下的高度;  b = b / b.sum()
 
 ## 第6层 判错分两种
 
+**两门课里：** 40 讲 [08 模型的评估指标](https://time.geekbang.org/column/article/9434)。
+
 **问题：** 准确率 90%，够不够好？
 
 **新零件：** 混淆矩阵、阈值、ROC 曲线、AUC。两行代码都不动，这一层是尺子。
@@ -465,6 +479,8 @@ b = 各品种的比例 * 三座山在它脚下的高度;  b = b / b.sum()
 - 查准率还跟着比例走：同一把尺子，换一群企鹅，数就变了。ROC 不会。
 
 ## 第7层 最宽的路
+
+**两门课里：** 基础课 [12 支持向量机](https://time.geekbang.org/column/article/2028)、[17 神经元与感知器](https://time.geekbang.org/column/article/2444)；40 讲 [04 计算学习理论](https://time.geekbang.org/column/article/8837)、[17 几何角度看分类：支持向量机](https://time.geekbang.org/column/article/10640)、[18 从全局到局部：核技巧](https://time.geekbang.org/column/article/10644)、[22 自适应的基函数：神经网络](https://time.geekbang.org/column/article/11693)。
 
 **问题：** 能把两群企鹅分开的线有无数条，选哪条？
 
@@ -499,6 +515,8 @@ b = 各品种的比例 * 三座山在它脚下的高度;  b = b / b.sum()
 - 分对了、但离边界太近的，也要罚。
 
 ## 第8层 只问附近的
+
+**两门课里：** 基础课 [12 支持向量机](https://time.geekbang.org/column/article/2028)、[19 径向基函数神经网络](https://time.geekbang.org/column/article/2447)；40 讲 [05 模型的分类方式](https://time.geekbang.org/column/article/8852)、[10 特征预处理](https://time.geekbang.org/column/article/9762)、[18 从全局到局部：核技巧](https://time.geekbang.org/column/article/10644)、[19 非参数化的局部模型：K近邻](https://time.geekbang.org/column/article/11216)。
 
 **问题：** 不要一条管全局的线，只看附近的几只，行不行？
 
@@ -536,6 +554,8 @@ a = solve(Φ @ Φ.T + λ * I, y)                 # 翻个身：只需要两两�
 - 统一单位也是一种主张：等于认定每个尺寸一样要紧。
 
 ## 第9层 一刀一刀切
+
+**两门课里：** 基础课 [05 信息论](https://time.geekbang.org/column/article/1573)、[11 决策树](https://time.geekbang.org/column/article/2008)；40 讲 [25 基于特征的区域划分：树模型](https://time.geekbang.org/column/article/12258)。
 
 **问题：** 只问几个是非题，能不能分清？
 
@@ -577,6 +597,8 @@ H = -\sum_c p_c \log_2 p_c,\qquad \text{省下} = H_{\text{切之前}} - \sum_{\
 
 ## 第10层 一群人投票
 
+**两门课里：** 基础课 [13 集成学习](https://time.geekbang.org/column/article/2030)；40 讲 [26 集成化处理：Boosting与Bagging](https://time.geekbang.org/column/article/12263)、[27 万能模型：梯度提升与随机森林](https://time.geekbang.org/column/article/12265)。
+
 **问题：** 一棵树不靠谱，一百棵呢？
 
 **新零件：** 抽样再平均；盯着错的补。
@@ -612,6 +634,8 @@ K = 判错的加大，判对的减小    # AdaBoost：K 每轮重分
 - 352、348、347 克差得太少，分不出高下。
 
 ## 第11层 少留几个方向
+
+**两门课里：** 基础课 [01 线性代数](https://time.geekbang.org/column/article/1340)、[15 降维学习](https://time.geekbang.org/column/article/2197)、[20 自组织特征映射](https://time.geekbang.org/column/article/2643)；40 讲 [13 线性降维：主成分的使用](https://time.geekbang.org/column/article/10160)、[14 非线性降维：流形学习](https://time.geekbang.org/column/article/10166)。
 
 **问题：** 四个尺寸压成两个，还认得出谁是谁吗？
 
@@ -650,6 +674,8 @@ v = Φ.T @ Φ @ v;  v = v / norm(v)     # 反复乘，8 遍就转到第一主成
 
 ## 第12层 混在一起的几群
 
+**两门课里：** 基础课 [14 聚类分析](https://time.geekbang.org/column/article/2196)；40 讲 [20 基于距离的学习：聚类与度量学习](https://time.geekbang.org/column/article/11259)、[39 隐变量下的参数学习：EM方法与混合模型](https://time.geekbang.org/column/article/14333)。
+
 **问题：** 把品种标签全撕掉，还能分出来吗？
 
 **新零件：** 隐变量、责任；EM，两行代码轮流跑。
@@ -687,6 +713,8 @@ r = 比例 * 山的高度;  r = r / r.sum(1, keepdims=True)   # 第二行：像�
 
 ## 第13层 画成图
 
+**两门课里：** 基础课 [33 概率图模型](https://time.geekbang.org/column/article/3646)；40 讲 [29 有向图模型：贝叶斯网络](https://time.geekbang.org/column/article/12845)、[35 精确推断：变量消除及其拓展](https://time.geekbang.org/column/article/13754)、[38 完备数据下的参数学习：有向图与无向图](https://time.geekbang.org/column/article/14329)。
+
 **问题：** 晚上到家没带钥匙，门口灯亮着，没听见狗叫，家里有没有人？
 
 **新零件：** 有向图、条件独立、变量消除。
@@ -722,6 +750,8 @@ p(x_1,\dots,x_n) = \prod_i p(x_i \mid x_i \text{ 的父节点})
 
 ## 第14层 没有箭头的图
 
+**两门课里：** 40 讲 [30 无向图模型：马尔可夫随机场](https://time.geekbang.org/column/article/13211)、[38 完备数据下的参数学习：有向图与无向图](https://time.geekbang.org/column/article/14329)。
+
 **问题：** 只知道邻居之间差不多，说不出谁影响谁，怎么办？
 
 **新零件：** 势、分母 Z。
@@ -756,6 +786,8 @@ p(x) = \frac1Z \prod_{\text{相邻的 } i,j} \phi_{ij}(x_i,x_j),\qquad Z = \sum_
 - 桥上的数不是概率，不用加起来等于 1，单看一座桥也说不出谁更可能。
 
 ## 第15层 分母算不动
+
+**两门课里：** 基础课 [04 最优化方法](https://time.geekbang.org/column/article/1507)、[05 信息论](https://time.geekbang.org/column/article/1573)、[28 深度信念网络](https://time.geekbang.org/column/article/3431)；40 讲 [36 确定近似推断：变分贝叶斯](https://time.geekbang.org/column/article/14220)、[37 随机近似推断：MCMC](https://time.geekbang.org/column/article/14231)。
 
 **问题：** 总和算不出来，后验还能用吗？
 
@@ -801,6 +833,8 @@ if rand() < b[新] / b[旧]: 走过去      # 一除，分母约掉了
 
 ## 第16层 会动的图
 
+**两门课里：** 基础课 [38 语音处理](https://time.geekbang.org/column/article/4021)；40 讲 [33 序列化建模：隐马尔可夫模型](https://time.geekbang.org/column/article/13529)、[34 连续序列化模型：线性动态系统](https://time.geekbang.org/column/article/13606)。
+
 **问题：** 雾里的企鹅走到哪了？
 
 **新零件：** 先预测一步，再更新一步；卡尔曼增益；粒子。
@@ -843,6 +877,8 @@ b = b * 似然;  b = b / b.sum()         # 更新：还是第二行
 
 ## 第17层 一整条曲线
 
+**两门课里：** 40 讲 [31 建模连续分布：高斯网络](https://time.geekbang.org/column/article/13213)、[32 从有限到无限：高斯过程](https://time.geekbang.org/column/article/13218)。
+
 **问题：** 不选直线还是曲线，能不能直接说“所有曲线里，我信哪些”？
 
 **新零件：** 高斯的条件分布；高斯过程。两行代码在这里合上。
@@ -878,3 +914,108 @@ b = b * 似然;  b = b / b.sum()         # 更新：还是第二行
 - 12 只企鹅、鳍长猜体重，它差 438 克，比直线的 418 克还差一点。
 - 95% 的带子实际只盖住 89%：核多宽也是用这 12 只挑的，这份不确定没算进去。
 - 每次要解一个 n 元方程组，数据上千就慢。
+
+## 和两门课对照
+
+两门课都是王天一在极客时间的付费课程，点标题打开原文。首页上有同样的一份，可以来回跳。数据在 `pgviz/courses.js`，首页、每一页的路线和这里都从它来。
+
+### 人工智能基础课
+
+[课程主页](https://time.geekbang.org/column/intro/100003101)，59 篇。其余 18 篇是开篇词、书单、复习课、闲话、故事、预告、新书、结课和测试，没有单独对应的层。
+
+| 章 | 讲 | 标题 | 对应 |
+| --- | --- | --- | --- |
+| 数学基础 | 01 | [九层之台，起于累土：线性代数](https://time.geekbang.org/column/article/1340) | 第1层、第11层 |
+|  | 02 | [月有阴晴圆缺，此事古难全：概率论](https://time.geekbang.org/column/article/1341) | 第0层 |
+|  | 03 | [窥一斑而知全豹：数理统计](https://time.geekbang.org/column/article/1498) | 第0层、第1层 |
+|  | 04 | [不畏浮云遮望眼：最优化方法](https://time.geekbang.org/column/article/1507) | 第3层、第4层、第15层、支线：下山的几种走法 |
+|  | 05 | [万物皆数，信息亦然：信息论](https://time.geekbang.org/column/article/1573) | 第9层、第15层 |
+|  | 06 | [明日黄花迹难寻：形式逻辑](https://time.geekbang.org/column/article/1639) | 支线：规则和知识 |
+| 机器学习 | 07 | [数山有路，学海无涯：机器学习概论](https://time.geekbang.org/column/article/1669) | 第2层 |
+|  | 08 | [简约而不简单：线性回归](https://time.geekbang.org/column/article/1865) | 第1层、第3层 |
+|  | 09 | [大道至简：朴素贝叶斯方法](https://time.geekbang.org/column/article/1866) | 第5层 |
+|  | 10 | [衍化至繁：逻辑回归](https://time.geekbang.org/column/article/1867) | 第4层 |
+|  | 11 | [步步为营，有章可循：决策树](https://time.geekbang.org/column/article/2008) | 第9层 |
+|  | 12 | [穷则变，变则通：支持向量机](https://time.geekbang.org/column/article/2028) | 第7层、第8层 |
+|  | 13 | [三个臭皮匠，赛过诸葛亮：集成学习](https://time.geekbang.org/column/article/2030) | 第10层 |
+|  | 14 | [物以类聚，人以群分：聚类分析](https://time.geekbang.org/column/article/2196) | 第12层 |
+|  | 15 | [好钢用在刀刃上：降维学习](https://time.geekbang.org/column/article/2197) | 第3层、第11层 |
+| 人工神经网络 | 16 | [道法自然，久藏玄冥：神经网络的生理学背景](https://time.geekbang.org/column/article/2208) | 没做：背景知识 |
+|  | 17 | [一个青年才俊的意外死亡：神经元与感知器](https://time.geekbang.org/column/article/2444) | 第7层、[从 y = kx + b 到 Transformer](https://github.com/wuliubao/kxb-to-transformer) |
+|  | 18 | [左手信号，右手误差：多层感知器](https://time.geekbang.org/column/article/2446) | [从 y = kx + b 到 Transformer](https://github.com/wuliubao/kxb-to-transformer) |
+|  | 19 | [各人自扫门前雪：径向基函数神经网络](https://time.geekbang.org/column/article/2447) | 第8层 |
+|  | 20 | [看不见的手：自组织特征映射](https://time.geekbang.org/column/article/2643) | 第11层 |
+|  | 21 | [水无至清，人莫至察：模糊神经网络](https://time.geekbang.org/column/article/2646) | 没做：现在用得少 |
+| 深度学习 | 22 | [空山鸣响，静水流深：深度学习概述](https://time.geekbang.org/column/article/2656) | 支线：会看图的网络 |
+|  | 23 | [前方有路，未来可期：深度前馈网络](https://time.geekbang.org/column/article/2874) | [从 y = kx + b 到 Transformer](https://github.com/wuliubao/kxb-to-transformer) |
+|  | 24 | [小树不修不直溜：深度学习中的正则化](https://time.geekbang.org/column/article/2875) | 第3层、支线：下山的几种走法 |
+|  | 25 | [玉不琢不成器：深度学习中的优化](https://time.geekbang.org/column/article/2876) | 支线：下山的几种走法 |
+|  | 26 | [空竹里的秘密：自编码器](https://time.geekbang.org/column/article/3287) | 支线：会造样本的网络 |
+|  | 27 | [困知勉行者勇：深度强化学习](https://time.geekbang.org/column/article/3429) | [从多臂老虎机到 RLHF](https://github.com/wuliubao/bandit-to-rlhf) |
+| 深度学习框架下的神经网络 | 28 | [枯木逢春：深度信念网络](https://time.geekbang.org/column/article/3431) | 第15层、支线：会造样本的网络 |
+|  | 29 | [见微知著：卷积神经网络](https://time.geekbang.org/column/article/3638) | 支线：会看图的网络 |
+|  | 30 | [昨日重现：循环神经网络](https://time.geekbang.org/column/article/3639) | 支线：有记性的网络 |
+|  | 31 | [左右互搏：生成式对抗网络](https://time.geekbang.org/column/article/3643) | 支线：会造样本的网络 |
+|  | 32 | [三重门：长短期记忆网络](https://time.geekbang.org/column/article/3644) | 支线：有记性的网络 |
+| 深度学习之外的人工智能 | 33 | [一图胜千言：概率图模型](https://time.geekbang.org/column/article/3646) | 第13层 |
+|  | 34 | [乌合之众的逆袭：集群智能](https://time.geekbang.org/column/article/3649) | 支线：蚁群 |
+|  | 35 | [授人以鱼不如授人以渔：迁移学习](https://time.geekbang.org/column/article/4009) | 支线：样本少怎么办 |
+|  | 36 | [滴水藏海：知识图谱](https://time.geekbang.org/column/article/4010) | 支线：规则和知识 |
+| 应用场景 | 37 | [你是我的眼：计算机视觉](https://time.geekbang.org/column/article/4020) | 支线：会看图的网络 |
+|  | 38 | [嘿, Siri：语音处理](https://time.geekbang.org/column/article/4021) | 第16层 |
+|  | 39 | [心有灵犀一点通：对话系统](https://time.geekbang.org/column/article/4022) | 没做：讲的是发展史 |
+|  | 40 | [数字巴别塔：机器翻译](https://time.geekbang.org/column/article/4023) | 支线：有记性的网络 |
+| 加餐 | 直播 | [机器学习必备的数学基础](https://time.geekbang.org/column/article/4955) | 汇总层 |
+
+### 机器学习 40 讲
+
+[课程主页](https://time.geekbang.org/column/intro/100008701)，51 篇。其余 5 篇是开篇词、更新说明、加餐、结课和测试，没有单独对应的层。
+
+| 章 | 讲 | 标题 | 对应 |
+| --- | --- | --- | --- |
+| 机器学习概观 | 01 | [频率视角下的机器学习](https://time.geekbang.org/column/article/8530) | 第0层 |
+|  | 02 | [贝叶斯视角下的机器学习](https://time.geekbang.org/column/article/8652) | 第0层、第3层 |
+|  | 03 | [学什么与怎么学](https://time.geekbang.org/column/article/8666) | 第2层 |
+|  | 04 | [计算学习理论](https://time.geekbang.org/column/article/8837) | 第0层、第7层 |
+|  | 05 | [模型的分类方式](https://time.geekbang.org/column/article/8852) | 第5层、第8层 |
+|  | 06 | [模型的设计准则](https://time.geekbang.org/column/article/8853) | 第2层、汇总层 |
+|  | 07 | [模型的验证方法](https://time.geekbang.org/column/article/9295) | 第2层 |
+|  | 08 | [模型的评估指标](https://time.geekbang.org/column/article/9434) | 第6层 |
+|  | 09 | [实验设计](https://time.geekbang.org/column/article/9435) | 支线：让机器自己调 |
+|  | 10 | [特征预处理](https://time.geekbang.org/column/article/9762) | 第5层、第8层 |
+| 统计机器学习模型 | 11 | [基础线性回归：一元与多元](https://time.geekbang.org/column/article/9789) | 第1层 |
+|  | 12 | [正则化处理：收缩方法与边际化](https://time.geekbang.org/column/article/9794) | 第3层 |
+|  | 13 | [线性降维：主成分的使用](https://time.geekbang.org/column/article/10160) | 第11层 |
+|  | 14 | [非线性降维：流形学习](https://time.geekbang.org/column/article/10166) | 第11层 |
+|  | 15 | [从回归到分类：联系函数与降维](https://time.geekbang.org/column/article/10245) | 第4层、第5层 |
+|  | 16 | [建模非正态分布：广义线性模型](https://time.geekbang.org/column/article/10636) | 第4层 |
+|  | 17 | [几何角度看分类：支持向量机](https://time.geekbang.org/column/article/10640) | 第7层 |
+|  | 18 | [从全局到局部：核技巧](https://time.geekbang.org/column/article/10644) | 第7层、第8层 |
+|  | 19 | [非参数化的局部模型：K近邻](https://time.geekbang.org/column/article/11216) | 第8层 |
+|  | 20 | [基于距离的学习：聚类与度量学习](https://time.geekbang.org/column/article/11259) | 第12层 |
+|  | 21 | [基函数扩展：属性的非线性化](https://time.geekbang.org/column/article/11268) | 第2层 |
+|  | 22 | [自适应的基函数：神经网络](https://time.geekbang.org/column/article/11693) | 第7层、[从 y = kx + b 到 Transformer](https://github.com/wuliubao/kxb-to-transformer) |
+|  | 23 | [层次化的神经网络：深度学习](https://time.geekbang.org/column/article/11720) | [从 y = kx + b 到 Transformer](https://github.com/wuliubao/kxb-to-transformer) |
+|  | 24 | [深度编解码：表示学习](https://time.geekbang.org/column/article/11743) | 支线：会造样本的网络 |
+|  | 25 | [基于特征的区域划分：树模型](https://time.geekbang.org/column/article/12258) | 第9层 |
+|  | 26 | [集成化处理：Boosting与Bagging](https://time.geekbang.org/column/article/12263) | 第10层 |
+|  | 27 | [万能模型：梯度提升与随机森林](https://time.geekbang.org/column/article/12265) | 第10层 |
+|  | 总结 | [机器学习的模型体系](https://time.geekbang.org/column/article/12268) | 汇总层 |
+| 概率图模型 | 28 | [最简单的概率图：朴素贝叶斯](https://time.geekbang.org/column/article/12844) | 第5层 |
+|  | 29 | [有向图模型：贝叶斯网络](https://time.geekbang.org/column/article/12845) | 第13层 |
+|  | 30 | [无向图模型：马尔可夫随机场](https://time.geekbang.org/column/article/13211) | 第14层 |
+|  | 31 | [建模连续分布：高斯网络](https://time.geekbang.org/column/article/13213) | 第17层 |
+|  | 32 | [从有限到无限：高斯过程](https://time.geekbang.org/column/article/13218) | 第17层 |
+|  | 33 | [序列化建模：隐马尔可夫模型](https://time.geekbang.org/column/article/13529) | 第16层 |
+|  | 34 | [连续序列化模型：线性动态系统](https://time.geekbang.org/column/article/13606) | 第16层 |
+|  | 35 | [精确推断：变量消除及其拓展](https://time.geekbang.org/column/article/13754) | 第13层 |
+|  | 36 | [确定近似推断：变分贝叶斯](https://time.geekbang.org/column/article/14220) | 第15层 |
+|  | 37 | [随机近似推断：MCMC](https://time.geekbang.org/column/article/14231) | 第15层 |
+|  | 38 | [完备数据下的参数学习：有向图与无向图](https://time.geekbang.org/column/article/14329) | 第13层、第14层 |
+|  | 39 | [隐变量下的参数学习：EM方法与混合模型](https://time.geekbang.org/column/article/14333) | 第12层 |
+|  | 40 | [结构学习：基于约束与基于评分](https://time.geekbang.org/column/article/14426) | 支线：图也能学出来 |
+|  | 总结 | [贝叶斯学习的模型体系](https://time.geekbang.org/column/article/14463) | 汇总层 |
+| 课程迭代 | 迭代 | [解锁小样本学习的3种典型方法](https://time.geekbang.org/column/article/852504) | 支线：样本少怎么办 |
+|  | 迭代 | [开启黑箱：可解释机器学习的构建](https://time.geekbang.org/column/article/859143) | 支线：打开黑箱 |
+|  | 迭代 | [多模态学习中的信息融合和对齐](https://time.geekbang.org/column/article/863084) | 没做：只是概览 |
+|  | 迭代 | [AutoML与神经架构搜索：如何让机器学习“自主优化”？](https://time.geekbang.org/column/article/863087) | 支线：让机器自己调 |

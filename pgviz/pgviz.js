@@ -366,10 +366,12 @@ PG.chart=(svg,o)=>{
 };
 
 /* ---------- 路线：18 层加汇总层和支线，做好的能点。内容在 pgviz/route.js，每页和首页共用 ---------- */
+// 下面一行小字是王天一两门课里对应的讲（courses.js）；这一页的那一行连标题一起写
 PG.route=(el,here)=>{
-  const e=NV.esc;
+  const e=NV.esc,C=root.COURSES||[],nm={直播:'直播回顾',总结:'两篇总结课'};
+  const refs=(k,full)=>C.map(c=>{const l=C.of(c,k);return l.length?`${c.s} `+(full?l.map(q=>`<a href="${C.url(q)}">${q[0]} ${e(C.short(c,q))}</a>`):[...new Set(l.map(q=>nm[q[0]]||q[0]))]).join('、'):''}).filter(Boolean).join('；');
   el.innerHTML=(root.ROUTE||[]).map(g=>`<h3>${e(g.h)}</h3>`+g.items.map(i=>{
-    const n=typeof i.n==='number'?`第${i.n}层`:i.n,b=`<b>${n}</b><span><i>${e(i.t)}</i>：${e(i.q)}<em>${e(i.d)}${i.n===here?'（这一页）':''}</em></span>`;
+    const n=typeof i.n==='number'?`第${i.n}层`:i.n,b=`<b>${n}</b><span><i>${e(i.t)}</i>：${e(i.q)}<em>${e(i.d)}${i.n===here?'（这一页）':''}</em><small>${refs(typeof i.n==='number'?i.n:'S',i.n===here)}</small></span>`;
     return i.n===here?`<p class="here">${b}</p>`:i.href?`<a href="${i.href}">${b}</a>`:`<p class="soon">${b}</p>`}).join('')).join('');
 };
 
