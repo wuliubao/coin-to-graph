@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第5层 反过来猜</title>
+<meta name="description" content="不画分界线，先给三种企鹅各堆一座石柱山。新来一只，量三座山在它脚下各多高，乘上比例，除以总和，就知道它更像谁。LDA、QDA、朴素贝叶斯，都是山的形状不同。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第5层：反过来猜</h1>
+<p>第4层直接画分界线。这一层换个方向：先弄清每种企鹅长什么样，一种堆一座山，新来的站上去，看它脚下哪座山高。乘上各品种本来有多少，再除以总和，就是它像谁的机会。这是第二行代码第一次用来认东西。山的形状管得松一点、紧一点，就是 QDA、LDA 和朴素贝叶斯。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">三个品种，三种颜色：<i class="dot" style="background:#3FB6F2"></i>阿德利 <i class="dot" style="background:#A78BFA"></i>帽带 <i class="dot" style="background:#F58A3C"></i>金图。<i class="dot" style="background:var(--acc)"></i>新来的那只，能拖动。<i style="background:var(--acc)"></i>分界线，两座山一样高的地方。<i class="dot" style="background:#F43F5E"></i>头顶有红球的是猜错的。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span>最像</span><output id="rA">—</output></div><div><span>阿德利</span><output id="rB0">—</output></div><div><span>帽带</span><output id="rB1">—</output></div><div><span>金图</span><output id="rB2">—</output></div></div>
+    <div>
+      <label class="row" for="sX"><span>嘴长</span><input type="range" id="sX" min="31" max="61" step="0.1" value="44.5" aria-label="新来的那只嘴长多少毫米"><output id="vX">44.5</output></label>
+      <label class="row" for="sY"><span>嘴厚</span><input type="range" id="sY" min="12.5" max="22.5" step="0.1" value="18.6" aria-label="新来的那只嘴厚多少毫米"><output id="vY">18.6</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="山的形状"><span>山的形状</span><button type="button" data-kind="qda">各不相同</button><button type="button" data-kind="lda">都一样</button><button type="button" data-kind="nb">正着摆</button></div>
+      <div class="seg" role="group" aria-label="在哪座岛见到"><span>在哪见到</span><button type="button" data-isl="no">不知道</button><button type="button" data-isl="0">托格森</button><button type="button" data-isl="1">比斯科</button><button type="button" data-isl="2">梦岛</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="LDA、QDA 和朴素贝叶斯的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>帽带站到了比斯科岛上</b>只看嘴，99.9% 是帽带。可是那座岛上从没见过帽带，机会是 0，一乘就全没了。数数的时候每格先加 1，马上回到 98%。</span><button type="button" data-try="veto">设好这个场景</button></li>
+    <li><span><b>少量一个尺寸也能猜</b>嘴厚没量到，就把山压扁成一条钟形线，照样算。四个尺寸都有，342 只错 5 只；没量嘴厚错 8 只；没量嘴长错 59 只。</span><button type="button" data-try="miss">设好这个场景</button></li>
+    <li><span><b>每种只给几只，看谁学得快</b>每种 3 只，朴素贝叶斯错 21%，LDA 错 7%，直接学边界错 5%；每种 50 只，是 3.4%、0.8%、1.0%。</span><button type="button" data-try="few">设好这个场景</button></li>
+  </ol>
+  <p class="note">用的是四个尺寸都量到的 342 只。“错几只”没有特别说明时，是在学过的企鹅上数的。抓企鹅、造企鹅都用固定的随机数，你看到的和文字里说的是同一批。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>三座山</b><span>第12层把标签撕掉，还是这三座山：先猜谁是谁，再堆山，再猜，来回几遍。</span></div>
+    <div><b>除以总和</b><span>第12层叫它“责任”。第13层起，加起来的东西越来越多，这个总和就算不动了。</span></div>
+    <div><b>互不相干</b><span>第13层的图专门画这个：知道了一件事，哪些事就不用再管哪些事。</span></div>
+    <div><b>先加 1</b><span>就是第0层的先验。第3层拴住 w，这里拴住数出来的个数，是一回事。</span></div>
+    <div><b>照着山造</b><span>支线“会造样本的网络”。大语言模型一个字一个字往下写，也是在照着学来的机会抽。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>山高不是机会</b>0.0098 说的是“每平方毫米有多密”，不是 0.98%。山尖得厉害的时候，山高能大过 1。乘上比例、除以总和以后，才是机会。</div>
+    <div><b>只看像不像，会吃亏</b>帽带那座山高出一倍多，机会却只和阿德利打平，因为帽带本来就少。稀罕的东西，得更像才行。</div>
+    <div><b>它只会在这三种里挑</b>把新来的拖到谁也不挨着的角落，它照样敢说九成九是某一种。三个机会加起来一定是 1，它没有“都不是”这个选项。</div>
+    <div><b>企鹅少，不等于该用朴素贝叶斯</b>老话说样本少的时候它占便宜，这份数据上它一直垫底，因为几个尺寸是一起长的。先看那句“互不相干”成不成立。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,tx=NV.tx,live=NV.live,th=PG.th,dot=PG.dot,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer5.py 逐行对应） ---------- */
+const D=PG.data(),N=D.length,ALL=D.map(p=>p.i),SP=D.map(p=>p.sp),X2=D.map(p=>[p.v[0],p.v[1]]),X4=D.map(p=>p.v),PROBE=[44.5,18.6],VETO=[49,18.5],MAKE=4,K3=[0,1,2],LN2P=Math.log(2*Math.PI);
+const COUNT=K3.map(k=>K3.map(j=>D.filter(p=>p.sp===k&&p.isl===j).length)),CSUM=COUNT.map(r=>r.reduce((a,b)=>a+b,0));                  // 每个品种在每座岛上见过几只
+// 每个品种一座钟形的山：平均、形状、占几成。形状：各不相同 qda、都一样 lda、正着摆 nb
+function hills(X,y,kind='qda',eps=0){
+  const p=X[0].length,g=K3.map(k=>X.filter((_,i)=>y[i]===k)),mu=g.map(a=>a[0].map((_,j)=>PG.mean(a.map(x=>x[j])))),S=g.map((a,k)=>{const s=[...Array(p)].map(()=>new Array(p).fill(0));a.forEach(x=>{for(let i=0;i<p;i++)for(let j=0;j<p;j++)s[i][j]+=(x[i]-mu[k][i])*(x[j]-mu[k][j])});return s}),n=X.length;
+  const C=K3.map(k=>S[k].map((r,i)=>r.map((v,j)=>(kind==='lda'?(S[0][i][j]+S[1][i][j]+S[2][i][j])/n:kind==='nb'&&i!==j?0:v/g[k].length)+(i===j?eps:0))));return dress({mu,C,pi:g.map(a=>a.length/n)});
+}
+const dress=H=>(H.L=H.C.map(PG.chol),H.c=H.L.map(L=>-L.reduce((s,r,i)=>s+Math.log(r[i]),0)-L.length/2*LN2P),H);
+const lnh=(x,H)=>K3.map(k=>{const z=PG.fsub(H.L[k],x.map((v,i)=>v-H.mu[k][i]));return H.c[k]-dot(z,z)/2}),height=(x,H)=>lnh(x,H).map(Math.exp);          // 三座山在 x 脚下多高
+const flat=(H,keep)=>dress({mu:H.mu.map(m=>keep.map(j=>m[j])),C:H.C.map(c=>keep.map(i=>keep.map(j=>c[i][j]))),pi:H.pi});                        // 没量到的尺寸：把山压扁，划掉那一行一列
+const isle=(j,plus)=>K3.map(k=>(COUNT[k][j]+plus)/(CSUM[k]+3*plus)),norm=b=>{const s=b[0]+b[1]+b[2];return b.map(v=>v/s)};
+const posterior=(h,H,isl=null,plus=0)=>{const q=isl===null?[1,1,1]:isle(isl,plus);return norm(h.map((v,k)=>H.pi[k]*v*q[k]))};               // 第二行代码
+const top=a=>a.indexOf(Math.max(...a)),guess=(x,H)=>top(lnh(x,H).map((v,k)=>v+Math.log(H.pi[k]))),wrong=(X,y,H)=>X.reduce((s,x,i)=>s+(guess(x,H)!==y[i]),0);
+function loo(kind,miss){const keep=[0,1,2,3].filter(j=>j!==miss);let e=0;for(let j=0;j<N;j++){const H=flat(hills(X4.filter((_,i)=>i!==j),SP.filter((_,i)=>i!==j),kind),keep);e+=guess(keep.map(q=>X4[j][q]),H)!==SP[j]}return e}
+function softmax(A,y,lam=.01,it=40){                                // 直接学边界：三个品种各打一个分，除以总和；牛顿法
+  const p=A[0].length,m=3*p;let W=K3.map(()=>new Array(p).fill(0));
+  for(let t=0;t<it;t++){
+    const H=[...Array(m)].map((_,i)=>[...Array(m)].map((_,j)=>i===j?lam:0)),g=W.flatMap(w=>w.map(v=>-lam*v));
+    A.forEach((f,i)=>{const s=W.map(w=>dot(w,f)),mx=Math.max(...s),q=norm(s.map(v=>Math.exp(v-mx)));for(let a=0;a<3;a++){const r=(y[i]===a?1:0)-q[a];for(let u=0;u<p;u++){g[a*p+u]+=r*f[u];for(let b=0;b<3;b++){const c=q[a]*((a===b?1:0)-q[b])*f[u],R=H[a*p+u];for(let v=0;v<p;v++)R[b*p+v]+=c*f[v]}}}});
+    const d=PG.lin(H,g);W=W.map((w,a)=>w.map((v,u)=>v+d[a*p+u]));if(Math.max(...d.map(Math.abs))<1e-8)break;
+  }return W;
+}
+const zs=(X,i)=>{const p=X[0].length,mu=[...Array(p)].map((_,j)=>PG.mean(i.map(k=>X[k][j]))),sd=mu.map((_,j)=>PG.sd(i.map(k=>X[k][j])));return x=>x.map((v,j)=>(v-mu[j])/sd[j])};
+function few(m,runs=100,seed=1){                                   // 每种只给 m 只，剩下的来考：朴素贝叶斯、LDA、直接学边界，平均错几成
+  const r=NV.rng(seed),by=K3.map(k=>ALL.filter(i=>SP[i]===k)),E=[0,0,0];
+  for(let q=0;q<runs;q++){const i=by.flatMap(a=>PG.pick(r,a.length,m).map(j=>a[j])),on=new Set(i),o=ALL.filter(j=>!on.has(j)),f=zs(X4,i),Z=X4.map(f),t=i.map(j=>SP[j]),A=i.map(j=>Z[j]),Q=o.map(j=>Z[j]),s=o.map(j=>SP[j]);
+    ['nb','lda'].forEach((k,c)=>E[c]+=wrong(Q,s,hills(A,t,k,1e-3))/o.length);const W=softmax(A.map(x=>[1,...x]),t);E[2]+=Q.reduce((n,x,j)=>n+(top(W.map(w=>dot(w,[1,...x])))!==s[j]),0)/o.length}
+  return E.map(v=>v/runs);
+}
+function make(H,n,seed){const r=NV.rng(seed),out=[];K3.forEach(k=>{for(let q=0;q<n;q++){const z=[NV.gauss(r),NV.gauss(r)];out.push(H.mu[k].map((m,i)=>m+dot(H.L[k][i],z)))}});return out}      // 照着山造企鹅
+
+/* ---------- 现在的场景 ---------- */
+const DEF={kind:'qda',x:PROBE,isl:null,plus:0,know:2,gen:false},cfg={...DEF,x:[...PROBE]};       // know：2 两个尺寸都量了，0 只量到嘴长，1 只量到嘴厚
+const isFew=()=>X.is('few'),isMiss=()=>X.is('miss'),hasP=()=>[0,2,3,6].includes(X.exp?-1:X.cur)||X.is('veto')||isMiss();
+const KN={qda:'各不相同',lda:'都一样',nb:'正着摆'},SN=PG.SP,ISN=['托格森岛','比斯科岛','梦岛'],HC=PG.COL.map(c=>'#'+c.toString(16).padStart(6,'0'));
+let H=null,P=null,ERR=0,DW=null,LO=null,FW=[],GEN=null,gseed=MAKE;
+function recalc(){
+  H=hills(X2,SP,cfg.kind);ERR=wrong(X2,SP,H);const K=cfg.know===2?H:flat(H,[cfg.know]),x=cfg.know===2?cfg.x:[cfg.x[cfg.know]],h=height(x,K);
+  P={h,pi:H.pi,q:cfg.isl===null?null:isle(cfg.isl,cfg.plus)};P.m=h.map((v,k)=>v*P.pi[k]*(P.q?P.q[k]:1));P.sum=P.m.reduce((a,b)=>a+b,0);P.b=P.sum?P.m.map(v=>v/P.sum):[0,0,0];P.w=top(P.b);
+}
+const direct=()=>{if(!DW){const f=zs(X2,ALL),W=softmax(X2.map(x=>[1,...f(x)]),SP);DW={f,W,s:(a,b)=>{const x=[1,...f([a,b])];return W.map(w=>dot(w,x))}};DW.err=X2.reduce((s,x,i)=>s+(top(DW.s(...x))!==SP[i]),0)}return DW};
+const pc=(v,d=0)=>v>0&&v<.0005?'不到 0.1%':fmt(v*100,v<.1&&v>0||v>.99&&v<.9995?1:d)+'%',h4=v=>fmt(v,4);
+
+/* ---------- 步骤 ---------- */
+const TALL=PG.tall(),GX=-2.6,TW=9,TD=6.6,E={},W={},B={},AX=PG.AX,HM=2.1,GN=['cH','cI','cP','cM','cB'];
+const STEPS=[
+{t:'全程总览',on:['tab','hill','maps','probe','cH','cP','cM','cB'],cfg:{},code:['h','bay'],
+ cam:()=>PG.fit(X.S,[B.tabH,B.maps,calcB()],PG.dir(.06,.72,1)),
+ d:'第4层盯着分界线，这一层反过来，先弄清每种企鹅长什么样。横着是嘴长，往里是嘴厚，三个品种各堆一座石柱山，越常见的样子，山越高。新来一只，量一量三座山在它脚下各有多高，乘上各品种的比例，再除以总和，就是它像谁的机会。这正是第二行代码：比例是先验，山高是似然。',
+ f:()=>['\\text{像谁的机会} = \\dfrac{\\text{比例}\\times\\text{山高}}{\\text{三个加起来}}',{say:`新来的这只：阿德利 <b>${pc(P.b[0])}</b>，帽带 <b>${pc(P.b[1])}</b>，金图 <b>${pc(P.b[2])}</b>`}],
+ fw:'第12层把品种的标签全撕掉，还是这三座山，只是得自己猜谁是谁。第13层把“哪条线索只听谁的”画成图。'},
+{t:'三群企鹅，三座山',on:['tab','peng','hill'],cfg:{},code:['load','mu'],
+ cam:()=>PG.fit(X.S,[B.tabH],PG.dir(.12,.72,1),{t:.05}),
+ d:'342 只企鹅，横着按嘴长站，往里按嘴厚站，自然分成三群：阿德利的嘴短而厚，金图的长而薄，帽带的又长又厚。给每一群堆一座钟形的山，只要记三样：山顶在哪，就是平均的嘴长和嘴厚；往哪边散、散多开；这个品种占几成。帽带只有 68 只，占两成，山就矮一截。342 只企鹅，压成了 18 个数。',
+ f:()=>['f_k(x) = \\dfrac{1}{2\\pi\\sqrt{|\\Sigma_k|}}\\,e^{-\\frac12 (x-\\mu_k)^\\top\\Sigma_k^{-1}(x-\\mu_k)}',...K3.map(k=>({say:`${SN[k]}：山顶 <b>${fmt(H.mu[k][0],1)}</b>、<b>${fmt(H.mu[k][1],1)}</b> 毫米，占 <b>${pc(H.pi[k])}</b>`}))],
+ fw:'第1层让线去配企鹅，这里让山去配企鹅。平均数和散开的样子，正好就是最大似然：站得最高的那座山。'},
+{t:'新来一只，量三座山',on:['tab','peng','probe','maps','cH'],cfg:{},code:['x','h'],
+ cam:()=>PG.fit(X.S,[B.tab,B.maps,B.calcH],PG.dir(.06,.74,1)),
+ d:'来了一只不知道品种的，嘴长 44.5 毫米，嘴厚 18.6 毫米，正好站在两群中间。把三座山分开摆，都看它脚下那个位置：阿德利那座高 0.0042，帽带那座高 0.0098，金图那座几乎贴着地。只看山高，它更像帽带，是阿德利的两倍多。拖着它走一走，三个高度跟着变。',
+ f:()=>K3.map(k=>({say:`<b style="color:${HC[k]}">${SN[k]}</b>的山在它脚下高 <b>${sm(P.h[k])}</b>`})),
+ fw:'山高就是第0层的“似然”：要真是这个品种，长成这副样子有多常见。'},
+{t:'乘上比例，除以总和',on:['tab','peng','probe','maps','cH','cP','cM','cB'],cfg:{},code:['h','bay'],
+ cam:()=>PG.fit(X.S,[B.tab,B.maps,calcB()],PG.dir(.06,.74,1)),
+ d:'别急着下结论。阿德利有 151 只，帽带才 68 只，随便碰上一只，本来就更可能是阿德利。所以山高还要乘上比例：0.0042 乘 44%，0.0098 乘 20%，差不多打个平手。再除以总和，变成机会：阿德利 49%，帽带 51%。这就是第0层的改主意：比例是先验，山高是似然，除出来的是后验。',
+ f:()=>['b = \\text{比例} \\times \\text{山高},\\quad b = b \\div \\text{总和}',...K3.map(k=>({say:`<b style="color:${HC[k]}">${SN[k]}</b>：${P.h[k]<.00005?'几乎是 0':`${h4(P.h[k])} × ${pc(P.pi[k])} = ${h4(P.m[k])}`}，机会 <b>${pc(P.b[k])}</b>`}))],
+ fw:'体检报告说阳性，真有病的机会却没有那么大，也是因为得病的人本来就少。算法一模一样，在第0层的小实验里。'},
+{t:'一样高的地方，就是分界线',on:['tab','peng','hill','cut','bad'],cfg:{},code:['mu','err'],own:'kind2',
+ cam:()=>PG.fit(X.S,[B.tabH],PG.dir(.05,1.15,1),{t:.03}),
+ d:()=>cfg.kind==='lda'?'三座山逼着长成一个形状，只是位置不同，分界线就直了，这叫 LDA，342 只错 13 只。形状一样的时候，两座山的高度取对数一减，平方的部分正好抵消，剩下的只有一次的：和第4层的分数是一个东西。它要记的数少，企鹅少的时候更稳。':'每个地方涂成最像的那种颜色，两种颜色碰头的地方，就是乘过比例以后一样高的地方，也就是分界线。三座山形状各不相同，线就是弯的，342 只错 11 只，这叫 QDA。逼着三座山长成一个形状试试：点“都一样”。',
+ f:()=>[cfg.kind==='lda'?'\\ln\\dfrac{\\pi_a f_a}{\\pi_b f_b} = w_0 + w_1x_1 + w_2x_2':'\\pi_a f_a(x) = \\pi_b f_b(x)',{say:`山的形状${KN[cfg.kind]}：342 只错 <b>${ERR}</b> 只`}],
+ fw:'第4层从分界线出发，这一层从山出发，走到了同一个地方。只有两类的时候，LDA 的方向用第1层那一行代码也解得出来，把 y 换成一正一负两个数就行。'},
+{t:'再省一点：只许正着摆',on:['tab','peng','hill','cut','bad'],cfg:{kind:'nb'},code:['mu','err'],own:'kind3',
+ cam:()=>PG.fit(X.S,[B.tabH],PG.dir(.05,1.15,1),{t:.03}),
+ d:'山原来是歪着的：同一种企鹅里，嘴长的，嘴也厚一点。要是嫌麻烦，假装这两个尺寸互不相干，山就只能正着摆，每个尺寸各画一条钟形线，乘起来就行。这叫朴素贝叶斯。这里它错 23 只，多错一倍。可是线索一多，它省得惊人：一封信里有没有这 1 万个词，它只要记 1 万个数；要记每两个词怎么一起出现，就是 5 千万个。认垃圾信，它是老手。',
+ f:()=>['f_k(x) = f_k(\\text{嘴长}) \\times f_k(\\text{嘴厚})',{say:`山的形状${KN[cfg.kind]}：342 只错 <b>${ERR}</b> 只`}],
+ fw:'“只要知道是哪个品种，两个尺寸就互不相干”，这句话有个名字，叫条件独立。第13层的图，画的就是哪些东西能这么拆开。'},
+{t:'再来一条线索：在哪座岛',on:['tab','peng','probe','cnt','cH','cI','cP','cM','cB'],cfg:{isl:2},code:['isl','bay2'],own:'isl',
+ cam:()=>PG.fit(X.S,[B.tab,B.cnt,calcB()],PG.dir(.06,.74,1)),
+ d:'线索不一定是尺寸，也可以是“在哪座岛见到的”。这回不用堆山，数一数就行：阿德利三座岛都有，帽带只在梦岛，金图只在比斯科岛。还是那只拿不准的，听说是在梦岛见到的，再乘上一个数，帽带就涨到 74%；要是在托格森岛，那只能是阿德利。一条线索乘一次，一直乘下去，还是朴素贝叶斯。可是有的格子是 0，乘上去就全没了，第一个小实验里看怎么办。',
+ f:()=>['b = \\text{比例}\\times\\text{山高}\\times\\text{在这座岛见到的机会}',...K3.map(k=>({say:`<b style="color:${HC[k]}">${SN[k]}</b>：${cfg.isl===null?'还不知道在哪见到的':`${ISN[cfg.isl]}见过 ${COUNT[k][cfg.isl]} 只，占它的 ${pc(P.q[k])}`}，机会 <b>${pc(P.b[k])}</b>`}))],
+ fw:'线索多了，一堆小数连着乘，会小到计算机都写不下，所以真用的时候是取对数再相加。'},
+{t:'学边界，还是学每一类',on:()=>['tab','peng','cut','cut2',...(cfg.gen?['gen']:['bad'])],cfg:{},code:['err','make'],own:'gen',
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.05,1)),
+ d:'黄线是第4层的办法，直接学边界，错 12 只；绿线是这一层的，先学每一类长什么样，错 11 只，差不多。可是这一层多会一样本事：山能反过来用，照着高低随手抽，就能造出从没见过的企鹅，点一下试试。它还能猜缺了一个尺寸的企鹅。代价是，得信山是钟形的；信错了，全都跟着歪。',
+ f:()=>[{say:`直接学边界：错 <b>${direct().err}</b> 只`},{say:`先学每一类（形状${KN[cfg.kind]}）：错 <b>${ERR}</b> 只`},cfg.gen&&{say:'白肚皮上发亮的 45 只，是照着山造出来的'}],
+ fw:'会造样本的叫生成模型，只管区分的叫判别模型。支线“会造样本的网络”，走的是前一条路。'}
+];
+const EXPS={
+veto:{t:'帽带站到了比斯科岛上',no:1,step:6,on:['tab','peng','probe','cnt','cH','cI','cP','cM','cB'],code:()=>['isl','bay2'],own:'plus',cfg:{x:VETO,isl:1},
+ cam:()=>PG.fit(X.S,[B.tab,B.cnt,calcB()],PG.dir(.06,.74,1)),
+ d:'这只嘴长 49 毫米，嘴厚 18.5 毫米，只看嘴，99.9% 是帽带。可是有人在比斯科岛见到它，数据里那座岛上一只帽带也没有，机会是 0。一乘，嘴再像也没用，只好在另外两种里挑一个，说有 61% 是金图。没见过，不等于不可能。数数的时候每格先加 1，就不会有 0 了，帽带马上回到 98%。这一招叫拉普拉斯平滑。',
+ f:()=>[{say:`每格先加 <b>${cfg.plus}</b>：帽带在比斯科岛见到的机会是 <b>${COUNT[1][1]+cfg.plus} ÷ ${CSUM[1]+3*cfg.plus}</b>${P.q?` = ${pc(P.q[1])}`:''}`},...K3.map(k=>({say:`<b style="color:${HC[k]}">${SN[k]}</b> <b>${pc(P.b[k])}</b>`}))],
+ fw:'其实就是第0层的先验：还没去数，先假装每座岛上每种都见过一只。加得越多，越不信数出来的数。'},
+miss:{t:'少量一个尺寸也能猜',no:2,step:7,on:['tab','peng','probe','prof','cH','cP','cM','cB'],code:()=>['miss','loo'],own:'know',cfg:{know:0},
+ cam:()=>PG.fit(X.S,[cfg.know===1?B.tabL:B.tabP,calcB()],PG.dir(.06,.72,1)),
+ d:'嘴厚没量到怎么办？把三座山往嘴长这条边上压扁，变成三条钟形线，照样量高度、乘比例、除以总和。四个尺寸都有的时候，342 只轮流出来考，错 5 只；没量嘴厚，错 8 只；没量嘴长，错 59 只，看来嘴长最要紧。第4层的办法就不行：少一个尺寸，那条分界线用不了，得重新学一条。',
+ f:()=>[{say:cfg.know===2?'两个尺寸都量了':`只量到${cfg.know?'嘴厚':'嘴长'}：阿德利 <b>${pc(P.b[0])}</b>，帽带 <b>${pc(P.b[1])}</b>，金图 <b>${pc(P.b[2])}</b>`},LO&&{say:`用四个尺寸，轮流留一只，错几只：都量了 <b>${LO[0]}</b>，没量嘴长 <b>${LO[1]}</b>，嘴厚 <b>${LO[2]}</b>，鳍长 <b>${LO[3]}</b>，体重 <b>${LO[4]}</b>`}],
+ fw:'把不知道的那个变量加掉，剩下的照算，叫求边缘。第13层的图上，几乎每一步都在干这件事。'},
+few:{t:'每种只给几只，看谁学得快',no:3,step:7,on:['few'],code:()=>['few'],own:null,cfg:{},
+ cam:()=>PG.fit(X.S,[B.few],PG.dir(.12,.72,1),{t:.05}),
+ d:'四个尺寸全用上，每种只给几只来学，剩下的来考，重来 100 遍取平均，柱子多高就是错了几成。每种给 3 只，朴素贝叶斯错 21%，LDA 错 7%，直接学边界错 5%；给到 50 只，是 3.4%、0.8%、1.0%。常听说企鹅少的时候朴素贝叶斯更占便宜，在这份数据上它一直垫底：同一种企鹅的几个尺寸是一起长的，“互不相干”不成立。',
+ f:()=>FW.length?FW.map(([m,e])=>({say:`每种 ${m} 只：<b>${fmt(e[0]*100,1)}%</b>，<b>${fmt(e[1]*100,1)}%</b>，<b>${fmt(e[2]*100,1)}%</b>`})):[{say:'正在重来 100 遍…'}],
+ fw:'没有哪个办法永远最好，要看它假设的那句话，在你的数据上成不成立。第6层接着问：错几成，到底怎么数才算公平。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const R=[],add=(k,c,m,v)=>R.push([c,m,v,k]),[a,b]=cfg.x;
+  add('imp','import numpy as np');add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str)");add('load',"d = d[d[:, 5] != 'NA']",'# 四个尺寸都量到的 342 只');
+  add('load',"y = np.searchsorted(['Adelie', 'Chinstrap', 'Gentoo'], d[:, 0])",'# 0 阿德利，1 帽带，2 金图');
+  if(isFew()){
+    add('few','V = d[:, 2:6].astype(float)','# 四个尺寸');add('few','rng = np.random.default_rng(0)');add('few','def wrong(m, nb):','# 每种只给 m 只，错几成');add('few','    i = np.concatenate([rng.choice(np.flatnonzero(y == k), m, replace=False) for k in range(3)]); o = np.delete(np.arange(342), i)');
+    add('few','    Z = (V - V[i].mean(0)) / V[i].std(0); μ = np.array([Z[i][y[i] == k].mean(0) for k in range(3)])');add('few','    S = np.array([np.cov(Z[i][y[i] == k].T, bias=True) for k in range(3)])');add('few','    S = (S * np.eye(4) if nb else S.mean(0) * np.ones((3, 1, 1))) + 1e-3 * np.eye(4)','# 正着摆，或者三座一样');
+    add('few','    e = Z[o][:, None] - μ');add('few',"    s = -.5 * np.einsum('nki,kij,nkj->nk', e, np.linalg.inv(S), e) - .5 * np.log(np.linalg.det(S))",'# 山高取对数');add('few','    return (s.argmax(1) != y[o]).mean()');
+    add('few','for m in (3, 10, 50):');add('few','    print(m, np.mean([wrong(m, 1) for _ in range(100)]), np.mean([wrong(m, 0) for _ in range(100)]))','# 朴素贝叶斯、LDA；抓的不是同一批，会差一点');return R;
+  }
+  add('load','X = d[:, 2:4].astype(float)','# 嘴长、嘴厚');add('mu','比例 = np.bincount(y) / len(y)','# 每种占几成');add('mu','print(比例)',`# → ${H.pi.map(v=>fmt(v,3)).join(', ')}`,1);
+  add('mu','μ = np.array([X[y == k].mean(0) for k in range(3)])','# 山顶');add('mu','Σ = np.array([np.cov(X[y == k].T, bias=True) for k in range(3)])','# 往哪边散，散多开');
+  if(cfg.kind==='lda')add('mu','Σ = np.array([(比例[:, None, None] * Σ).sum(0)] * 3)','# 三座山一个形状');if(cfg.kind==='nb')add('mu','Σ = Σ * np.eye(2)','# 只许正着摆');
+  add('h','def 山高(x, μ=μ, Σ=Σ):');add('h','    e = x - μ');add('h',"    return np.exp(-.5 * np.einsum('ki,kij,kj->k', e, np.linalg.inv(Σ), e)) / np.sqrt(np.linalg.det(2 * np.pi * Σ))");
+  if(hasP()&&!isMiss()){add('x',`x = np.array([${a}, ${b}])`,'# 新来的那只');add('h','print(山高(x))',`# 三座山在它脚下多高 → ${P.h.map(h4).join(', ')}`,1)}
+  if(X.is(6)||X.is('veto')){
+    add('isl',"岛 = np.searchsorted(['Biscoe', 'Dream', 'Torgersen'], d[:, 1])");add('isl','C = np.array([[((y == k) & (岛 == j)).sum() for j in (2, 0, 1)] for k in range(3)])','# 每种在每座岛上几只');
+    if(cfg.isl!==null){add('isl',`C = C + ${cfg.plus}`,'# 每格先加几');add('bay2',`b = 比例 * 山高(x) * C[:, ${cfg.isl}] / C.sum(1)`,`# 在${ISN[cfg.isl]}见到的`)}else add('bay2','b = 比例 * 山高(x)');
+    add('bay2','b = b / b.sum()','# 第二行代码');add('bay2','print(b)',`# → ${P.b.map(v=>fmt(v,3)).join(', ')}`,1);return R;
+  }
+  if(isMiss()){
+    if(cfg.know===2){add('miss',`b = 比例 * 山高(np.array([${a}, ${b}]))`)}else{add('miss',`k = [${cfg.know}]`,`# 只量到${cfg.know?'嘴厚':'嘴长'}`);add('miss',`b = 比例 * 山高(np.array([${cfg.x[cfg.know]}]), μ[:, k], Σ[:, k][:, :, k])`,'# 把山压扁：划掉没量到的那行那列')}
+    add('miss','print(b / b.sum())',`# → ${P.b.map(v=>fmt(v,3)).join(', ')}`,1);
+    if(LO){add('sec','# 四个尺寸，三座山一个形状，轮流留一只，数错几只');add('loo','V = d[:, 2:6].astype(float)');add('loo','def wrong(k):','# 只用 k 这几个尺寸');add('loo','    e = 0');add('loo','    for j in range(342):');add('loo','        t = np.arange(342) != j; A, c = V[t], y[t]; n = np.bincount(c)');
+      add('loo','        m = np.array([A[c == q].mean(0) for q in range(3)]); S = sum(n[q] * np.cov(A[c == q].T, bias=True) for q in range(3)) / 341');add('loo','        e += (n * 山高(V[j, k], m[:, k], np.array([S[np.ix_(k, k)]] * 3))).argmax() != y[j]');add('loo','    return e');
+      add('loo','print([wrong(k) for k in ([0, 1, 2, 3], [1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2])])',`# 都量了，没量嘴长、嘴厚、鳍长、体重 → ${LO.join(', ')}`,1)}return R;
+  }
+  if(hasP()){add('bay','b = 比例 * 山高(x)');add('bay','b = b / b.sum()','# 第二行代码');add('bay','print(b)',`# → ${P.b.map(v=>fmt(v,3)).join(', ')}`,1)}
+  add('err','猜 = np.array([(比例 * 山高(x)).argmax() for x in X])');add('err','print((猜 != y).sum())',`# 342 只猜错几只 → ${ERR}`,1);
+  if(X.is(7)){add('sec','# 照着山造企鹅');add('make','rng = np.random.default_rng(0)');add('make','print(rng.multivariate_normal(μ[2], Σ[2], 5).round(1))','# 造 5 只金图：嘴长、嘴厚')}
+  return R;
+}
+const two=()=>isFew()?{line:2,on:['先验','似然'],note2:'四个尺寸，每种一样多，先验相同'}:{line:2,on:['先验','似然','b.sum()'],note2:`先验是各品种的比例，似然是山高${cfg.isl===null?'':'，再乘在这座岛见到的机会'}`};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
+const own={
+  kind2:()=>seg('形状',[['qda','各不相同'],['lda','都一样']],cfg.kind,'kind'),kind3:()=>seg('形状',[['qda','各不相同'],['nb','正着摆']],cfg.kind,'kind'),
+  isl:()=>seg('见于',[['no','不知道'],[0,'托格森'],[1,'比斯科'],[2,'梦岛']],cfg.isl===null?'no':cfg.isl,'isl'),plus:()=>seg('每格先加',[[0,'0'],[1,'1'],[10,'10']],cfg.plus,'plus'),
+  gen:()=>`<div class="btns"><button type="button" class="pri" data-do="gen">${cfg.gen?'再造 45 只':'照着山造 45 只'}</button>${cfg.gen?'<button type="button" data-do="nogen">请它们回去</button>':''}</div>`,
+  know:()=>seg('量到了',[[2,'两个'],[0,'只有嘴长'],[1,'只有嘴厚']],cfg.know,'know')
+};
+function status(){
+  if(isFew())return '<b>四个尺寸，三种办法，每种都重来 100 遍。</b> 柱子越矮越好。';const s=`<b>山的形状${KN[cfg.kind]}：342 只猜错 ${ERR} 只。</b>`;if(!hasP())return s;
+  return `${s} 新来的嘴长 ${fmt(cfg.x[0],1)}、嘴厚 ${fmt(cfg.x[1],1)} 毫米${cfg.isl===null?'':`，在${ISN[cfg.isl]}见到`}，最像${SN[P.w]}。${P.sum<1e-7&&cfg.isl===null?' 不过离三座山都很远，它谁也不像。':''}`;
+}
+function ui(){
+  const f=isFew(),p=hasP()&&!f;$('#rA').textContent=p?`${SN[P.w]}`:'—';K3.forEach(k=>$('#rB'+k).textContent=p?pc(P.b[k]):'—');
+  $('#sX').value=cfg.x[0];$('#sY').value=cfg.x[1];$('#vX').textContent=fmt(cfg.x[0],1);$('#vY').textContent=fmt(cfg.x[1],1);$('#sX').disabled=!p||isMiss()&&cfg.know===1;$('#sY').disabled=!p||isMiss()&&cfg.know===0;
+  $$('.ctrl [data-kind]').forEach(b=>{b.classList.toggle('on',b.dataset.kind===cfg.kind);b.disabled=f});$$('.ctrl [data-isl]').forEach(b=>{b.classList.toggle('on',b.dataset.isl===(cfg.isl===null?'no':String(cfg.isl)));b.disabled=!X.is(6)&&!X.is('veto')});$('#status').innerHTML=status();
+}
+
+/* ---------- 3D ---------- */
+const useI=()=>X.is(6)||X.is('veto'),CS=()=>TALL?useI()?1.66:1.72:1.78,BL=()=>TALL?useI()?1.6:1.9:2.4,NG=TALL?1.5:1.15,colX=g=>CX+CS()*(useI()?['cH','cI','cP','cM','cB']:['cH','cP','cM','cB']).indexOf(g)-(g==='cB'?.35:0),calcB=()=>PG.b3(CX-NG-.6,colX('cB')+BL()+(TALL?.9:.8),CY-CG*1.5-.1,CY+CG*1.5+.6,-.1,.6);
+const NX=TALL?44:58,NZ=TALL?32:42,MW=2.85,MD=2.09,MX=[GX-3.1,GX,GX+3.1],MY=.9,MZ=-5.9,MN=26,MM=19,HS=1.5,CX=TALL?-5.5:4.5,CY=TALL?-7:1.4,CG=1.02;
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-10:-2.6,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  const T=E.T=PG.table(S,{group:'tab',x:GX,w:TW,d:TD,ax:AX[0],az:AX[1]}),F=E.F=PG.flock(S,{group:'peng',data:D});ALL.forEach(i=>F.put(i,T.at(...X2[i])));
+  E.hill=PG.field(S,{group:'hill',table:T,nx:NX,nz:NZ,gap:.95,speed:5});E.cut=PG.bars(S,{group:'cut',n:900,size:.07,color:0x00F2A9});E.cut2=PG.bars(S,{group:'cut2',n:900,size:.06,color:0xFBBF24});E.bad=PG.balls(S,{group:'bad',n:80,r:.09,color:0xF43F5E,glow:true});
+  // 新来的那只：薄荷绿，脚下拉两根线到坐标轴
+  E.new=PG.flock(S,{group:'probe',data:[{i:0,sp:0,isl:0,sex:1,v:[44.5,18.6,200,4200]}],st:F.st});E.new.color(0,0x00F2A9);E.new.look(0,{k:1.9},true);E.pl=PG.bars(S,{group:'probe',n:3,size:.035,color:0x00F2A9});E.pt=S.label('<b>新来的</b>',[0,0,0],{group:'probe',cls:'ac'});
+  // 三座山分开摆
+  E.maps=K3.map(k=>{MV.island(S,{group:'maps',x:MX[k],y:MY-.03,z:MZ,w:MW+.2,d:MD+.2});const f=PG.field(S,{group:'maps',nx:MN,nz:MM,w:MW,d:MD,x:MX[k],y:MY,z:MZ,gap:.95,speed:6}),a=AX[0],b=AX[1];
+    f.a=i=>a.lo+(a.hi-a.lo)*(i+.5)/MN;f.b=j=>b.lo+(b.hi-b.lo)*(j+.5)/MM;S.label(`<b style="color:${HC[k]}">${SN[k]}</b>`,[MX[k],MY-.35,MZ+MD/2+.45],{group:'maps'});return {f,ball:PG.balls(S,{group:'maps',n:1,r:.12,color:0x00F2A9,glow:true}),stem:PG.bars(S,{group:'maps',n:1,size:.045,color:0x00F2A9}),t:S.label('',[0,0,0],{group:'maps',cls:'ac',minPPU:TALL?30:0})}});
+  // 每种在每座岛上见过几只
+  MV.island(S,{group:'cnt',x:GX,y:MY-.03,z:MZ,w:8.8,d:1.7});E.cnt=PG.field(S,{group:'cnt',nx:11,nz:1,w:8.4,d:1,x:GX,y:MY,z:MZ,gap:.72});E.ct=K3.map(()=>K3.map(()=>S.label('',[0,0,0],{group:'cnt',cls:'num'})));E.cl=ISN.map((n,j)=>S.label(n,[E.cnt.px(j*4+1),MY-.3,MZ+1.25],{group:'cnt'}));
+  // 右边：山高 × （在这座岛的机会）× 比例 = 乘积 → 除以总和
+  E.cal={};[['cH','山高'],['cI',TALL?'这座岛':'在这座岛'],['cP','比例'],['cM','乘起来'],['cB','除以总和']].forEach(([g,t])=>{E.cal[g]={m:PG.bars(S,{group:g,n:3,size:g==='cB'?.62:.9}),h:S.label(`<b>${t}</b>`,[0,0,0],{group:g}),n:K3.map(()=>S.label('',[0,0,0],{group:g,cls:g==='cB'?'':'num',minPPU:TALL&&g!=='cB'?20:0})),op:S.label(g==='cM'?'=':'×',[0,0,0],{group:g,cls:'op',when:()=>g!=='cH'&&g!=='cB'})}});
+  E.cs=K3.map(k=>S.label(`<b style="color:${HC[k]}">${SN[k]}</b>`,[0,0,0],{group:'cH'}));
+  // 压扁以后的三条钟形线；照着山造出来的；每种只给几只
+  E.prof=PG.bars(S,{group:'prof',n:3*80+4,size:.05});E.ph=S.label('',[0,0,0],{group:'prof'});E.gen=PG.flock(S,{group:'gen',data:[...Array(45)].map((_,i)=>({i,sp:Math.floor(i/15),isl:0,sex:1,v:[45,17,200,4200]})),st:F.st,seed:21});E.halo=PG.balls(S,{group:'gen',n:45,r:.06,color:0xF0F9FF,glow:true});
+  const FWD=TALL?7.6:11;MV.island(S,{group:'few',x:0,y:-.02,z:0,w:FWD+.4,d:5.4});E.few=PG.field(S,{group:'few',nx:5,nz:3,w:FWD,d:5,x:0,y:0,z:0,gap:.46});E.ft=[...Array(15)].map(()=>S.label('',[0,0,0],{group:'few',cls:'num'}));[3,5,10,20,50].forEach((m,i)=>S.label(`${m} 只`,[E.few.px(i),-.05,3.1],{group:'few'}));['朴素贝叶斯','LDA','直接学边界'].forEach((t,k)=>S.label(`<b style="color:${['#F43F5E','#00F2A9','#FBBF24'][k]}">${t}</b>`,[-FWD/2-(TALL?1.4:1.1),.1,E.few.pz(2-k)],{group:'few',cls:'side'}));
+  const rg=E.ring=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),new THREE.MeshBasicMaterial({color:0x00F2A9}));rg.rotation.x=Math.PI/2;rg.userData.nvManual=true;rg.visible=false;S.add('peng',rg);
+  Object.assign(B,{tab:T.box,tabH:PG.b3(T.box.x0,T.box.x1,-.4,HM+.5,T.box.z0,T.box.z1),tabP:PG.b3(T.box.x0-.3,T.box.x1,-.4,2.4,T.box.z0-.4,T.box.z1),tabL:PG.b3(GX-TW/2-3.8,T.box.x1,-.4,1.6,T.box.z0,T.box.z1),maps:PG.b3(GX-5.4,GX+4.7,.4,3,MZ-1.3,MZ+1.7),cnt:PG.b3(GX-4.6,GX+4.6,.4,3.3,MZ-1,MZ+1.5),calcH:PG.b3(CX-NG-.6,CX+.8,CY-CG*1.5-.1,CY+CG*1.5+.6,-.1,.6),few:PG.b3(-FWD/2-(TALL?2.6:1.8),FWD/2+.3,-.2,3.2,-2.6,3.4)});
+  S.box('all',{x:TALL?GX:0,y:TALL?-2:1.4,w:20.4,h:TALL?14:8});MV.stars(S);S.hover(hover);
+  E.drag=PG.drag(S,{pick:e=>{if(!S.visible('probe'))return null;return E.new.pick(e)===0?{}:null},move:(h,e)=>{const p=PG.hit(S,e,0);if(!p)return;const v=T.inv(p);cfg.x=[0,1].map(j=>isMiss()&&cfg.know===1-j?cfg.x[j]:Math.round(v[j]*10)/10);recalc();X.refresh()}});
+  S.onFrame(frame);return S;
+}
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0){E.hov=i;const x=X2[i],b=posterior(height(x,H),H);return {html:`<b>${SN[SP[i]]}</b>，${ISN[D[i].isl]}<br>嘴长 ${fmt(x[0],1)}、嘴厚 ${fmt(x[1],1)} 毫米<br>只看嘴：${K3.map(k=>`${SN[k]} ${pc(b[k])}`).join('，')}`}}}
+  if(S.visible('maps'))for(let k=0;k<3;k++){const h=S.pick(e,[E.maps[k].f.mesh]);if(h){const f=E.maps[k].f,x=[f.a(h.instanceId%MN),f.b(Math.floor(h.instanceId/MN))];return {html:`<b>${SN[k]}</b>的山<br>嘴长 ${fmt(x[0],1)}、嘴厚 ${fmt(x[1],1)} 毫米处高 ${h4(height(x,H)[k])}`}}}
+  if(S.visible('hill')){const h=S.pick(e,[E.hill.mesh]);if(h){const x=[E.hill.a(h.instanceId%NX),E.hill.b(Math.floor(h.instanceId/NX))],b=posterior(height(x,H),H);return {html:`嘴长 ${fmt(x[0],1)}、嘴厚 ${fmt(x[1],1)} 毫米<br>${K3.map(k=>`${SN[k]} ${pc(b[k])}`).join('，')}`}}}return null;
+}
+const joint=(a,b)=>lnh([a,b],H).map((v,k)=>v+Math.log(H.pi[k])),MAXH=.0255,hh=l=>Math.exp(Math.max(...l))/MAXH*HM;
+function drawHill(){
+  const c=new THREE.Color(),base=new THREE.Color(0x27324C),cs=PG.COL.map(q=>new THREE.Color(q));
+  E.hill.set((i,j)=>{const l=joint(E.hill.a(i),E.hill.b(j)),k=top(l),h=hh(l),u=clamp(h/HM,0,1);return [Math.min(HM*1.3,h)+.02,c.copy(base).lerp(cs[k],.34+.66*Math.pow(u,.45)).getHex()]});
+}
+function drawMaps(){
+  const c=new THREE.Color(),base=new THREE.Color(0x27324C),mc=PG.COL.map(q=>new THREE.Color(q)),a=AX[0],b=AX[1],x=cfg.x;
+  E.maps.forEach((m,k)=>{m.f.set((i,j)=>{const h=height([m.f.a(i),m.f.b(j)],H)[k]/.07;return [h*HS+.01,c.copy(base).lerp(mc[k],Math.pow(clamp(h,0,1),.4)).getHex()]});
+    const px=MX[k]-MW/2+(x[0]-a.lo)/(a.hi-a.lo)*MW,pz=MZ+MD/2-(x[1]-b.lo)/(b.hi-b.lo)*MD,y=MY+P.h[k]/.07*HS;if(X.vis('probe')){m.ball.set(0,V3(px,y+.1,pz));m.ball.end(1);m.stem.set(0,V3(px,y+.1,pz),V3(px,MY+HS+.35,pz));m.stem.end(1);m.t.p.set(px,MY+HS+.55,pz);m.t.el.textContent=sm(P.h[k])}else{m.ball.end(0);m.stem.end(0);m.t.el.textContent=''}});
+}
+function drawCnt(){                                                // 一座岛一组，三个品种挨着站
+  const c=new THREE.Color(),s=cfg.isl;E.cnt.set(i=>{const j=Math.floor(i/4),k=i%4;if(k===3)return [0,0x27324C];const v=COUNT[k][j]+cfg.plus;return [v/125*2+.03,c.set(PG.COL[k]).multiplyScalar(s===null||s===j?1:.35).getHex()]});
+  K3.forEach(k=>K3.forEach(j=>{const v=COUNT[k][j]+cfg.plus,l=E.ct[k][j];l.p.set(E.cnt.px(j*4+k),MY+v/125*2+.25,MZ+.3);l.el.textContent=String(v);l.el.style.opacity=s===null||s===j?1:.55}));E.cl.forEach((l,j)=>l.el.className='lb '+(s===j?'ac':''));
+}
+const sm=v=>v===0?'0':v<.00005?'≈ 0':h4(v);
+function drawCalc(){                                               // 一行一个品种：山高 ×（在这座岛）× 比例 = 乘积，再除以总和
+  const mx=a=>Math.max(...a)||1,mh=mx(P.h),mm=mx(P.m),c=new THREE.Color(),D_=new THREE.Color(0x1B2740),val={cH:[P.h.map(v=>v/mh),P.h.map(sm)],cP:[P.pi.map(v=>v/.45),P.pi.map(v=>pc(v))],cM:[P.m.map(v=>v/mm),P.m.map(sm)],cI:P.q?[P.q,P.q.map(v=>pc(v))]:[[0,0,0],['','','']]};
+  for(const g in E.cal){const q=E.cal[g],x=colX(g);q.h.p.set(x+(g==='cB'?BL()/2:0),CY+CG*1.5+.32,.1);q.op.p.set(x-CS()*(!TALL?.5:g==='cM'?.6:.42),CY,.4);
+    K3.forEach(k=>{const y=CY+(1-k)*CG;if(g==='cB'){const b=P.b[k],L=Math.max(.03,b)*BL();q.m.set(k,V3(x,y,.25),V3(x+L,y,.25),PG.COL[k],b<.01?.1:.62);q.n[k].p.set(x+L+.5,y,.4);q.n[k].el.innerHTML=`<b style="color:${k===P.w?'#00F2A9':''}">${pc(b)}</b>`}
+      else{const [v,t]=val[g],u=clamp(v[k],0,1);q.m.set(k,V3(x,y,0),V3(x,y,.12+.5*u),c.copy(D_).lerp(new THREE.Color(PG.COL[k]),.12+.78*Math.sqrt(u)).getHex(),.92);q.n[k].p.set(x,y,.75);q.n[k].el.textContent=t[k]}});q.m.end(3)}
+  E.cs.forEach((l,k)=>l.p.set(CX-NG,CY+(1-k)*CG,.3));
+}
+function lines(B_,f,lift,n=900){const T=E.T;let k=0;for(const c of [0,2])for(const q of PG.contour(T,(a,b)=>{const l=f(a,b);return l[c]-Math.max(...l.filter((_,j)=>j!==c))},0,56,40)){if(k>=n)break;const y=(a,b)=>lift?Math.min(HM*1.3,hh(joint(a,b)))+.1:.09;B_.set(k++,V3(T.X(q[0]),y(q[0],q[1]),T.Z(q[1])),V3(T.X(q[2]),y(q[2],q[3]),T.Z(q[3])))}B_.end(k)}
+function drawProbe(){const T=E.T,[a,b]=cfg.x,p=T.at(a,b),k=cfg.know;E.new.shape(0,[a,b,200,4200]);E.new.put(0,p);E.new.look(0,{k:k===2?1.9:1.5});
+  E.pl.set(0,V3(p.x,.04,k===0?T.z-TD/2:p.z),V3(p.x,.04,T.z+TD/2),0x00F2A9,k===0?.07:.035);E.pl.set(1,V3(k===1?T.x+TW/2:p.x,.04,p.z),V3(T.x-TW/2,.04,p.z),0x00F2A9,k===1?.07:.035);if(k===0)E.pl.set(1,p,p);if(k===1)E.pl.set(0,p,p);E.pl.end(2);E.pt.p.set(p.x,1.35,p.z)}
+function drawProf(){
+  const T=E.T,k=cfg.know;let n=0;if(k===2){E.prof.end(0);E.ph.el.textContent='';return}const K=flat(H,[k]),ax=AX[k],mxh=Math.max(...K3.map(c=>K.pi[c]*Math.exp(K.c[c]))),at=(v,h)=>k===0?V3(T.X(v),h,-TD/2-.25):V3(GX-TW/2-1.75-h*.8,.04+h*.6,T.Z(v));
+  K3.forEach(c=>{let p=null;for(let i=0;i<=80;i++){const v=ax.lo+(ax.hi-ax.lo)*i/80,q=at(v,.02+K.pi[c]*height([v],K)[c]/mxh*1.9);if(p)E.prof.set(n++,p,q,PG.COL[c],.06);p=q}});const v=cfg.x[k];E.prof.set(n++,at(v,0),at(v,2.1),0x00F2A9,.05);E.prof.end(n);E.ph.p.copy(at(v,2.35));E.ph.el.innerHTML=`<b style="color:#00F2A9">${ax.name} ${fmt(v,1)}</b>`;
+}
+function drawGen(){
+  if(!GEN)return;const T=E.T;GEN.forEach((x,i)=>{const p=T.at(clamp(x[0],AX[0].lo,AX[0].hi),clamp(x[1],AX[1].lo,AX[1].hi)),k=Math.floor(i/15),g=D.filter(q=>q.sp===k);E.gen.shape(i,[x[0],x[1],PG.mean(g.map(q=>q.v[2])),PG.mean(g.map(q=>q.v[3]))]);E.gen.color(i,new THREE.Color(PG.COL[k]).lerp(new THREE.Color(0xffffff),.35).getHex());E.gen.put(i,p)});
+}
+function drawFew(){E.few.set((i,j)=>{const k=2-j,e=FW[i];return [e?e[1][k]*13+.02:.02,[0xF43F5E,0x00C98D,0xFBBF24][k]]});for(let i=0;i<5;i++)for(let k=0;k<3;k++){const e=FW[i],l=E.ft[i*3+k];l.el.textContent=e?fmt(e[1][k]*100,1)+'%':'';l.p.set(E.few.px(i),(e?e[1][k]*13:0)+.3,E.few.pz(2-k)+.1)}}
+function draw(){
+  const S=X.S;if(!S)return;if(isFew()){drawFew();return}const v=X.vis,key=cfg.kind;
+  if(v('hill')&&E.hk!==key){E.hk=key;drawHill()}if(v('maps'))drawMaps();if(v('cnt'))drawCnt();if(v('cH'))drawCalc();if(v('probe'))drawProbe();if(v('prof'))drawProf();if(v('cut'))lines(E.cut,joint,v('hill'));if(v('cut2'))lines(E.cut2,direct().s,false);if(v('gen'))drawGen();stand();
+}
+function stand(anim){                                              // 有山的时候企鹅站在山上
+  const on=X.vis('hill'),dim=X.vis('probe')||cfg.gen&&X.is(7);ALL.forEach(i=>E.F.look(i,{lift:on?Math.min(HM*1.3,hh(joint(...X2[i]))):0,k:dim?.8:on?.82:1,dim:dim?.45:0}));
+}
+function frame(){
+  const S=X.S,g=E.ring,i=E.hov;if(X.vis('bad')){let k=0;ALL.forEach(i=>{if(guess(X2[i],H)===SP[i])return;const q=E.F.s[i];E.bad.set(k++,V3(q.p.x,q.p.y+q.lift+.62*q.k+.12,q.p.z))});E.bad.end(k)}
+  if(X.vis('gen')){E.gen.s.forEach((q,j)=>E.halo.set(j,V3(q.p.x,q.lift+.62*q.k+.1,q.p.z)));E.halo.end(45)}
+  if(i>=0&&S.visible('peng')){const s=E.F.s[i];g.visible=true;g.position.set(s.p.x,s.p.y+s.lift+.03,s.p.z)}else g.visible=false;
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,exp}){
+  Object.assign(cfg,DEF,s.cfg);cfg.x=[...cfg.x];gseed=MAKE;GEN=null;recalc();E.hk=null;
+  if(exp==='miss'&&!LO)LO=[null,0,1,2,3].map(m=>loo('lda',m));
+  if(exp==='few'&&FW.length<5){FW=[];[3,5,10,20,50].forEach((m,i)=>{const f=()=>{FW[i]=[m,few(m)];X.refresh(true)};if(NV.RM||!X.S)FW[i]=[m,few(m)];else X.at(f,.5+i*.35)})}
+}
+const X=PG.lesson({n:5,steps:STEPS,exps:EXPS,base:['tab','peng'],delay:g=>({maps:-.2,cI:.2,cP:.35,cM:.7,cB:1.05})[g]||0,groups:['tab','peng','hill','cut','cut2','bad','probe','maps','cnt',...GN,'prof','gen','few'],build,enter,draw,ui,code,two,own});
+function change(f){X.clear();f();recalc();if(X.S)X.shows(true);X.refresh(true)}
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+[['#sX',0],['#sY',1]].forEach(([id,j])=>$(id).addEventListener('input',e=>{cfg.x[j]=+e.target.value;recalc();X.refresh()}));
+const setK=k=>change(()=>{cfg.kind=k}),setI=v=>change(()=>{cfg.isl=v==='no'?null:+v});
+$$('.ctrl [data-kind]').forEach(b=>b.addEventListener('click',()=>setK(b.dataset.kind)));$$('.ctrl [data-isl]').forEach(b=>b.addEventListener('click',()=>setI(b.dataset.isl)));
+$('#own').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.kind)setK(d.kind);else if(d.isl!==undefined)setI(d.isl);else if(d.plus!==undefined)change(()=>{cfg.plus=+d.plus});else if(d.know!==undefined){change(()=>{cfg.know=+d.know});if(X.S)X.S.fly(X.sc().cam())}
+  else if(d.do==='gen')change(()=>{GEN=make(H,15,cfg.gen?++gseed:gseed);cfg.gen=true;if(X.S&&!NV.RM)GEN.forEach((_,i)=>{const s=E.gen.s[i];s.lift=2.4+i*.05;s.liftT=0;s.dirty=true})});else if(d.do==='nogen')change(()=>{cfg.gen=false});
+});
+window.ML5={cfg,D,X2,X4,SP,COUNT,hills,height,posterior,wrong,loo,softmax,few,make,zs,flat,get H(){return H},get P(){return P},get code(){return $('#code').dataset.src},get S(){return X.S},E,W,X,direct};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

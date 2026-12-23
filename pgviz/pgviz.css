@@ -24,7 +24,7 @@
 @media(max-width:600px){.stage{height:clamp(320px,112vw,480px)}.stage .lb{font-size:11.5px}.stage .lb.op{font-size:20px}.stage .lb.num{font-size:10.5px}.stage .lb.side{font-size:10.5px}.inset p{font-size:12px}.two code{font-size:11.5px}}
 
 /* 控制区：几排按钮各占一行，左边是名字 */
-.ctrl .seg{min-height:44px}
+.ctrl .seg{min-height:44px}.ctrl .seg+.seg{margin-top:6px}
 .ctrl .seg>span{min-width:4.4em}
 .ctrl .row{grid-template-columns:4.4em minmax(0,1fr) 76px}
 .ctrl .row>span:first-child{font-size:14px;color:var(--mute)}

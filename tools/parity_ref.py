@@ -56,4 +56,13 @@ def layer4():
     m = SP != 1; A, t = one(ruler(V[m][:, 3]), ruler(V[m][:, 1])), (SP[m] == 0) * 1.; o['sep~'] = L(fit(A, t)); o['sep1'] = L(fit(A, t, 1.)); c = (SP == 1) * 1.; o['line'] = L(fit(bend('line'), c)[-1]); o['curve'] = L(fit(bend('curve'), c, it=25)[-1]); o['curveErr'] = wrong(bend('curve'), c, np.array(o['curve']))
     o['g'] = L(giants()); q = land(LAND); o['land'] = L(q); o['pois'] = L(pfit(one(np.arange(20.)), q)); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4}[sys.argv[1]]()))
+def layer5():
+    import numpy as np
+    from layer5 import hills, height, posterior, wrong, loo, softmax, one, few, make, V, X2, SP, COUNT, PROBE, VETO, MAKE
+    o = {}; L = lambda a: np.asarray(a, float).tolist(); H = hills(X2, SP); T = np.array([PROBE, VETO])
+    for k in ('qda', 'lda', 'nb'): G = hills(X2, SP, k); o['H_' + k] = [L(q) for q in G]; o['h_' + k] = L(height(T, G).ravel()); o['b_' + k] = L(posterior(PROBE, G)); o['w_' + k] = [wrong(X2, SP, G), wrong(V, SP, hills(V, SP, k))]
+    o['count'] = COUNT.tolist(); o['isl'] = [[L(posterior(PROBE, H, j, q)) for q in (0, 1)] for j in range(3)]; o['veto'] = [L(posterior(VETO, H, 1, q)) for q in (0, 1, 10)]
+    Z = one((X2 - X2.mean(0)) / X2.std(0)); W = softmax(Z, np.eye(3)[SP]); o['W'] = L(W); o['werr'] = int(((Z @ W.T).argmax(1) != SP).sum()); o['one'] = [[L(posterior([PROBE[j]], (H[0][:, [j]], H[1][:, [j]][:, :, [j]], H[2])))] for j in (0, 1)]
+    o['loo'] = [loo(miss=m) for m in (None, 0, 1, 2, 3)]; o['few'] = [L(few(m, 20)) for m in (3, 10, 50)]; o['make'] = L(make(H, 15, MAKE)); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5}[sys.argv[1]]()))

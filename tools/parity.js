@@ -21,7 +21,10 @@ const PAGE={
   4:['layer4-logistic.html',()=>{const M=ML4,o={},D=M.D,R=D.filter(p=>p.sex>=0),z=a=>{const m=PG.mean(a),s=PG.sd(a);return a.map(v=>(v-m)/s)},one=(...c)=>c[0].map((_,i)=>[1,...c.map(q=>q[i])]),y=R.map(p=>p.sex),a=z(R.map(p=>p.v[3])),b=z(R.map(p=>p.v[1]));
     for(const [k,A] of [['bm',one(a)],['bd',one(b)],['both',one(a,b)]]){const h=M.fit(A,y);o['h_'+k]=h;o['c_'+k]=h.map(w=>M.cost(A,y,w));o['e_'+k]=h.map(w=>M.wrong(A,y,w))}
     const S=D.filter(p=>p.sp!==1),A=one(z(S.map(p=>p.v[3])),z(S.map(p=>p.v[1]))),t=S.map(p=>p.sp===0?1:0);o['sep~']=M.fit(A,t);o.sep1=M.fit(A,t,1);const u=z(D.map(p=>p.v[0])),v=z(D.map(p=>p.v[1])),c=D.map(p=>p.sp===1?1:0),C=u.map((q,i)=>[1,q,v[i],q*q,v[i]*v[i],q*v[i]]);o.line=M.fit(one(u,v),c)[12];o.curve=M.fit(C,c,0,25)[25];o.curveErr=M.wrong(C,c,o.curve);
-    o.g=M.giants();const q=M.land(6);o.land=q;o.pois=M.pfit(q);return o}]
+    o.g=M.giants();const q=M.land(6);o.land=q;o.pois=M.pfit(q);return o}],
+  5:['layer5-bayes.html',()=>{const M=ML5,o={},A=[44.5,18.6],B=[49,18.5],W=M.direct();for(const k of ['qda','lda','nb']){const H=M.hills(M.X2,M.SP,k);o['H_'+k]=[H.mu,H.C,H.pi];o['h_'+k]=[...M.height(A,H),...M.height(B,H)];o['b_'+k]=M.posterior(M.height(A,H),H);o['w_'+k]=[M.wrong(M.X2,M.SP,H),M.wrong(M.X4,M.SP,M.hills(M.X4,M.SP,k))]}
+    const H=M.hills(M.X2,M.SP),h=M.height(A,H),v=M.height(B,H);o.count=M.COUNT;o.isl=[0,1,2].map(j=>[0,1].map(q=>M.posterior(h,H,j,q)));o.veto=[0,1,10].map(q=>M.posterior(v,H,1,q));o.W=W.W;o.werr=W.err;o.one=[0,1].map(j=>[M.posterior(M.height([A[j]],M.flat(H,[j])),H)]);
+    o.loo=[null,0,1,2,3].map(m=>M.loo('lda',m));o.few=[3,10,50].map(m=>M.few(m,20,1));o.make=M.make(H,15,4);return o}]
 };
 (async()=>{let fail=0;for(const k in PAGE){if(process.argv[2]&&process.argv[2]!==k)continue;
   const P=JSON.parse(execFileSync('python3',[path.join(__dirname,'parity_ref.py'),k],{maxBuffer:1e9})),{b,p}=await open(PAGE[k][0],{rm:1}),o=await p.evaluate(PAGE[k][1]);await b.close();
