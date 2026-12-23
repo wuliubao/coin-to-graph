@@ -25,7 +25,13 @@ const PAGES={
     for(const k of [4,9]){await step(5);await p.click(`#own [data-k="${k}"]`);await g(`第5步 ${k} 次`)}
     for(const k of [1,2,4,6]){await step(4);await p.click('.ctrl [data-kind=hinge]');await slide('#sK',k);await g(`第4步 折线 ${k}`)}
     await step(2);await see();const [x,y]=await peng(await p.evaluate(()=>ML2.idx[2]));await drag([x,y+6],[x-30,y+40]);await g('第2步 拖一只企鹅');await slide('#sK',5);await g('第2步 拖完改 5 次');
-    for(const k of ['many','exam','knot']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('#own [data-kind=poly]');await g('实验 knot 一整条')}]
+    for(const k of ['many','exam','knot']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('#own [data-kind=poly]');await g('实验 knot 一整条')}],
+  3:['layer3-ridge.html',async({p,step,g,w,slide})=>{
+    for(let i=0;i<8;i++){await step(i);await g('第'+i+'步')}
+    for(const l of ['0','0.0001','0.1','100']){await step(2);await p.click(`#own [data-lam="${l}"]`);await g('第2步 λ '+l)}await slide('#sL',-1.3);await g('第2步 λ 0.05');for(const n of [20,40]){await p.click(`.ctrl [data-n="${n}"]`);await g(`第2步 ${n} 只`)}
+    for(const l of ['0.3','30']){await step(3);await p.click(`#own [data-lam="${l}"]`);await g('第3步 λ '+l)}await p.click('#bAgain');await g('第3步 换一批');for(const l of ['200','500','6000']){await step(4);await p.click(`#own [data-lam="${l}"]`);await g('第4步 λ '+l)}
+    await step(5);await p.click('#own [data-kind=diamond]');await g('第5步 尖顶');await slide('#sL',3.5);await g('第5步 尖顶 λ 3200');await step(6);await slide('#sL',-1);await g('第6步 λ 0.1');await step(7);await p.click('#bAgain');await g('第7步 换一批');await p.click('.ctrl [data-n="20"]');await g('第7步 20 只');
+    for(const k of ['twin','junk','med']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('[data-try=twin]');await p.click('#own [data-kind=diamond]');await g('实验 twin 菱形')}]
 };
 (async()=>{
   const out=[],E=[];

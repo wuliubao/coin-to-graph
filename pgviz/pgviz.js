@@ -21,7 +21,7 @@ PG.clamp=clamp;
 PG.SP=['阿德利','帽带','金图'];
 PG.IS=['托格森岛','比斯科岛','梦岛'];
 PG.COL=[0x3FB6F2,0xA78BFA,0xF58A3C];          // 三个品种：冰蓝、紫、琥珀橙
-// 四个尺寸的坐标轴：lo 到 hi，每 step 一格；div、big 是换大单位写刻度（体重用公斤）
+// 四个尺寸的坐标轴：lo 到 hi，每 step 一格；div、big 是换大单位写刻度（体重用公斤）；pad 把往里那条轴的字再往左挪一点
 PG.AX=[
   {k:0,name:'嘴长',unit:'毫米',lo:30,hi:62,step:5},
   {k:1,name:'嘴厚',unit:'毫米',lo:12,hi:23,step:2},
@@ -50,6 +50,11 @@ PG.solve=(Phi,y,K,lam=0)=>{
   for(let a=0;a<p;a++)A[a][a]+=lam;
   return {w:PG.lin(A,c),A,c};
 };
+// 对称正定的 A = L Lᵀ；fsub 解 L x = b，bsub 解 Lᵀ x = b
+PG.chol=A=>{const n=A.length,L=A.map(r=>r.map(()=>0));for(let i=0;i<n;i++)for(let j=0;j<=i;j++){let s=A[i][j];for(let k=0;k<j;k++)s-=L[i][k]*L[j][k];L[i][j]=i===j?Math.sqrt(s):s/L[j][j]}return L};
+PG.fsub=(L,b)=>{const n=b.length,x=new Array(n);for(let i=0;i<n;i++){let s=b[i];for(let k=0;k<i;k++)s-=L[i][k]*x[k];x[i]=s/L[i][i]}return x};
+PG.bsub=(L,b)=>{const n=b.length,x=new Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=L[k][i]*x[k];x[i]=s/L[i][i]}return x};
+PG.dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
 PG.mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 PG.sd=a=>{const m=PG.mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length)};
 // 分位数，和 np.quantile 一样在两个数中间插值
@@ -198,15 +203,15 @@ PG.table=(S,o)=>{
   const tx=S.label('',[x,y-.1,z+d/2+1.05],{group:id}),tz=S.label('',[x-w/2-1.15,y,z],{group:id}),M=new THREE.Matrix4();
   const ticks=a=>{const t=[];for(let v=Math.ceil(a.lo/a.step)*a.step;v<=a.hi+1e-9;v+=a.step)t.push(v);return t};
   T.set=(ax,az)=>{
-    T.ax=ax;T.az=az;const A=ticks(ax),B=ticks(az);let k=0;
-    const wr=(a,v,last)=>(a.div?v/a.div:v)+(last?' '+(a.big||a.unit):'');
+    T.ax=ax;T.az=az;const A=ticks(ax),B=ticks(az),pd=az.pad||0;let k=0;
+    const wr=(a,v,last)=>String(a.div?v/a.div:v).replace('-','−')+(last?' '+(a.big||a.unit):'');
     const xs=[ax.lo,...A.filter(v=>v>ax.lo+1e-9&&v<ax.hi-1e-9),ax.hi],zs=[az.lo,...B.filter(v=>v>az.lo+1e-9&&v<az.hi-1e-9),az.hi];
     for(let i=0;i+1<xs.length;i++)for(let j=0;j+1<zs.length;j++){const x0=T.X(xs[i]),x1=T.X(xs[i+1]),z0=T.Z(zs[j]),z1=T.Z(zs[j+1]);M.makeScale(Math.max(.01,x1-x0-.035),.07,Math.max(.01,z0-z1-.035)).setPosition((x0+x1)/2,y-.035,(z0+z1)/2);tl.setMatrixAt(k,M);tl.setColorAt(k++,(i+j)%2?c2:c1)}
     A.forEach((v,i)=>{lx[i].p.set(T.X(v),y-.05,z+d/2+.5);lx[i].el.textContent=wr(ax,v,i===A.length-1);lx[i].when=null;lx[i].minPPU=i%2&&A.length>5?31:0});
-    B.forEach((v,i)=>{lz[i].p.set(x-w/2-.55,y,T.Z(v));lz[i].el.textContent=wr(az,v,i===B.length-1);lz[i].when=null;lz[i].minPPU=i%2&&B.length>5?31:0});
+    B.forEach((v,i)=>{lz[i].p.set(x-w/2-.55-pd*.5,y,T.Z(v));lz[i].el.textContent=wr(az,v,i===B.length-1);lz[i].when=null;lz[i].minPPU=i%2&&B.length>5?31:0});
     for(let i=A.length;i<MX;i++)lx[i].when=()=>false;for(let i=B.length;i<MX;i++)lz[i].when=()=>false;
     tl.count=k;tl.instanceMatrix.needsUpdate=true;tl.instanceColor.needsUpdate=true;
-    tx.el.innerHTML=`<b>${ax.name} →</b>`;tz.el.innerHTML=`<b>${az.name}</b>`;
+    tx.el.innerHTML=`<b>${ax.name} →</b>`;tz.el.innerHTML=`<b>${az.name}</b>`;tz.p.x=x-w/2-1.15-pd;
     return T;
   };
   return T.set(T.ax,T.az);

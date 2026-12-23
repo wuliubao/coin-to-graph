@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第3层 拴住它</title>
+<meta name="description" content="还是那条九次的曲线，十个数一个不减，只在对角线上加一点 λ，没见过的就从差 7.4 公斤变成差 408 克。碗里立一圈围栏看岭和 LASSO，再发现这根绳子就是先验。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第3层：拴住它</h1>
+<p>第2层说，曲线弯过头的时候，w 里的数总是大得离谱。这一层不减零件，拿一根绳子把 w 拴住：代码里只多一个 λ，没见过的就从差 7.4 公斤变成差 408 克。绳子换个样子，还能替你挑线索。最后会发现，这根绳子原来就是第0层的先验。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">大的企鹅是拿来学的，小的是没见过的。<i style="background:var(--acc)"></i>现在这条曲线，加上去的 λ，围栏和绿球。方块：<i style="background:var(--pos)"></i>正数 <i style="background:var(--neg)"></i>负数。后面的柱子是一般差多少：<i style="background:var(--ice)"></i>学过的 <i style="background:#FBBF24"></i>没见过的 <i style="background:#7DD3FC"></i>轮流留一只。点柱子能换 λ。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span>λ</span><output id="rL">—</output></div><div><span id="uA">学过的，一般差</span><output id="rA">—</output></div><div><span id="uB">没见过的，一般差</span><output id="rB">—</output></div><div><span id="uC">最大的 w</span><output id="rC">—</output></div></div>
+    <div>
+      <label class="row" for="sL"><span>λ 多大</span><input type="range" id="sL" min="-7" max="2" step="0.1" value="0" aria-label="λ 多大"><output id="vL">1</output></label>
+      <div class="seg" role="group" aria-label="哪种围栏"><span>围栏</span><button type="button" data-kind="round">圆的</button><button type="button" data-kind="diamond">菱形的</button></div>
+      <div class="btns"><button type="button" class="pri" id="bAgain">换一批</button><button type="button" id="bReset">放回原样</button></div>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="给几只学"><span>给几只学</span><button type="button" data-n="12">12</button><button type="button" data-n="20">20</button><button type="button" data-n="40">40</button></div>
+      <div class="seg" role="group" aria-label="没见过的企鹅"><span>没见过的</span><button type="button" data-peek="0">藏起来</button><button type="button" data-peek="1">叫出来</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="岭回归、LASSO 和贝叶斯线性回归的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>同一根鳍，两个人各量一遍</b>两条线索几乎一模一样。不拴的时候，一个 w 是 −1,441，一个是 2,321，互相打架。圆围栏让它们各分一半：380 和 402；菱形只留一个：0 和 799。</span><button type="button" data-try="twin">设好这个场景</button></li>
+    <li><span><b>掺进 20 列随机数</b>抓 40 只，5 条真线索后面掺 20 列随机数。不拴，没见过的一般差 500 克；圆的 378 克；菱形的 334 克，20 列随机数清得只剩 3 列。</span><button type="button" data-try="junk">设好这个场景</button></li>
+    <li><span><b>换 500 批，再看这根绳子</b>九次的曲线，500 批里取中间那批：不拴差 392 公斤，λ 是 0.1 时 438 克，λ 是 100 时又升到 799 克。直线是 418 克。</span><button type="button" data-try="med">设好这个场景</button></li>
+  </ol>
+  <p class="note">解之前先把平均体重减掉，再拴，所以拴到底就是每只都猜平均体重。算后验的时候，把“一只企鹅离曲线一般差 400 克”当作已知。企鹅和随机数都用固定的种子，你看到的和文字里说的是同一批。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>λ</b><span>第4层的分界线、第7层最宽的路、第8层加无穷多列，都靠它才不乱跑。神经网络里叫权重衰减。</span></div>
+    <div><b>反复解同一行</b><span>第4层的逻辑回归也这么解：每解一遍，换一次每只企鹅说话的分量。</span></div>
+    <div><b>先验</b><span>第17层把先验直接放在“一整条曲线”上，两行代码算出同一个答案。</span></div>
+    <div><b>一束线</b><span>第17层变成一条有宽有窄的带子，企鹅少的地方宽，多的地方窄。</span></div>
+    <div><b>那个分母</b><span>第12层拿它挑“分成几群最合适”；第13层起，它难算得要专门想办法。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>拴住不是删掉</b>圆围栏把每个 w 都压小，但不会正好压到 0，十个数还是十个数。想删掉几个，得用有尖角的菱形。</div>
+    <div><b>先换成同一把尺子，再拴</b>λ 对每个 w 一视同仁。鳍长用毫米还是用米，w 差一千倍，同一根绳子拴出来的松紧就完全不同。</div>
+    <div><b>学过的变差了，别心疼</b>从 74 克变成 396 克，是拿一点偏差，换掉了大半方差。看拴得好不好，还是只看没见过的。</div>
+    <div><b>菱形留下的，不一定是真凶</b>几条线索总是一起变的时候，它常常只留一条，换一批企鹅，留下的可能就换了一条。没留下的，不等于没关系。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,tx=NV.tx,live=NV.live,th=PG.th,dot=PG.dot,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer3.py 逐行对应） ---------- */
+const D=PG.data(),N=D.length,ALL=D.map(p=>p.i),BATCH=829,RUNS=1,TWIN=5,JUNK=8,BUNDLE=1,SD=400;   // SD：一只企鹅离曲线一般差多少，当作已知
+const uo=x=>(x-200)/30,row=(u,k=9)=>{const r=[1];for(let j=1;j<=k;j++)r.push(u**j);return r},rms=e=>Math.sqrt(e.reduce((s,v)=>s+v*v,0)/e.length);
+const X0=D.map(p=>p.v[2]),Y0=D.map(p=>p.v[3]),F0=X0.map(x=>row(uo(x)));
+function drawN(r,n){for(;;){const i=PG.pick(r,N,n);if(new Set(i.map(j=>X0[j])).size>=10)return i}}
+const ridge=(A,b,lam)=>PG.solve(A,b,null,lam).w;                   // 第一行代码，λ 出场
+function gram(A,b){const p=A[0].length,G=[...Array(p)].map(()=>new Array(p).fill(0)),c=new Array(p).fill(0);A.forEach((f,i)=>{for(let a=0;a<p;a++){c[a]+=f[a]*b[i];for(let q=0;q<p;q++)G[a][q]+=f[a]*f[q]}});return [G,c]}
+function lasso(A,b,lam,it=400){                                    // 菱形围栏：每个 w 自己的罚款是 λ / |w|，反复解同一行
+  const [G,c]=gram(A,b);let w=PG.lin(G,c);for(let t=0;t<it;t++)w=PG.lin(G.map((r,i)=>r.map((v,j)=>i===j?v+lam/Math.max(Math.abs(w[i]),1e-9):v)),c);return w.map(v=>Math.abs(v)<1e-3?0:v);
+}
+const LAMS=[0,1e-6,1e-5,1e-4,1e-3,.01,.1,1,10,100];                // 成绩架上的十格
+function curve(i,lam){                                             // 九次的曲线，拴 λ 这么紧
+  const m=PG.mean(i.map(j=>Y0[j])),w=ridge(i.map(j=>F0[j]),i.map(j=>Y0[j]-m),lam)||new Array(10).fill(NaN),e=F0.map((f,j)=>Y0[j]-m-dot(f,w)),on=new Set(i);
+  return {w,m,e,f:x=>m+dot(row(uo(x)),w),tr:rms(i.map(j=>e[j])),te:rms(e.filter((_,j)=>!on.has(j)))};
+}
+const loo=(i,lam)=>rms(i.map(j=>{const t=i.filter(q=>q!==j),m=PG.mean(t.map(q=>Y0[q])),w=ridge(t.map(q=>F0[q]),t.map(q=>Y0[q]-m),lam);return Y0[j]-m-dot(F0[j],w)}));
+function evidence(i,lam){                                          // 第二行代码里的分母（取对数）
+  const A=i.map(j=>F0[j]),m=PG.mean(i.map(j=>Y0[j])),b=i.map(j=>Y0[j]-m),n=i.length,L=PG.chol(A.map((f,p)=>A.map((g,q)=>SD*SD*((p===q?1:0)+dot(f,g)/lam)))),z=PG.fsub(L,b);
+  return -.5*(n*Math.log(2*Math.PI)+2*L.reduce((s,r,k)=>s+Math.log(r[k]),0)+dot(z,z));
+}
+function postL(i,lam){const [G]=gram(i.map(j=>F0[j]),i.map(()=>0));G.forEach((r,k)=>r[k]+=lam);return PG.chol(G)}
+function bundle(i,lam,seed,runs=30){const w=curve(i,lam).w,L=postL(i,lam),r=NV.rng(seed);return [...Array(runs)].map(()=>{const z=w.map(()=>NV.gauss(r)),q=PG.bsub(L,z);return w.map((v,k)=>v+SD*q[k])})}   // 从后验那座山里抽
+const spread=(i,lam,x)=>{const z=PG.fsub(postL(i,lam),row(uo(x)));return SD*Math.sqrt(dot(z,z))};
+// 两条线索：鳍长和嘴长，换成同一把尺子；twin 给了种子，就换成同一根鳍、另一个人再量一遍
+const ruler=a=>{const m=PG.mean(a),s=PG.sd(a);return a.map(v=>(v-m)/s)};
+const even=v=>{const f=Math.floor(v*10),d=v*10-f;return (Math.abs(d-.5)<1e-9?(f%2?f+1:f):Math.round(v*10))/10};           // 和 Python 的 round 一样
+function clues(i,twin){const a=i.map(j=>D[j].v[2]),r=twin?NV.rng(twin):null,b=twin?a.map(v=>even(v+NV.gauss(r))):i.map(j=>D[j].v[0]),m=PG.mean(i.map(j=>Y0[j])),p=ruler(a),q=ruler(b);return {a,b,Z:p.map((v,k)=>[v,q[k]]),y:i.map(j=>Y0[j]-m)}}
+const solve2=(c,lam,kind)=>kind==='round'?ridge(c.Z,c.y,lam):lasso(c.Z,c.y,lam);
+// 5 条真线索，掺进 20 列随机数，抓 40 只来学（知道雌雄的 333 只）
+const R5=D.filter(p=>p.sex>=0),M5=R5.map(p=>[p.v[2],p.v[0],p.v[1],p.sex,p.sp===2?1:0]),W5=R5.map(p=>p.v[3]);
+function junk(seed,n=40,lam=[10,2800],extra=20){
+  const r=NV.rng(seed),X=M5.map(f=>[...f,...[...Array(extra)].map(()=>NV.gauss(r))]),i=PG.pick(r,X.length,n),on=new Set(i),p=X[0].length,mu=[...Array(p)].map((_,k)=>PG.mean(i.map(j=>X[j][k]))),sd=mu.map((_,k)=>PG.sd(i.map(j=>X[j][k]))),Z=X.map(f=>f.map((v,k)=>(v-mu[k])/sd[k])),m=PG.mean(i.map(j=>W5[j])),A=i.map(j=>Z[j]),b=i.map(j=>W5[j]-m);
+  const ws=[ridge(A,b,0),ridge(A,b,lam[0]),lasso(A,b,lam[1])];return {ws,te:ws.map(w=>rms(W5.map((y,j)=>y-m-dot(Z[j],w)).filter((_,j)=>!on.has(j))))};
+}
+function meds(runs=500){const r=NV.rng(RUNS),T=LAMS.map(()=>[[],[]]);for(let q=0;q<runs;q++){const i=drawN(r,12);LAMS.forEach((l,k)=>{const c=curve(i,l);T[k][0].push(c.tr);T[k][1].push(c.te)})}return T.map(t=>t.map(a=>PG.quant(a,.5)))}
+
+/* ---------- 现在的场景 ---------- */
+const DEF={n:12,seed:BATCH,lam:1,round:3,diamond:1000,kind:'round',peek:false},cfg={...DEF};
+let TW20=[],idx=[],M=null,ERR=[],CV=[],EV=[],C2=null,W2=[0,0],OLS=[0,0],big=null,jk=null,MED=null;
+const rev={k:9,run:false,next:0,to:9,end:7},bd={shown:30,run:false,next:0,seed:BUNDLE};
+const isTwo=()=>X.is(3)||X.is(4)||X.is(5)||X.is('twin'),isHill=()=>X.is(5),isJunk=()=>X.is('junk'),isMed=()=>X.is('med'),isMany=()=>X.is(6),twin=()=>X.is('twin')?TWIN:0;
+const LAM=()=>isTwo()?cfg[cfg.kind]:cfg.lam;
+function recalc(){
+  idx=drawN(NV.rng(cfg.seed),cfg.n);M=curve(idx,cfg.lam);ERR=LAMS.map(l=>curve(idx,l));
+  if(isTwo()){C2=clues(idx,twin());OLS=ridge(C2.Z,C2.y,0);W2=solve2(C2,LAM(),cfg.kind);const n=C2.y.length;C2.rho=dot(C2.Z.map(z=>z[0]),C2.Z.map(z=>z[1]))/n;C2.s0=dot(C2.y,C2.y)/n-(OLS[0]**2+OLS[1]**2+2*C2.rho*OLS[0]*OLS[1])}
+}
+const need=()=>{if(X.is(7)&&CV.key!==cfg.seed+'|'+cfg.n){CV=LAMS.map(l=>loo(idx,l));CV.key=cfg.seed+'|'+cfg.n}};                       // 轮流留一只要多解一百来遍，用到才算
+const loss=(a,b)=>{const x=a-OLS[0],y=b-OLS[1];return Math.sqrt(Math.max(0,C2.s0+x*x+y*y+2*C2.rho*x*y))};               // 这组 w 一般差多少克
+const near=()=>{let b=0;const v=cfg.lam?Math.log10(cfg.lam):-7;LAMS.forEach((l,k)=>{if(Math.abs((l?Math.log10(l):-7)-v)<Math.abs((LAMS[b]?Math.log10(LAMS[b]):-7)-v))b=k});return b};
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹',lt=l=>l===0?'0':l>=.00095?String(+l.toPrecision(2)):`${+(l/10**Math.floor(Math.log10(l)+1e-9)).toPrecision(1)===1?'':+(l/10**Math.floor(Math.log10(l)+1e-9)).toPrecision(1)+'×'}10⁻${SUP[-Math.floor(Math.log10(l)+1e-9)]}`;
+const pyl=l=>String(+l.toPrecision(3)),num=(v,d=0)=>Math.abs(v)<9999.5?fmt(v,d):v.toExponential(1).replace('-','−').replace('e-','e−');
+const best=(a,s=1)=>{let b=-1;a.forEach((v,k)=>{if(v!==null&&isFinite(v)&&(b<0||s*v<s*a[b]))b=k});return b};
+
+/* ---------- 步骤 ---------- */
+const TALL=PG.tall(),GX=-2.6,TW=9,TD=6.6,E={},W={},B={},AX=PG.AX;
+const axes=(lo,hi,step,a='鳍长的 w',b='嘴长的 w')=>[{k:10,name:a,unit:'克',lo:-(hi-lo)*TW/TD/2+(hi+lo)/2+(hi-lo)*.18,hi:(hi-lo)*TW/TD/2+(hi+lo)/2+(hi-lo)*.18,step},{k:11,name:b,unit:'克',lo,hi,step,pad:TALL?.35:.7}];
+const AW=axes(-1000,1000,500),AT=axes(-2000,2700,1000,'第一遍的 w','第二遍的 w');
+const pen={round:'w_1^2+w_2^2',diamond:'|w_1|+|w_2|'},R2=()=>cfg.kind==='round'?Math.hypot(...W2):Math.abs(W2[0])+Math.abs(W2[1]);
+const two2=()=>`<b>${th(W2[0])}</b> 和 <b>${th(W2[1])}</b>`;
+const STEPS=[
+{t:'全程总览',on:['tab','peng','beam','A','dg','w','deg','tr','te'],cfg:{peek:true},code:['lam','w'],
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf,B.wall],PG.dir(.06,.72,1)),
+ d:'还是第2层那 12 只企鹅，还是那条九次的曲线，十个数一个不减。只多一个零件 λ：在 ΦᵀΦ 的对角线上每格加一点，就像拿绳子把 w 拴在 0 附近。后面的柱子一格一个 λ，从左往右越拴越紧。学过的差得越来越多，没见过的先降后升；拴得正好，没见过的从 7.4 公斤降到 408 克。这一层讲绳子从哪来，该拴多紧。',
+ f:()=>['w = (\\Phi^\\top\\Phi + \\lambda I)^{-1}\\,\\Phi^\\top y',{say:`λ 是 <b>${lt(cfg.lam)}</b>：学过的一般差 <b>${PG.gram(M.tr)}</b>，没见过的 <b>${PG.gram(M.te)}</b>`},{say:`不拴的时候：${PG.gram(ERR[0].tr)}，${PG.gram(ERR[0].te)}`}],
+ fw:'第4层会遇到 w 停不下来、一直涨的时候，靠它刹住。第7层最宽的路、第17层的一整条曲线，里面都有它。'},
+{t:'还是那条九次的曲线',on:['tab','peng','beam','stk','A','w'],cfg:{lam:0},code:['w','tr'],
+ cam:()=>PG.fit(X.S,[B.tab,B.wall],PG.dir(.1,.8,1)),
+ d:'第2层留下一个麻烦：九次的曲线，学过的只差 74 克，没见过的差 7.4 公斤。看右边那列 w，最大的有 122 万，隔壁的是负 74 万、负 58 万，靠互相抵消，才凑出一条穿过每只企鹅的线。换一个地方，抵消得差一丁点，曲线就飞了。毛病不在十个数太多，在这些数太大。',
+ f:()=>['\\hat y = \\bar y + w_0 + w_1u + \\cdots + w_9u^9',{say:`w 里最大的一个：<b>${PG.sh(mx(M.w))}</b>`},{say:`学过的一般差 <b>${PG.gram(M.tr)}</b>`}],
+ fw:'这里先把平均体重 ȳ 减掉再解，曲线还是第2层那条。这样拴到底的时候，每只都猜平均体重，而不是猜 0 克。'},
+{t:'对角线上加一点',on:['tab','peng','beam','stk','A','dg','w','deg','tr','te'],cfg:{peek:true},grow:1,code:['lam','w','tr','te','all'],own:'lam',
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf,B.wall],PG.dir(.06,.72,1)),
+ d:'不许 w 太大，怎么写进代码？在 ΦᵀΦ 的对角线上，每格加一个 λ，就这么点改动。只加百万分之一，曲线就老实了一大半；加到 1，最大的 w 从 122 万降到 1,104，没见过的只差 408 克，和第2层最好的那条直线一样好。学过的从 74 克变成 396 克，这是该付的价钱。这一招叫岭回归。',
+ f:()=>['\\min_w\\ \\textstyle\\sum_i (y_i-\\hat y_i)^2 + \\lambda \\sum_j w_j^2',{say:'对角线上加 λ，等于每个 w 按自己的平方罚款'},{say:`λ 是 <b>${lt(cfg.lam)}</b>：学过的 <b>${PG.gram(M.tr)}</b>，没见过的 <b>${PG.gram(M.te)}</b>，最大的 w <b>${PG.sh(mx(M.w))}</b>`}],
+ fw:'神经网络里也这么干，叫权重衰减。早点停下来不学、每次随手关掉一些神经元，也都是在拴它。'},
+{t:'换个看法：碗和围栏',on:['tab','bowl','fence'],cfg:{kind:'round'},roll:-3,code:['clue','w2'],own:'r',
+ cam:()=>PG.fit(X.S,[B.bowl],PG.dir(.12,1.12,1),{t:.04}),
+ d:'十个 w 画不出来，换一道只有两个 w 的题：用鳍长和嘴长猜体重，两个尺寸先换成同一把尺子。图上每个地方是一组 w，石柱多高，就是一般差多少，堆起来像一只碗，碗底是一条斜沟。不拴，绿球滚到沟底：鳍长 1,023，嘴长 −167，鳍一样长时，嘴越长反而越轻，不像话。立一圈围栏，不许 w 走太远，绿球只能停在围栏里最低的地方。λ 越大，围栏越小。',
+ f:()=>['\\min_w\\ \\textstyle\\sum_i (y_i-\\hat y_i)^2\\quad\\text{不许 } w_1^2+w_2^2 > r^2',{say:`λ 是 <b>${lt(LAM())}</b>，围栏半径 <b>${th(R2())}</b>，绿球停在 ${two2()}`},{say:`不拴是 ${th(OLS[0])} 和 ${th(OLS[1])}`}],
+ fw:'“每走远一步罚一点”和“不许走出围栏”是同一件事：一个 λ 配一个半径。数学书上把 λ 叫拉格朗日乘子。'},
+{t:'换成菱形的围栏',on:['tab','bowl','fence'],cfg:{kind:'diamond'},roll:1.2,code:['clue','w2'],own:'d',
+ cam:()=>PG.fit(X.S,[B.bowl],PG.dir(.12,1.12,1),{t:.04}),
+ d:'换个形状：两个 w 不管正负，大小加起来不许超过一个数，围栏就成了菱形。菱形有尖角，尖角正好在轴上；沟斜着过来，先碰到的往往就是尖角。绿球停在尖角上，嘴长的 w 正好是 0。不是很小，是 0：这条线索不要了。这叫 LASSO，一边拴，一边替你挑线索。圆的没有尖角，只会把两个都压小，很难正好压到 0。',
+ f:()=>['\\min_w\\ \\textstyle\\sum_i (y_i-\\hat y_i)^2 + 2\\lambda \\sum_j |w_j|',{say:`λ 是 <b>${lt(LAM())}</b>，绿球停在 ${two2()}`},{say:`不拴是 ${th(OLS[0])} 和 ${th(OLS[1])}`}],
+ fw:'菱形的没有一步解出来的式子。代码还是那一行，每个 w 的罚款改成 λ ÷ |w|，越小罚得越重，反复解，该是 0 的就一路缩到 0。两种围栏一起用，叫弹性网。'},
+{t:'绳子从哪来：先验',on:['pri','lik','pos'],cfg:{kind:'round'},code:['clue','bay','peak'],own:'hill',
+ cam:()=>PG.fit(X.S,[B.hill],PG.dir(.06,.95,1),{t:.06}),
+ d:'围栏不是随便立的。看数据之前，先说说你信什么：w 多半不大，在 0 附近。这就是先验，左边那座钟形的山。数据怎么说，是右边那道斜斜的山脊，叫似然。两座山一格一格乘起来，再除以总和，就是前面的后验。它的山顶，正好是圆围栏里绿球停的地方。先验换成尖顶的，山顶就落在轴上，和菱形一样。原来 λ 就是先验。',
+ f:()=>['\\text{后验} = \\text{先验}\\times\\text{似然} \\div \\text{总和}',cfg.kind==='round'?'\\text{先验} \\propto e^{-\\lambda (w_1^2+w_2^2)/2\\sigma^2}':'\\text{先验} \\propto e^{-\\lambda (|w_1|+|w_2|)/\\sigma^2}',{say:`后验的山顶在 ${two2()}，和${cfg.kind==='round'?'圆':'菱形'}围栏一样`}],
+ fw:'第0层猜硬币用的就是这一行。那边先验是“硬币多半是公平的”，这边先验是“w 多半不大”。两行代码在这里第一次碰头，第17层会彻底合上。'},
+{t:'要整座山，不只要山顶',on:['tab','peng','many','beam'],cfg:{},bundle:1,code:['lam','post'],own:'many',
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.0,1)),
+ d:'岭回归只拿了山顶那一个 w。其实整座山都在手里：越高的地方越容易抽到，随手抽 30 个 w，画出来就是 30 条曲线。中间企鹅多，线挤在一起，上下只晃 133 克；两头没几只企鹅，线就散开，235 毫米的地方能晃 1.4 公斤。它不光给答案，还说得出自己哪里没把握。',
+ f:()=>['w^{(s)} = w + \\sigma\\,(\\Phi^\\top\\Phi+\\lambda I)^{-1/2} z',{say:`鳍长 200 毫米，上下晃 <b>${PG.gram(spread(idx,cfg.lam||1e-9,200))}</b>；235 毫米，<b>${PG.gram(spread(idx,cfg.lam||1e-9,235))}</b>`}],
+ fw:'第1层要重抓 100 次企鹅才看得到线怎么晃，这里手里就 12 只，一次也没重抓。第17层把 30 条变成无穷多条，就是高斯过程。'},
+{t:'λ 挑多大',on:['tab','peng','beam','deg','cv','te'],cfg:{},code:['loo','ev'],own:'lam',inset:'ev',
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf],PG.dir(.05,.74,1),{l:TALL?.06:.27,t:TALL?.3:.06}),
+ d:'拴太松，和没拴一样；拴太紧，每只都猜平均体重。挑 λ 有两个办法。一个是第2层的轮流留一只，它挑中 1，真去考那 330 只也是 1 最好。另一个不用留考题，看第二行代码里那个分母：把所有的 w 都试一遍，平均起来有多大机会生出这 12 只的体重。太松，什么怪曲线都许，机会摊得太薄；太紧，没一条像的。它挑 0.16，没见过的差 418 克，也不差。',
+ f:()=>['\\ln p(y\\mid\\lambda) = \\ln\\sum_w \\text{先验}(w)\\times\\text{似然}(w)',{say:`λ 是 <b>${lt(cfg.lam)}</b>：轮流留一只 <b>${CV.length?PG.gram(loo(idx,cfg.lam)):'—'}</b>，真去考 <b>${PG.gram(M.te)}</b>`},cfg.lam>0&&{say:`分母的对数 <b>${fmt(evidence(idx,cfg.lam),1)}</b>`}],
+ fw:'第0层说这个分母只管把总和变成 1，这里它派上了正经用场：比谁更配得上数据。第12层拿它来定分几群，第13到16层全在想办法把它算出来。'}
+];
+const mx=a=>a.reduce((p,q)=>Math.abs(q)>Math.abs(p)?q:p,0);
+const EXPS={
+twin:{t:'同一根鳍，两个人各量一遍',no:1,step:4,on:['tab','bowl','fence'],code:()=>['clue','w2'],own:'kind',cfg:{kind:'round'},roll:-3,
+ cam:()=>PG.fit(X.S,[B.bowl],PG.dir(.12,1.12,1),{t:.04}),
+ d:'两条线索换成同一根鳍，两个人各量了一遍，只差一两毫米。不拴的时候，一个 w 是 −1,441，一个是 2,321：同一根鳍，一个说越长越轻，一个说越长越重。沟又窄又长，沿着沟底走到哪都差不多好，答案就不知道飘到哪去了。立上圆围栏，两个差不多大，各信一半；换成菱形，干脆只留一个。',
+ f:()=>[{say:`两遍一起变的程度：<b>${fmt(C2.rho,4)}</b>，1 就是一模一样`},{say:`不拴：${th(OLS[0])} 和 ${th(OLS[1])}`},{say:`${cfg.kind==='round'?'圆的':'菱形的'}：${two2()}`}],
+ fw:'线索之间差不多重样，叫共线。第11层换个办法：先把重样的线索并成一条。'},
+junk:{t:'掺进 20 列随机数',no:2,step:4,on:['junk'],code:()=>['junk'],own:'junk',cfg:{},
+ cam:()=>PG.fit(X.S,[B.junk],PG.dir(.05,.8,1),{r:TALL?.13:.05}),
+ d:'抓 40 只，5 条真线索，后面掺 20 列随机数，一根柱子是一条线索的 w。最里面一排没拴，每一列随机数都分到一点，没见过的一般差 500 克。中间一排是圆的，全都压矮了，378 克。最外面一排是菱形的，随机数大半压成了 0，只剩 3 列；真线索留下鳍长、雌雄、是不是金图，334 克。换 200 遍，中间那遍是 486、403、335 克。',
+ f:()=>jk?[{say:`不拴 <b>${PG.gram(jk.te[0])}</b>，圆的 <b>${PG.gram(jk.te[1])}</b>，菱形的 <b>${PG.gram(jk.te[2])}</b>`},{say:`菱形留下 <b>${jk.ws[2].slice(0,5).filter(v=>v).length}</b> 条真线索，<b>${jk.ws[2].slice(5).filter(v=>v).length}</b> 列随机数`}]:[],
+ fw:'线索比企鹅还多的时候，不拴根本解不出来。第9层的树、第10层的森林，用另外的办法挑线索。'},
+med:{t:'换 500 批，再看这根绳子',no:3,step:7,on:['tab','many','deg','tr','te'],code:()=>['med'],own:'lam',cfg:{lam:.1},
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf],PG.dir(.05,.74,1)),
+ d:'一批 12 只可能碰巧。换 500 批，每个 λ 取中间那批：不拴，392 公斤；拴到 0.1，438 克；拴到 100，又升到 799 克。台子上是其中 20 批各自的曲线，点柱子换 λ：从四处乱飞，到挤成一束，最后全变平。可是直线是 418 克：拴住能救命，并没有比直线更好，因为鳍长和体重本来就差不多是直的。',
+ f:()=>MED?[{say:`500 批里最好的一格，λ 是 <b>${lt(LAMS[best(MED.map(t=>t[1]))])}</b>：没见过的一般差 <b>${PG.gram(Math.min(...MED.map(t=>t[1])))}</b>`},{say:`λ 是 ${lt(LAMS[near()])}：学过的 <b>${PG.gram(MED[near()][0])}</b>，没见过的 <b>${PG.gram(MED[near()][1])}</b>`},{say:'直线：没见过的 418 克'}]:[],
+ fw:'第2层挑次数，这一层挑 λ，画出来是同一条先降后升的线：一个减零件，一个拴零件，都是拿偏差换方差。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const R=[],add=(k,c,m,v)=>R.push([c,m,v,k]),l=pyl(LAM());
+  add('imp','import numpy as np');add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");
+  if(isJunk()){
+    add('junk',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str)");add('junk',"d = d[(d != 'NA').all(axis=1)]",'# 知道雌雄的 333 只');
+    add('junk',"X = np.column_stack([d[:, [4, 2, 3]].astype(float), d[:, 6] == 'male', d[:, 0] == 'Gentoo'])",'# 5 条真线索');add('junk','y = d[:, 5].astype(float)');
+    add('junk','rng, E = np.random.default_rng(0), []');add('junk','for _ in range(50):');add('junk','    Z = np.column_stack([X, rng.normal(size=(333, 20))])','# 掺 20 列随机数');
+    add('junk','    i = rng.choice(333, 40, replace=False); o = np.delete(np.arange(333), i)');add('junk','    Z = (Z - Z[i].mean(0)) / Z[i].std(0); m = y[i].mean(); A, b = Z[i], y[i] - m');
+    add('junk','    w0 = np.linalg.solve(A.T @ A, A.T @ b)','# 不拴');add('junk','    w1 = np.linalg.solve(A.T @ A + 10 * np.eye(25), A.T @ b)','# 圆的');add('junk','    w2 = w0','# 菱形的');
+    add('junk','    for _ in range(400): w2 = np.linalg.solve(A.T @ A + np.diag(2800 / np.maximum(abs(w2), 1e-9)), A.T @ b)');add('junk','    E.append([np.sqrt(((y - m - Z @ w)[o] ** 2).mean()) for w in (w0, w1, w2)])');
+    add('junk','print(np.median(E, axis=0))','# 不拴、圆的、菱形的，差不多 480、410、340 克');return R;
+  }
+  if(isTwo()){
+    const tw=twin();add('clue',"d = np.genfromtxt(url, delimiter=',', skip_header=1, usecols=(4, 2, 5))",'# 鳍长、嘴长、体重');
+    add('clue',`d = d[~np.isnan(d).any(axis=1)][[${idx.join(', ')}]]`,`# 拿来学的 ${idx.length} 只`);if(tw)add('clue',`d[:, 1] = [${C2.b.join(', ')}]`,'# 换成同一根鳍，另一个人量的');
+    add('clue','Z = (d[:, :2] - d[:, :2].mean(0)) / d[:, :2].std(0)','# 换成同一把尺子');add('clue','b = d[:, 2] - d[:, 2].mean()');add('lam',`λ = ${l}`);
+    add('w2','w = np.linalg.solve(Z.T @ Z, Z.T @ b)');add('w2','print(w)',`# 不拴 → ${num(OLS[0])}, ${num(OLS[1])}`,1);
+    if(cfg.kind==='round'){add('w2','w = np.linalg.solve(Z.T @ Z + λ * np.eye(2), Z.T @ b)');add('w2','print(w)',`# 圆围栏 → ${num(W2[0])}, ${num(W2[1])}`,1)}
+    else{add('w2','for _ in range(400):','# 每个 w 自己的罚款是 λ ÷ |w|，反复解');add('w2','    w = np.linalg.solve(Z.T @ Z + np.diag(λ / np.maximum(abs(w), 1e-9)), Z.T @ b)');add('w2','print(w)',`# 菱形围栏 → ${num(W2[0])}, ${num(W2[1])}`,1)}
+    if(isHill()){
+      const k=peak();add('sec','# 第二行代码：一格 10 克，一格一格乘起来');add('bay','g = np.linspace(-700, 1300, 201), np.linspace(-1000, 1000, 201)');add('bay',"W1, W2 = np.meshgrid(*g, indexing='ij')");
+      add('bay',cfg.kind==='round'?'先验 = np.exp(-λ * (W1 ** 2 + W2 ** 2) / (2 * 400 ** 2))':'先验 = np.exp(-λ * (abs(W1) + abs(W2)) / 400 ** 2)',cfg.kind==='round'?'# 钟形的':'# 尖顶的');
+      add('bay','e = b[:, None, None] - Z[:, 0, None, None] * W1 - Z[:, 1, None, None] * W2');add('bay','似然 = np.exp(-(e ** 2).sum(0) / (2 * 400 ** 2))','# 一只企鹅一般离 400 克');add('bay','后验 = 先验 * 似然; 后验 = 后验 / 后验.sum()');
+      add('peak','j, k = np.unravel_index(后验.argmax(), 后验.shape)');add('peak','print(g[0][j], g[1][k])',`# 山顶在 → ${num(k[0])}, ${num(k[1])}`,1);
+    }return R;
+  }
+  add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, usecols=(4, 5))");add('load','x, y = d[~np.isnan(d).any(axis=1)].T','# 342 只的鳍长、体重');
+  add('phi','Φ = ((x - 200) / 30)[:, None] ** np.arange(10)','# 九次，十列');
+  if(isMed()){
+    add('med','L = [0, 1e-6, 1e-5, 1e-4, .001, .01, .1, 1, 10, 100]');add('med','rng, T = np.random.default_rng(0), []');add('med','while len(T) < 500:');add('med','    i = rng.choice(342, 12, replace=False)');
+    add('med','    if len(set(x[i])) < 10: continue','# 九次要定 10 个数，至少要 10 种鳍长');add('med','    o = np.delete(np.arange(342), i); m = y[i].mean(); A, b = Φ[i], y[i] - m');
+    add('med','    T.append([np.sqrt(((y - m - Φ @ np.linalg.solve(A.T @ A + λ * np.eye(10), A.T @ b))[o] ** 2).mean()) for λ in L])');add('med','print(np.median(T, axis=0).round())','# 没见过的，中间那批；抓的不是同一批，会差一点');return R;
+  }
+  const L=[];for(let j=0;j<idx.length;j+=16)L.push(idx.slice(j,j+16).join(', '));L.forEach((s,j)=>add('pick',(j?'     ':'i = [')+s+(j<L.length-1?',':']'),j===L.length-1?`# 拿来学的 ${idx.length} 只`:''));
+  add('pick','o = np.delete(np.arange(342), i)',`# 没见过的 ${N-idx.length} 只`);add('phi','m = y[i].mean()','# 先减去平均体重，这个不拴');add('phi','A, b = Φ[i], y[i] - m');
+  add('lam',`λ = ${l}`);add('w','w = np.linalg.solve(A.T @ A + λ * np.eye(10), A.T @ b)');add('w','print(w)','# → '+M.w.map(v=>num(v)).join(', '),1);
+  add('tr','e = y - m - Φ @ w');add('tr','print(np.sqrt((e[i] ** 2).mean()))',`# 学过的，一般差几克 → ${num(M.tr)}`,1);if(cfg.peek||X.is(7))add('te','print(np.sqrt((e[o] ** 2).mean()))',`# 没见过的 → ${num(M.te)}`,1);
+  const LL='L = [0, 1e-6, 1e-5, 1e-4, .001, .01, .1, 1, 10, 100]';
+  if(X.is(0)||X.is(2)){
+    add('sec','# 每个 λ 都来一遍');add('all',LL);add('all','def err(λ, j):');add('all','    w = np.linalg.solve(A.T @ A + λ * np.eye(10), A.T @ b)');add('all','    return np.sqrt(((y - m - Φ @ w)[j] ** 2).mean())');
+    add('all','print([err(λ, i) for λ in L])','# 学过的 → '+ERR.map(q=>num(q.tr)).join(', '),1);add('all','print([err(λ, o) for λ in L])','# 没见过的 → '+ERR.map(q=>num(q.te)).join(', '),1);
+  }
+  if(isMany()&&cfg.lam>0){
+    add('sec','# 从后验那座山里抽 30 个 w');add('post','G = np.linalg.cholesky(A.T @ A + λ * np.eye(10))');add('post','rng = np.random.default_rng(0)');add('post','W = w[:, None] + 400 * np.linalg.solve(G.T, rng.normal(size=(10, 30)))','# 一列一条曲线');
+    add('post','f = ((np.array([200, 235]) - 200) / 30)[:, None] ** np.arange(10)');add('post','print(400 * np.sqrt((np.linalg.solve(G, f.T) ** 2).sum(0)))',`# 鳍长 200、235 毫米，上下晃几克 → ${num(spread(idx,cfg.lam,200))}, ${num(spread(idx,cfg.lam,235))}`,1);
+  }
+  if(X.is(7)&&CV.length){
+    add('sec','# 办法一：轮流留一只');add('loo',LL);add('loo','def loo(λ):');add('loo','    e = []');add('loo','    for j in i:');add('loo','        t = [q for q in i if q != j]; m = y[t].mean()');add('loo','        w = np.linalg.solve(Φ[t].T @ Φ[t] + λ * np.eye(10), Φ[t].T @ (y[t] - m))');
+    add('loo','        e.append(y[j] - m - Φ[j] @ w)');add('loo','    return np.sqrt(np.mean(np.square(e)))');add('loo','print([loo(λ) for λ in L[3:]])','# λ 从 0.0001 起 → '+CV.slice(3).map(q=>num(q)).join(', '),1);
+    add('sec','# 办法二：看分母（取对数），越大越好');add('ev','def evidence(λ):');add('ev',`    C = 400 ** 2 * (np.eye(${idx.length}) + A @ A.T / λ)`);add('ev',`    return -(${idx.length} * np.log(2 * np.pi) + np.linalg.slogdet(C)[1] + b @ np.linalg.solve(C, b)) / 2`);
+    add('ev','print([evidence(λ) for λ in L[3:]])','# → '+LAMS.slice(3).map(q=>fmt(evidence(idx,q),1)).join(', '),1);
+  }
+  return R;
+}
+function peak(){                                                   // 一格 10 克，后验最高的那格（只在解的附近找，山只有一个顶）
+  const g=(a,b)=>{const pen_=cfg.kind==='round'?LAM()*(a*a+b*b)/2:LAM()*(Math.abs(a)+Math.abs(b)),r=C2.Z.reduce((s,z,i)=>s+(C2.y[i]-z[0]*a-z[1]*b)**2,0);return -(pen_+r/2)};
+  let m=[-1e300];const a0=clamp(Math.round(W2[0]/10)*10,-600,1200),b0=clamp(Math.round(W2[1]/10)*10,-900,900);for(let a=a0-100;a<=a0+100;a+=10)for(let b=b0-100;b<=b0+100;b+=10){const v=g(a,b);if(v>m[0])m=[v,a,b]}return m.slice(1);
+}
+function two(){
+  if(isHill())return {line:3,on:['λ','先验','似然','b.sum()'],note1:'λ 就是先验有多窄',note2:'先验管 w 多半多大，似然管配不配得上数据'};
+  if(X.is(7))return {line:3,on:['λ','b.sum()'],note1:`λ 是 ${lt(cfg.lam)}`,note2:'这个分母能拿来挑 λ'};
+  return {line:1,on:['λ'],note1:isJunk()?'25 列，三种拴法':isTwo()?(cfg.kind==='round'?`λ 是 ${lt(LAM())}；Φ 两列；K 全是 1`:`每个 w 一个 λ：${lt(LAM())} ÷ |w|，反复解；K 全是 1`):`λ 是 ${lt(cfg.lam)}；Φ 十列，1 到 u⁹；K 全是 1`};
+}
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const lb=(ks,cur)=>`<div class="seg" role="group" aria-label="λ 多大"><span>λ</span>${ks.map(k=>`<button type="button" data-lam="${k}" class="${cur===k?'on':''}">${lt(k)}</button>`).join('')}</div>`;
+const kindb=(a,b)=>`<div class="seg" role="group" aria-label="哪种围栏"><span>${isHill()?'先验':'围栏'}</span><button type="button" data-kind="round" class="${cfg.kind==='round'?'on':''}">${a}</button><button type="button" data-kind="diamond" class="${cfg.kind==='diamond'?'on':''}">${b}</button></div>`;
+const own={
+  lam:()=>lb([0,1e-4,.1,1,100],cfg.lam),r:()=>lb([.3,1,3,10,30],LAM()),d:()=>lb([200,500,1000,3000,6000],LAM()),kind:()=>kindb('圆的','菱形的'),hill:()=>kindb('钟形的','尖顶的'),
+  many:()=>'<div class="btns"><button type="button" class="pri" data-do="many">再抽 30 条</button></div>',junk:()=>'<div class="btns"><button type="button" class="pri" data-do="junk">换一批，再掺 20 列</button></div>'
+};
+const SR=()=>isTwo()?(cfg.kind==='round'?[-1.5,2.5,.05]:[1.5,4,.05]):[-7,2,.1];      // 滑块两头：λ 取对数；最左边算 0
+const toS=l=>l?Math.log10(l):-7,toL=s=>{const v=+(10**s).toPrecision(2);return !isTwo()&&s<=-6.99?0:v};
+function status(){
+  if(isJunk())return '这个小实验用讲解旁边的按钮。';if(isMed())return `<b>500 批，每批 12 只，λ 是 ${lt(cfg.lam)}。</b> 成绩架上是中间那批，台子上是其中 20 批。`;
+  if(isTwo())return `<b>两条线索，${cfg.kind==='round'?(isHill()?'钟形的先验':'圆围栏'):(isHill()?'尖顶的先验':'菱形围栏')}，λ 是 ${lt(LAM())}。</b> ${W2[1]===0?'第二条线索的 w 正好是 0。':W2[0]===0?'第一条线索的 w 正好是 0。':`这组 w 一般差 ${th(loss(...W2))} 克，不拴是 ${th(loss(...OLS))} 克。`}`;
+  return `<b>${idx.length} 只，九次曲线，十个数，λ 是 ${lt(cfg.lam)}。</b>${cfg.peek||X.is(7)?'':` 还有 ${N-idx.length} 只藏在石板底下。`}`;
+}
+function ui(){
+  const t=isTwo(),z=isJunk(),md=isMed(),r=SR();
+  $('#rL').textContent=z?'—':lt(LAM());$('#uA').textContent=t?(twin()?'第一遍的 w':'鳍长的 w'):'学过的，一般差';$('#uB').textContent=t?(twin()?'第二遍的 w':'嘴长的 w'):'没见过的，一般差';$('#uC').textContent=t?'一般差':'最大的 w';
+  $('#rA').textContent=z?'—':md?PG.gram(MED[near()][0]):t?th(W2[0]):PG.gram(M.tr);$('#rB').textContent=z?'—':md?PG.gram(MED[near()][1]):t?th(W2[1]):cfg.peek||X.is(7)?PG.gram(M.te):'还没考';$('#rC').textContent=z||md?'—':t?PG.gram(loss(...W2)):PG.sh(mx(M.w));
+  const s=$('#sL');s.min=r[0];s.max=r[1];s.step=r[2];s.value=toS(LAM());s.disabled=z;$('#vL').textContent=lt(LAM());
+  $$('.ctrl [data-kind]').forEach(b=>{b.classList.toggle('on',b.dataset.kind===cfg.kind);b.disabled=!t});$$('.ctrl [data-n]').forEach(b=>{b.classList.toggle('on',+b.dataset.n===cfg.n);b.disabled=z||md||X.is('twin')});
+  $$('.ctrl [data-peek]').forEach(b=>{b.classList.toggle('on',!!+b.dataset.peek===cfg.peek);b.disabled=t||z||md||X.is(7)||isMany()});$('#bAgain').disabled=z||md||X.is('twin');$('#status').innerHTML=status();
+}
+
+/* ---------- 左上角的小图 ---------- */
+function inset(k,sv,tt){
+  const g=[...Array(61)].map((_,j)=>-6+j*8/60);if(EV.key!==cfg.seed+'|'+cfg.n){EV=g.map(s=>evidence(idx,10**s));EV.key=cfg.seed+'|'+cfg.n}
+  const b=best(EV,-1),lo=Math.min(...EV),hi=Math.max(...EV);
+  PG.chart(sv,{x:[-6,2],y:[lo,hi+(hi-lo)*.08],l:34,xt:[[-6,'10⁻⁶'],[-3,'0.001'],[0,'1'],[2,'100']],yt:[[Math.ceil(lo/10)*10,fmt(Math.ceil(lo/10)*10,0)],[-100,'−100']],grid:1,vs:[{x:g[b],c:'#64748B',dash:'3 3'}],lines:[{p:g.map((s,j)=>[s,EV[j]]),c:'#A78BFA',w:2.2}],dots:cfg.lam>=1e-6?[{x:Math.log10(cfg.lam),y:evidence(idx,cfg.lam),c:'#00F2A9',r:4}]:[]});
+  tt.innerHTML=`<b style="color:#A78BFA">分母</b>（取对数），横着是 λ。最高在 <b>${lt(+(10**g[b]).toPrecision(2))}</b>`;
+}
+
+/* ---------- 3D ---------- */
+const WX=TALL?GX-.7:5.5,WY=TALL?-7.7:1.6,CELL=TALL?.5:.46,YEL=0xFBBF24,SKY=0x7DD3FC,LOW=.07,HIGH=.42,HL=30,HW=4.7,HX=[[-2.95,-2.95],[2.95,-2.95],[0,3.25]],HH=2.3;
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-11.5:-2.6,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  const T=E.T=PG.table(S,{group:'tab',x:GX,w:TW,d:TD,ax:AX[2],az:AX[3]}),F=E.F=PG.flock(S,{group:'peng',data:D});ALL.forEach(i=>F.put(i,T.at(X0[i],Y0[i])));
+  E.rib=PG.ribbon(S,{group:'beam',m:180,size:.085,ext:.02});E.rib.on=sticks;E.stk=PG.bars(S,{group:'stk',n:N,size:.05});
+  E.sh=PG.shelf(S,{group:'deg',x:GX,heads:TALL?['0','','10⁻⁵','','10⁻³','','0.1','1','10','100']:['0','10⁻⁶','10⁻⁵','10⁻⁴','10⁻³','10⁻²','0.1','1','10','100'],rows:{tr:{at:0},cv:{at:0,color:SKY},te:{at:1,color:YEL,tint:'#FDE68A'}},few:(k,b)=>k===near()||b!==E.sh.rows.tr&&k===best(b.vals)&&Math.abs(k-near())>1});
+  // 右边：ΦᵀΦ，对角线上一排薄荷绿是加上去的 λ；再右边是 w
+  W.A=NV.wall(S,{id:'A',x:WX,y:WY,rows:10,cols:10,cell:CELL,scale:4,label:'ΦᵀΦ + λI',depth:[.08,.4],cascade:.005});W.w=NV.wall(S,{id:'w',x:WX+5*CELL+(TALL?.95:1.05),y:WY,rows:10,cols:1,cell:CELL,label:'w',depth:[.1,.5],cascade:.03});
+  E.dg=PG.bars(S,{group:'dg',n:10,size:CELL*.62,color:0x00F2A9});W.t=[...Array(10)].map((_,j)=>S.label('',[W.w.x+(TALL?.95:.85),W.w.py(j),.3],{group:'w',cls:'num',minPPU:TALL?60:22}));S.label('→',[WX+5*CELL+.45,WY,.2],{group:'w',cls:'op'});
+  // 碗、围栏、绿球、走过的路
+  E.bowl=PG.field(S,{group:'bowl',table:T,nx:TALL?36:45,nz:TALL?26:33,gap:.94,speed:7});E.fence=PG.bars(S,{group:'fence',n:360,size:.05});E.iso=PG.bars(S,{group:'fence',n:200,size:.03,color:0xF0F9FF,opacity:.8});
+  E.ball=PG.balls(S,{group:'fence',n:2,r:.19});E.l0=S.label('',[0,0,0],{group:'fence'});E.l1=S.label('',[0,0,0],{group:'fence',cls:'ac'});
+  // 先验 × 似然 = 后验
+  E.hill=['pri','lik','pos'].map((g,k)=>{const [x,z]=HX[k];MV.island(S,{group:g,x,y:-.02,z,w:HW+.3,d:HW+.3});const f=PG.field(S,{group:g,nx:HL,nz:HL,w:HW,d:HW,x,y:.01,z,gap:.94,speed:5}),px=a=>x-HW/2+(a+700)/2000*HW,pz=b=>z+HW/2-(b+1000)/2000*HW,ax=PG.bars(S,{group:g,n:2,size:.03,color:0x7C8DAA});
+    ax.set(0,V3(x-HW/2,.05,pz(0)),V3(x+HW/2,.05,pz(0)));ax.set(1,V3(px(0),.05,z-HW/2),V3(px(0),.05,z+HW/2));ax.end(2);S.label(`<b>${['先验','似然','后验'][k]}</b><span> ${['w 多半不大','数据怎么说','乘起来再除以总和'][k]}</span>`,TALL?k===2?[x+HW/2-.9,0,z+HW/2+.75]:[x+(k?1:-1)*1.2,0,z+HW/2+.7]:k===2?[x+HW/2+2,.1,z+1]:[x+(k?1:-1)*(HW/2+1.7),.1,z+.6],{group:g});
+    const b=PG.balls(S,{group:g,n:1,r:.15,color:k===2?0x00F2A9:0xF0F9FF});return {f,px,pz,b}});
+  S.label('×',[0,.3,-2.95],{group:'lik',cls:'op'});S.label('=',[-HW/2-.75,.3,3.25],{group:'pos',cls:'op'});E.pl=S.label('',[0,0,0],{group:'pos',cls:'ac'});
+  // 30 条曲线；25 条线索三种拴法
+  E.many=PG.bars(S,{group:'many',n:30*90,size:.024,color:0x5BA9DB,opacity:.8});
+  const jw=TALL?8.4:13,JX=TALL?.7:0;MV.island(S,{group:'junk',x:JX,y:-.02,z:0,w:jw+.4,d:5.9});E.junk=PG.field(S,{group:'junk',nx:25,nz:3,w:jw,d:5.5,x:JX,y:0,z:0,gap:.62});E.jl=[...Array(3)].map((_,j)=>[S.label('',[JX-jw/2-(TALL?.95:1.0),.2,E.junk.pz(j)],{group:'junk',cls:'side'}),S.label('',[JX+jw/2+(TALL?.75:.95),.2,E.junk.pz(j)],{group:'junk',cls:'num'})]);
+  if(TALL)S.label('5 条真的',[E.junk.px(1.6),-.05,3.3],{group:'junk'});else ['鳍长','嘴长','嘴厚','雌雄','金图'].forEach((t,k)=>S.label(t,[E.junk.px(k),-.05,3.2+(k%2?.55:0)],{group:'junk'}));S.label('20 列随机数',[E.junk.px(14),-.05,3.3],{group:'junk',cls:'sm'});
+  const rg=E.ring=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),new THREE.MeshBasicMaterial({color:0x00F2A9}));rg.rotation.x=Math.PI/2;rg.userData.nvManual=true;rg.visible=false;S.add('peng',rg);
+  Object.assign(B,{tab:T.box,shelf:E.sh.box,wall:PG.b3(WX-5*CELL-.1,W.w.x+(TALL?1.3:1.5),WY-5*CELL-.1,WY+5*CELL+.6,-.1,.5),bowl:PG.b3(GX-TW/2-(TALL?1.3:2),GX+TW/2+.2,0,1.8,-TD/2-.1,TD/2+1),hill:PG.b3(-5.6,5.6,-.2,2.3,-5.6,5.9),junk:PG.b3(JX-jw/2-1.6,JX+jw/2+1.3,-.2,2.3,-2.8,3.7)});
+  S.box('all',{x:TALL?GX:0,y:TALL?-2:1.4,w:20.4,h:TALL?14:8});MV.stars(S);S.hover(hover);
+  E.drag=PG.drag(S,{pick:e=>{const k=E.sh.pick(e);return k>=0?{i:k}:null},start:h=>setLam(LAMS[h.i]),move:(h,e)=>{const k=E.sh.pick(e);if(k>=0&&k!==h.i){h.i=k;setLam(LAMS[k])}}});
+  S.onFrame(frame);return S;
+}
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;const k=E.sh.pick(e);
+  if(k>=0){if(k>rev.k)return null;const a=isMed()&&MED?MED[k]:[ERR[k].tr,ERR[k].te];return {html:`<b>λ 是 ${lt(LAMS[k])}</b>`+(S.visible('tr')?`<br>学过的一般差 ${PG.gram(a[0])}`:'')+(S.visible('cv')&&CV.length?`<br>轮流留一只 ${PG.gram(CV[k])}`:'')+`<br>没见过的一般差 ${PG.gram(a[1])}`}}
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0){E.hov=i;const g=M.f(X0[i]);return {html:`<b>${PG.SP[D[i].sp]}</b>，${idx.includes(i)?'拿来学的':'没见过的'}<br>鳍长 ${fmt(X0[i],0)} 毫米，体重 ${th(Y0[i])} 克<br>曲线猜 ${PG.gram(g)}，差 ${PG.gram(Math.abs(Y0[i]-g))}`}}}
+  if(S.visible('bowl')){const h=S.pick(e,[E.bowl.mesh]);if(h){const n=E.bowl.nx,a=E.bowl.a(h.instanceId%n),b=E.bowl.b(Math.floor(h.instanceId/n));return {html:`w 取 ${th(a)} 和 ${th(b)}<br>一般差 ${PG.gram(loss(a,b))}`}}}
+  if(S.visible('junk')){const h=S.pick(e,[E.junk.mesh]);if(h){const c=h.instanceId%25,k=2-Math.floor(h.instanceId/25);return {html:`${c<5?['鳍长','嘴长','嘴厚','雌雄','是不是金图'][c]:`第 ${c-4} 列随机数`}，${['不拴','圆的','菱形的'][k]}<br>w 是 ${th(jk.ws[k][c])}`}}}
+  const ms=['A','w'].filter(g=>S.visible(g)).map(g=>W[g].mesh),h=ms.length&&S.pick(e,ms);if(!h)return null;const w=h.object.userData.wall,q=h.instanceId;
+  if(w.id==='w')return {html:`w${NV.sub(q)} = ${PG.sh(M.w[q])}`};const r=Math.floor(q/10),c=q%10;return {html:r===c?`对角线：u${SUP[r]} 的平方加起来 ${fmt(W.G[r][c],2)}，再加 λ ${lt(cfg.lam)}`:`u${SUP[r]} × u${SUP[c]} 加起来 ${fmt(W.G[r][c],2)}`};
+}
+function sticks(){
+  if(!X.vis('stk'))return;const T=E.T,r=T.az.hi-T.az.lo,cl=v=>clamp(v,T.az.lo-.02*r,T.az.hi+.02*r),on=new Set(idx),h=E.rib.y-.02;let k=0;
+  ALL.forEach(i=>{const me=on.has(i);if(!me&&!cfg.peek)return;const y=E.rib.at(X0[i]),x=T.X(X0[i]),up=Y0[i]>=y;E.stk.set(k++,V3(x,h,T.Z(Y0[i])),V3(x,h,T.Z(cl(y))),me?(up?0x38BDF8:0xF97316):(up?0x215F85:0x7A431C),me?.05:.016)});E.stk.end(k);
+}
+function shelf(){
+  const cut=f=>LAMS.map((_,k)=>k<=rev.k?f(k):null);
+  if(isMed()){E.sh.set('tr',cut(k=>MED[k][0]),'<b>学过的</b><br>12 只');E.sh.set('te',cut(k=>MED[k][1]),'<b style="color:#FBBF24">没见过的</b><br>330 只');E.sh.mark(near());return}
+  E.sh.set('tr',cut(k=>ERR[k].tr),`<b>学过的</b><br>${cfg.n} 只`);E.sh.set('te',cut(k=>ERR[k].te),`<b style="color:#FBBF24">没见过的</b><br>${N-cfg.n} 只`);E.sh.set('cv',LAMS.map((_,k)=>CV.length?CV[k]:null),'<b style="color:#7DD3FC">轮流留</b><br>一只');E.sh.mark(near());
+}
+function walls(){
+  const [G]=gram(idx.map(j=>F0[j]),idx.map(()=>0)),s=12/idx.length;W.G=G;W.A.set(G.map(r=>r.map(v=>v*s||.01)));const m=Math.max(1,...M.w.map(v=>Math.log10(1+Math.abs(v))));
+  for(let k=0;k<10;k++){const p=W.A.pos(k,k,0),z=.1+.32*Math.min(1,G[k][k]*s/4),L=cfg.lam?.1+.09*(Math.log10(cfg.lam)+7):0;E.dg.set(k,V3(p.x,p.y,z),V3(p.x,p.y,z+Math.max(L,.001)))}E.dg.end(cfg.lam?10:0);
+  W.A.title.el.innerHTML=cfg.lam?'<b>ΦᵀΦ + λI</b>':'<b>ΦᵀΦ</b>';W.w.set(M.w.map(v=>[Math.sign(v)*(.2+.8*Math.log10(1+Math.abs(v))/6.1)]));W.t.forEach((l,j)=>l.el.textContent=PG.sh(M.w[j]));
+}
+// 碗：石柱多高就是一般差多少
+const hgt=(a,b)=>clamp((loss(a,b)-Math.min(300,loss(...OLS)-40))*(twin()?.5:.8)/1000,.03,1.9),bw={s:0,t:0,key:''};
+const quick=lam=>{                                                 // 画动画用的：两个 w，圆的直接解，菱形的一个一个挪
+  const n=C2.y.length,c=[0,1].map(k=>dot(C2.Z.map(z=>z[k]),C2.y)),r=C2.rho*n;if(cfg.kind==='round'){const a=n+lam,d=a*a-r*r;return [(a*c[0]-r*c[1])/d,(a*c[1]-r*c[0])/d]}
+  const w=[...OLS],s=(g)=>Math.sign(g)*Math.max(Math.abs(g)-lam,0)/n;for(let k=0;k<(twin()?4000:200);k++){const o=w[0];w[0]=s(c[0]-r*w[1]);w[1]=s(c[1]-r*w[0]);if(Math.abs(w[0]-o)<.01)break}return w;
+};
+function drawBowl(full){
+  const T=E.T,ax=T.ax,az=T.az,key=cfg.seed+'|'+cfg.n+'|'+twin();
+  if(full&&bw.key!==key){bw.key=key;const lo=new THREE.Color(0x1C2C4C),hi=new THREE.Color(0xAFC4E4),c=new THREE.Color();E.bowl.set((i,j)=>{const h=hgt(E.bowl.a(i),E.bowl.b(j));return [h,c.copy(lo).lerp(hi,clamp(h/1.6,0,1)).getHex()]})}
+  const P=(a,b,dy)=>V3(T.X(a),hgt(a,b)+dy,T.Z(b)),in_=(a,b)=>a>=ax.lo&&a<=ax.hi&&b>=az.lo&&b<=az.hi,w=quick(10**bw.s),n=TALL?72:96,r=cfg.kind==='round'?Math.hypot(...w):Math.abs(w[0])+Math.abs(w[1]);
+  const at=k=>{const u=k/n;if(cfg.kind==='round')return [r*Math.cos(2*Math.PI*u),r*Math.sin(2*Math.PI*u)];const q=(u*4)%4,f=q%1,c=[[1,0],[0,1],[-1,0],[0,-1],[1,0]],s=Math.floor(q);return [r*(c[s][0]*(1-f)+c[s+1][0]*f),r*(c[s][1]*(1-f)+c[s+1][1]*f)]};
+  let k=0;for(let j=0;j<n;j++){const p=at(j),q=at(j+1);if(!in_(...p)||!in_(...q))continue;E.fence.set(k++,P(...p,.36),P(...q,.36),0x00F2A9,.055);E.fence.set(k++,P(...p,.18),P(...q,.18),0x0C8F6B,.03);if(j%4===0)E.fence.set(k++,P(...p,0),P(...p,.42),0x9AF5DA,.05)}E.fence.end(k);
+  // 白线：和绿球一样高的那一圈，刚好碰到围栏；再加绿球一路走过的地方
+  const dx=w[0]-OLS[0],dy=w[1]-OLS[1],c2=dx*dx+dy*dy+2*C2.rho*dx*dy,m=72;k=0;const el=u=>{const a=Math.sqrt(c2/(1+C2.rho))*Math.cos(u),b=Math.sqrt(c2/(1-C2.rho))*Math.sin(u);return [OLS[0]+(a+b)/Math.SQRT2,OLS[1]+(a-b)/Math.SQRT2]};
+  if(c2>400)for(let j=0;j<m;j++){const p=el(2*Math.PI*j/m),q=el(2*Math.PI*(j+1)/m);if(in_(...p)&&in_(...q))E.iso.set(k++,P(...p,.05),P(...q,.05),0xF0F9FF,.022)}
+  const lo=cfg.kind==='round'?-3:1;let a=OLS;for(let j=0;j<=50;j++){const b=quick(10**(lo+(bw.s-lo)*j/50));if(in_(...a)&&in_(...b)&&(a[0]!==b[0]||a[1]!==b[1]))E.iso.set(k++,P(...a,.09),P(...b,.09),0x34D399,.035);a=b}E.iso.end(k);
+  E.ball.set(0,P(w[0],w[1],.2),0x00F2A9);E.ball.set(1,P(OLS[0],OLS[1],.14),0xF0F9FF,.62);E.ball.end(2);E.l0.p.copy(P(OLS[0],OLS[1],.2)).add(V3(TALL?.2:.75,0,.42));E.l0.el.innerHTML=`不拴 ${th(OLS[0])}，${th(OLS[1])}`;E.l1.p.copy(P(w[0],w[1],.72));E.l1.el.textContent=`${th(w[0])}，${th(w[1])}`;
+}
+function drawHills(){
+  const lam=LAM(),n=C2.y.length,v2=2*SD*SD,g=k=>-700+2000*(k+.5)/HL,h=k=>-1000+2000*(k+.5)/HL,rd=cfg.kind==='round';
+  const pri=(a,b)=>rd?Math.exp(-lam*(a*a+b*b)/v2):Math.exp(-lam*(Math.abs(a)+Math.abs(b))/(SD*SD)),lik=(a,b)=>{const x=a-OLS[0],y=b-OLS[1];return Math.exp(-n*(x*x+y*y+2*C2.rho*x*y)/v2)},top=pri(...W2)*lik(...W2),f=[pri,lik,(a,b)=>pri(a,b)*lik(a,b)/top];
+  const c0=new THREE.Color(0x2A3A5C),c1=[0xA9B9D6,0x7DD3FC,0xD8F3FF].map(q=>new THREE.Color(q)),c=new THREE.Color();
+  E.hill.forEach((q,k)=>{q.f.set((i,j)=>{const v=Math.min(1,f[k](g(i),h(j)));return [v*HH,c.copy(c0).lerp(c1[k],Math.sqrt(v)).getHex()]});const p=[[0,0],OLS,W2][k];q.b.set(0,V3(q.px(p[0]),HH+.14,q.pz(p[1])));q.b.end(1)});
+  E.pl.p.set(E.hill[2].px(W2[0]),HH+.55,E.hill[2].pz(W2[1]));E.pl.el.textContent=`${th(W2[0])}，${th(W2[1])}`;
+}
+function drawMany(C=big.slice(0,bd.shown).map(w=>({w,m:M.m}))){
+  const T=E.T,a=T.ax,r=T.az.hi-T.az.lo,lo=T.az.lo-.02*r,hi=T.az.hi+.02*r,P=(x,v)=>V3(T.X(x),.05,T.Z(v));let k=0;
+  C.forEach(({w,m},q)=>{const f=x=>m+dot(row(uo(x)),w),n=90,last=!isMed()&&q===bd.shown-1&&bd.shown<30;let x0=a.lo,v0=f(x0);for(let j=0;j<n;j++){const x1=a.lo+(a.hi-a.lo)*(j+1)/n,v1=f(x1);
+    if(Math.max(v0,v1)>lo&&Math.min(v0,v1)<hi){const c=(xa,va,xb,vb)=>{const t=va>hi?(hi-va)/(vb-va):va<lo?(lo-va)/(vb-va):0;return P(xa+(xb-xa)*t,va+(vb-va)*t)};E.many.set(k++,c(x0,v0,x1,v1),c(x1,v1,x0,v0),last?0xE0F2FE:0x4C97C8,last?.06:.024)}x0=x1;v0=v1}});E.many.end(k);
+}
+function drawJunk(){
+  const c=[0x38BDF8,0xF97316,0x26344F];E.junk.set((i,j)=>{const v=jk.ws[2-j][i];return [Math.max(.03,Math.min(2.6,Math.abs(v)/380*2)),v===0?c[2]:v>0?c[0]:c[1]]});
+  E.jl.forEach(([a,b],j)=>{const k=2-j;a.el.innerHTML=`<b>${['不拴','圆的','菱形的'][k]}</b>`;b.el.innerHTML=`${fmt(jk.te[k],0)} 克`;b.el.style.color=k===2?'#00F2A9':''});
+}
+function draw(){
+  const S=X.S;if(!S)return;const T=E.T;if(isHill()){drawHills();return}if(isTwo()){drawBowl(true);return}if(isJunk()){drawJunk();return}need();
+  if(X.vis('deg'))shelf();if(isMed()){drawMany(TW20.map(i=>curve(i,cfg.lam)));return}E.rib.set(T,M.f);if(!E.rib.live)sticks();if(X.vis('A'))walls();if(isMany())drawMany();
+}
+function look(anim){
+  if(!X.S)return;const on=new Set(idx),k={12:1.35,20:1.2,40:1.08}[cfg.n]||1,set=(i,now)=>E.F.look(i,on.has(i)?{k,dim:0,lift:0}:cfg.peek?{k:.72,dim:.5,lift:0}:{k:0,dim:0,lift:-.6},now);
+  if(!anim){ALL.forEach(i=>set(i,true));return}for(let b=0;b<14;b++)X.at(()=>ALL.forEach(i=>{if(clamp(Math.floor((X0[i]-170)/62*14),0,13)===b)set(i)}),b*.05);
+}
+function frame(t,dt){
+  const S=X.S;
+  if(rev.run&&t>=rev.next){rev.k++;rev.next=t+rev.gap;let l=LAMS[rev.k];if(rev.k>=rev.to){rev.run=false;rev.k=9;l=LAMS[rev.end]}cfg.lam=l;M=curve(idx,l);X.refresh(true)}
+  if(bd.run&&t>=bd.next){bd.shown=Math.min(30,bd.shown+1);bd.next=t+(bd.shown<4?.5:.09);drawMany();if(bd.shown>=30)bd.run=false}
+  if(X.vis('fence')&&bw.s!==bw.t){bw.s=NV.RM||Math.abs(bw.t-bw.s)<.004?bw.t:bw.s+(bw.t-bw.s)*Math.min(1,dt*2.6);drawBowl()}
+  const hy=cfg.peek?HIGH:LOW;if(E.rib.y!==hy&&X.vis('beam')){E.rib.y=NV.RM||Math.abs(hy-E.rib.y)<.004?hy:E.rib.y+(hy-E.rib.y)*.12;if(!E.rib.live)E.rib.paint()}
+  const g=E.ring,i=E.hov;if(i>=0&&S.visible('peng')&&E.F.s[i].k>.2){const s=E.F.s[i];g.visible=true;g.position.set(s.p.x,s.p.y+s.lift+.03,s.p.z)}else g.visible=false;
+}
+
+/* ---------- 换场景 ---------- */
+function runMany(anim){big=bundle(idx,cfg.lam||1e-9,bd.seed);bd.run=anim&&!NV.RM&&!!X.S;bd.shown=bd.run?0:30;bd.next=NV.clock()+.7}
+function enter(s,{anim,intro,exp}){
+  Object.assign(cfg,DEF,s.cfg);rev.run=false;rev.k=9;bd.run=false;bd.shown=30;bd.seed=BUNDLE;recalc();const go=anim&&!NV.RM&&!!X.S;
+  if(go&&(s.grow||intro)){rev.k=0;rev.to=s.grow?7:9;rev.end=7;rev.gap=intro?.42:.68;cfg.lam=0;M=curve(idx,0);rev.run=true;rev.next=NV.clock()+(intro?1.6:1.8)}
+  if(s.bundle)runMany(anim);if(exp==='junk')jk=junk(E.js=JUNK);if(exp==='med'&&!MED){MED=meds();const r=NV.rng(RUNS);TW20=[...Array(20)].map(()=>drawN(r,12))}
+  if(isTwo()){bw.t=Math.log10(LAM());bw.s=go&&s.roll!==undefined?s.roll:bw.t}
+  if(!X.S)return;const w=isTwo()?(twin()?AT:AW):[AX[2],AX[3]];if(E.T.ax!==w[0])E.T.set(...w);if(isTwo())bw.key='';look(anim&&!intro);
+}
+const X=PG.lesson({n:3,steps:STEPS,exps:EXPS,base:['tab','peng','bowl'],delay:g=>({lik:.7,pos:1.5})[g]||0,groups:['tab','peng','beam','stk','A','dg','w','deg','tr','te','cv','bowl','fence','pri','lik','pos','many','junk'],build,enter,draw,ui,code,two,own,inset,stop:()=>{rev.run=bd.run=false}});
+function halt(){X.clear();rev.run=false;rev.k=9;if(bd.run){bd.run=false}bd.shown=30}
+function setLam(l){halt();if(isTwo()){cfg[cfg.kind]=l;bw.t=Math.log10(l);if(!X.S)bw.s=bw.t}else cfg.lam=l;recalc();if(isMany())big=bundle(idx,cfg.lam||1e-9,bd.seed);if(X.S&&!isTwo())look(false);X.refresh()}
+function change(f){halt();const k=cfg.kind;f();recalc();if(isTwo()){bw.t=Math.log10(LAM());if(k!==cfg.kind)bw.s=NV.RM||!X.S?bw.t:cfg.kind==='round'?-1.5:1.5}if(isMany())runMany(true);look(true);X.refresh(true)}
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+$('#sL').addEventListener('input',e=>setLam(toL(+e.target.value)));
+$$('.ctrl [data-kind]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.kind=b.dataset.kind})));
+$$('.ctrl [data-n]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.n=+b.dataset.n})));
+$$('.ctrl [data-peek]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.peek=b.dataset.peek==='1'})));
+$('#bAgain').addEventListener('click',()=>change(()=>{cfg.seed++}));
+$('#own').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=b.dataset.do;
+  if(b.dataset.lam!==undefined)setLam(+b.dataset.lam);else if(b.dataset.kind)change(()=>{cfg.kind=b.dataset.kind});
+  else if(k==='many'){bd.seed++;runMany(true);X.refresh(true)}else if(k==='junk'){jk=junk(++E.js);X.refresh(true)}
+});
+window.ML3={cfg,D,LAMS,curve,loo,evidence,bundle,spread,clues,ridge,lasso,junk,drawN,meds,hgt,get idx(){return idx},get M(){return M},get W2(){return W2},get code(){return $('#code').dataset.src},get S(){return X.S},E,W,X,rev,bw};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

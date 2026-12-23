@@ -39,4 +39,13 @@ def layer2():
     D = days(DAYS); o['days'] = L(D); o['curve~'] = [L(smoother(k) @ D[0]) for k in (1, 4, 9)]; a, b = exam(EXAM); o.update(exa=L(a), exb=L(b), exj=int(a.argmax()))
     o['learn~'] = L(learn((12, 40, 100), (1, 3, 9), 40, 3)); m = many(60, 1); o['many1'] = L(m[:, 0]); o['many9≈'] = L(np.quantile(m[:, 1], [.05, .5, .95])); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2}[sys.argv[1]]()))
+def layer3():
+    import numpy as np
+    from layer3 import rng, draw, curve, loo, evidence, bundle, spread, clues, ridge, lasso, junk, LAMS, BATCH, TWIN, JUNK, BUNDLE
+    o = {}; L = lambda a: np.asarray(a, float).tolist(); i = draw(rng(BATCH), 12); C = [curve(i, l) for l in LAMS]; o['i'] = i; o['w'] = [L([*w, m, a, b]) for w, m, a, b in C[3:]]; o['w~'] = [L(c[2:]) for c in C[1:3]]
+    o['loo'] = L([loo(i, l) for l in LAMS[4:]]); o['loo~'] = L([loo(i, l) for l in LAMS[2:4]]); o['ev'] = L([evidence(i, l) for l in LAMS[3:]]); o['post'] = L(bundle(i, 1, 30, BUNDLE)); o['spread'] = L([spread(i, 1, x) for x in (175, 200, 225, 235)])
+    Z, b = clues(i); T, t = clues(i, TWIN); r = rng(TWIN); from common import gauss; from layer2 import V
+    o['Z'] = L(Z); o['tb'] = [round(v + gauss(r), 1) for v in V[i][:, 2]]; o['round'] = [L(ridge(Z, b, l)) for l in (0, .3, 1, 3, 10, 30)]; o['dia~'] = [L(lasso(Z, b, l)) for l in (200, 500, 1000, 3000, 6000)]
+    o['twin~'] = [L(ridge(T, t, 0)), L(ridge(T, t, 3)), L(lasso(T, t, 1000))]; w, e = junk(JUNK); o['junk~'] = L(w); o['junkte~'] = L(e); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3}[sys.argv[1]]()))
