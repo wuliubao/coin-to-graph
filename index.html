@@ -24,7 +24,7 @@ h1{font:900 clamp(34px,5vw,54px)/1.1 "Noto Sans SC",sans-serif;margin:0 0 18px;l
 .btns{display:flex;flex-wrap:wrap;gap:12px}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--bd);text-decoration:none;font-weight:600}
 .btn.p{background:var(--acc);color:#04120D;border-color:var(--acc)}
-a:focus-visible{border-radius:6px;outline:2px solid var(--acc);outline-offset:3px}
+.btn:focus-visible,.row:focus-visible,svg a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 svg{width:100%;height:auto;display:block}
 svg text{font:600 13px "Noto Sans SC",sans-serif}
 svg a circle{transition:fill-opacity .2s}
@@ -33,50 +33,24 @@ svg a:hover circle{fill-opacity:.45}
 h2{font:600 22px/1.3 "Noto Sans SC",sans-serif;margin:0 0 20px}
 h3{margin:26px 0 10px;font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--mute)}
 h3:first-of-type{margin-top:0}
-.note{color:var(--mute);font-size:15px;max-width:72ch;margin:-8px 0 22px}
-.hd,.row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.74fr) minmax(0,1.2fr);gap:12px 28px}
-.hd{padding:0 19px 12px;border-bottom:1px solid var(--bd);margin-bottom:22px;font-size:15px;font-weight:600}
-.rows{display:grid;gap:8px}
-.row{padding:14px 18px;border:1px solid var(--bd);border-radius:12px;background:rgba(255,255,255,.015);scroll-margin-top:16px}
-.row:not(.soon){border-color:color-mix(in srgb,var(--c) 45%,var(--bd))}
-.row:has(a.go:hover){border-color:var(--c)}
-.row:target,.cat li:target{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.go{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:16px;align-items:center;align-self:start;text-decoration:none}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:16px;align-items:center;padding:15px 18px;border:1px solid var(--bd);border-radius:12px;text-decoration:none;background:rgba(255,255,255,.015)}
+a.row{border-color:color-mix(in srgb,var(--c) 45%,var(--bd))}
+a.row:hover{border-color:var(--c)}
 .n{font:800 24px/1 "Sofia Sans Condensed","Noto Sans SC",sans-serif;color:var(--c);white-space:nowrap}
-.soon .n{color:#64748B}
+.soon .n{color:var(--dim)}
 .t{font-weight:600;font-size:17px}
 .soon .t{color:var(--mute)}
 .d{color:var(--mute);font-size:15px}
-.soon .d{color:#7C8BA1}
-ul{list-style:none;margin:0;padding:0}
-.cs,.cat{font-size:14.5px;line-height:1.5}
-.cs span,.cat .l span{word-break:keep-all;overflow-wrap:anywhere}
-.cs a,.cat .l{display:grid;grid-template-columns:2.6em minmax(0,1fr);padding-block:2px;color:#B6C2D3;text-decoration:none}
-.cs a:hover,.cat .l:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
-.cs i,.cat i{font-style:normal;color:#7C8BA1;font-variant-numeric:tabular-nums}
-.cs .none{color:#64748B}
-.cat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
-.cat h3{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;margin:0 0 4px;font-size:18px;color:var(--ink);letter-spacing:0}
-.cat h3 span{font-size:14px;font-weight:400;color:var(--mute)}
-.cat h4{margin:18px 0 4px;font-size:14px;font-weight:600;color:var(--mute)}
-.cat li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;padding-block:5px;border-top:1px solid var(--bd)}
-.tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:17em}
-.tags>*{font-size:13px;line-height:1.5;padding:2px 8px;border-radius:7px;white-space:nowrap;text-decoration:none}
-.tags a{border:1px solid color-mix(in srgb,var(--c) 40%,var(--bd));color:var(--c)}
-.tags a.soon{--c:#94A3B8}
-.tags a:hover{border-color:var(--c)}
-.tags span{color:#7C8BA1;padding-right:0}
-.tags em{font-style:normal}
-.cat p{color:var(--mute);margin:14px 0 0}
+.soon .d{color:#8391A7}
+.d em span{display:inline-block}
+.d em{display:block;font-style:normal;font-size:14px;color:#75849B}
+.note{color:var(--mute);font-size:15px;max-width:72ch;margin:-8px 0 22px}
 .foot{color:var(--mute);font-size:15px}
 .foot p{margin:0 0 8px;max-width:78ch}
 code{font-size:14px;background:var(--band);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
-@media(max-width:940px){.hd{display:none}.row{grid-template-columns:minmax(0,.75fr) minmax(0,1.2fr)}.go{grid-column:1/-1}.cs::before{content:attr(data-c);display:block;font-size:13px;color:#7C8BA1}}
-@media(max-width:860px){.hero .in,.cat{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 14px}.two code{font-size:11px}.two span{font-size:13px;margin-bottom:6px}.two span:last-child{margin-bottom:0}.row{grid-template-columns:minmax(0,1fr);gap:6px;padding:13px 14px}.go{grid-template-columns:4.2em minmax(0,1fr);gap:10px}.n{font-size:20px}
-.cs{display:flex;flex-wrap:wrap;gap:0 16px;position:relative;padding-left:calc(4.2em + 10px)}.cs::before{content:attr(data-s);position:absolute;left:0;top:6px;font-size:14px}.cs:has(.none){display:none}
-.cs,.cat{font-size:15px}.cs a,.cat .l{padding-block:5px}.cs a{grid-template-columns:auto auto;gap:.5em}
-.cat li{display:flex;flex-wrap:wrap;gap:0 10px}.cat .l{flex:1 1 13em}.tags{max-width:none}.tags>*{padding:4px 9px}.tags em{display:none}}
+@media(max-width:860px){.hero .in,.rows{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 14px}.two code{font-size:11px}.two span{font-size:13px;margin-bottom:6px}.two span:last-child{margin-bottom:0}.row{grid-template-columns:3.8em minmax(0,1fr);gap:12px;padding:13px 14px}.n{font-size:20px}}
 @media(prefers-reduced-motion:reduce){svg a circle{transition:none}}
 </style>
 </head>
@@ -89,7 +63,6 @@ code{font-size:14px;background:var(--band);padding:2px 6px;border-radius:6px;ove
       <div class="two"><code>w = solve(Φ.T @ K @ Φ + λ * I, Φ.T @ K @ y)</code><span>画线</span><code>b = 先验 * 似然; b = b / b.sum()</code><span>改主意</span></div>
       <div class="btns">
         <a class="btn p" href="layer0-coin.html">从第0层开始</a>
-        <a class="btn" href="#courses">两门课对照</a>
         <a class="btn" href="https://github.com/wuliubao/coin-to-graph/blob/main/docs/plan.md">教学方案</a>
       </div>
     </div>
@@ -99,16 +72,8 @@ code{font-size:14px;background:var(--band);padding:2px 6px;border-radius:6px;ove
 <section class="band list">
   <div class="in">
     <h2>路线</h2>
-    <p class="note">每一层都列出了王天一两门课里对应的讲，方便对照着看。点讲名打开极客时间的原文（付费课程）。想从某一讲找到对应的层，看下面<a href="#courses">两门课的目录</a>。灰色的层还没做。</p>
-    <div class="hd"><span>这门课</span><span>人工智能基础课</span><span>机器学习 40 讲</span></div>
+    <p class="note">每一层最后一行是对应的讲次：《基础课》指王天一的《人工智能基础课》，《40 讲》指他的《机器学习 40 讲》。灰色的层还没做。</p>
     <div id="rows"></div>
-  </div>
-</section>
-<section class="band" id="courses">
-  <div class="in">
-    <h2>两门课的目录</h2>
-    <p class="note">每一讲都标着它对应哪一层，点层号回到上面那一层。“Transformer 课”和“RLHF 课”是同一套风格的另外两门，那几讲在里面做过。</p>
-    <div class="cat" id="cat"></div>
   </div>
 </section>
 <section class="band foot">
@@ -120,21 +85,12 @@ code{font-size:14px;background:var(--band);padding:2px 6px;border-radius:6px;ove
   </div>
 </section>
 <script src="pgviz/route.js"></script>
-<script src="pgviz/courses.js"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const $=i=>document.getElementById(i),SIS={nn:['Transformer 课','https://wuliubao.github.io/kxb-to-transformer/','从 y = kx + b 到 Transformer'],rl:['RLHF 课','https://wuliubao.github.io/bandit-to-rlhf/','从多臂老虎机到 RLHF']};
-const lay={};ROUTE.forEach(g=>g.items.forEach(i=>lay[typeof i.n==='number'?i.n:'S']={...i,c:g.c}));BRANCH.forEach(b=>lay[b.k]={...b,n:'支线'});
-const id=k=>typeof k==='number'?'L'+k:k==='S'?'LS':k,name=k=>typeof k==='number'?`第${k}层`:k==='S'?'汇总层':`<em>支线 </em>${esc(lay[k].t)}`;
-// 一层一行：左边是这门课，右边两列是两门课里对应的讲
-const row=k=>{const i=lay[k],b=`<span class="n">${typeof k==='number'?name(k):i.n}</span><span><span class="t">${esc(i.t)}</span><br><span class="d">${esc(i.q)}${i.after!=null?`（接在第${i.after}层后面）`:''}</span></span>`;
-  return `<div class="row${i.href?'':' soon'}" id="${id(k)}" style="--c:${i.c||'#64748B'}">${i.href?`<a class="go" href="${i.href}">${b}</a>`:`<div class="go">${b}</div>`}`+
-    COURSES.map(c=>{const l=COURSES.of(c,k);return `<ul class="cs" data-c="${c.t}" data-s="${c.s}">${l.length?l.map(q=>`<li><a href="${COURSES.url(q)}" title="${esc(q[1])}"><i>${q[0]}</i><span>${esc(COURSES.short(c,q))}</span></a></li>`).join(''):'<li class="none">没有单独讲</li>'}</ul>`}).join('')+'</div>'};
-$('rows').innerHTML=ROUTE.map(g=>`<h3>${esc(g.h)}</h3><div class="rows">${g.items.map(i=>row(typeof i.n==='number'?i.n:'S')).join('')}</div>`).join('')+`<h3>支线：可以穿插着做</h3><div class="rows">${BRANCH.map(b=>row(b.k)).join('')}</div>`;
-// 反过来：两门课原来的章节目录，每一讲标上对应哪一层
-$('cat').innerHTML=COURSES.map(c=>`<div><h3><a href="${c.u}">${esc(c.t)}</a><span>王天一，${c.n} 篇</span></h3>`+c.c.map(g=>`<h4>${esc(g.h)}</h4><ul>`+g.l.map(q=>`<li><a class="l" href="${COURSES.url(q)}"><i>${q[0]}</i><span>${esc(q[1])}</span></a><span class="tags">`+
-  (Array.isArray(q[3])?q[3].map(k=>SIS[k]?`<a class="soon" href="${SIS[k][1]}" title="${SIS[k][2]}">${SIS[k][0]}</a>`:`<a${lay[k].href?` style="--c:${lay[k].c}"`:' class="soon"'} href="#${id(k)}" title="${esc(lay[k].t)}">${name(k)}</a>`).join(''):`<span>没做：${esc(q[3])}</span>`)+'</span></li>').join('')+'</ul>').join('')+`<p>${esc(c.rest)}</p></div>`).join('');
+document.getElementById('rows').innerHTML=[...ROUTE,{h:'支线：可以穿插着做',items:BRANCH}].map(g=>`<h3>${esc(g.h)}</h3><div class="rows">`+g.items.map(i=>{
+  const n=typeof i.n==='number'?`第${i.n}层`:i.n,b=`<span class="n">${n}</span><span><span class="t">${esc(i.t)}</span><br><span class="d">${esc(i.q)} <em>${ROUTE.lec(i)}</em></span></span>`;
+  return i.href?`<a class="row" href="${i.href}" style="--c:${g.c}">${b}</a>`:`<div class="row soon">${b}</div>`}).join('')+'</div>').join('');
 // 路线图：两条线，左边画线，右边改主意；3、12、17 是碰头的地方，6 和汇总层两边都用
 const side={0:1,1:0,2:0,3:2,4:0,5:1,6:2,7:0,8:0,9:0,10:0,11:0,12:2,13:1,14:1,15:1,16:1,17:2},X=[134,306],MID=220,Y0=46,DY=18;
 const all=ROUTE.flatMap(g=>g.items.map(i=>({...i,c:g.c}))),meet=[3,12,17];
@@ -144,8 +100,7 @@ all.forEach((i,k)=>{const y=Y0+k*DY,sum=typeof i.n!=='number',sd=sum?2:side[i.n]
   if(sd===2){const w=meet.includes(i.n)?196:172;q=`<rect x="${MID-w/2}" y="${y-8.2}" width="${w}" height="16.4" rx="8.2" fill="#0A1222" stroke="${meet.includes(i.n)?'#00F2A9':'#334155'}" stroke-opacity="${meet.includes(i.n)?.75:1}"/><text x="${MID}" y="${y+4}" text-anchor="middle" fill="${on?i.c:'#94A3B8'}" style="font-size:11.5px">${esc(lab)}</text>`}
   else{const x=X[sd];q=`<circle cx="${x}" cy="${y}" r="6.5" fill="#060A14"/><circle cx="${x}" cy="${y}" r="6.5" fill="${c}" fill-opacity="${on?.35:.06}" stroke="${c}" stroke-width="1.5"/><text x="${sd?x+14:x-14}" y="${y+4}" text-anchor="${sd?'start':'end'}" fill="${on?i.c:'#94A3B8'}" style="font-size:12px">${esc(lab)}</text>`}
   s+=on?`<a href="${i.href}" aria-label="第${i.n}层 ${esc(i.t)}">${q}</a>`:`<g>${q}</g>`});
-$('map').innerHTML=s;
-if(location.hash){const e=$(location.hash.slice(1));if(e)e.scrollIntoView()}   // 行是脚本写出来的，带着 #L3 打开时补跳一次
+document.getElementById('map').innerHTML=s;
 }
 </script>
 </body>
