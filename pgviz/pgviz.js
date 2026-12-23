@@ -1,5 +1,5 @@
-/* pgviz.js v0.1 — 「从一枚硬币到概率图」这套课的公共零件
- * 企鹅、石板坐标台、光带和棍子、山脊地形、量杯、信念柱、硬币、两行代码条、小图表、路线。
+/* pgviz.js v0.2 — 「从一枚硬币到概率图」这套课的公共零件
+ * 企鹅、石板坐标台、光带和棍子、能弯的光带、小球、山脊地形、量杯、信念柱、成绩架、一片石柱、硬币、两行代码条、小图表、一页课的骨架、路线。
  * 依赖：three.js r128、nnviz.js（舞台、标签、粒子、方块墙）、mvworld.js（石头造型）。企鹅数据在 data/penguins.js。
  * 部件都画在 NV.stage 上，用 S.show(分组) 控制出场，写法和另外两个库一样。
  *
@@ -11,7 +11,7 @@
  */
 (function(root){
 'use strict';
-const PG={version:'0.1.0'};
+const PG={version:'0.2.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 const ease=k=>k<=0?0:k>=1?1:1-(1-k)**3;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -50,6 +50,14 @@ PG.solve=(Phi,y,K,lam=0)=>{
   for(let a=0;a<p;a++)A[a][a]+=lam;
   return {w:PG.lin(A,c),A,c};
 };
+PG.mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+PG.sd=a=>{const m=PG.mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length)};
+// 分位数，和 np.quantile 一样在两个数中间插值
+PG.quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y),h=q*(s.length-1),i=Math.floor(h);return s[i]+(h-i)*((i+1<s.length?s[i+1]:s[i])-s[i])};
+// 写数：th 是 4,202；sh 是写短一点 35 万；gram 是 372 克、7.4 公斤、3.9 吨
+PG.th=v=>(v<-.5?'−':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
+PG.sh=v=>{const a=Math.abs(v),g=v<0?'−':'',f=(q,u)=>g+(q<9.95?q.toFixed(1):Math.round(q).toLocaleString('en-US'))+u;return a<9999.5?PG.th(v):a<1e8?f(a/1e4,'万'):f(a/1e8,'亿')};
+PG.gram=v=>{const a=Math.abs(v),g=v<0?'负 ':'',f=q=>q<9.95?q.toFixed(1):Math.round(q).toLocaleString('en-US');return a<999.5?`${g}${Math.round(a)} 克`:a<999500?`${g}${f(a/1e3)} 公斤`:a<1e12?`${g}${f(a/1e6)} 吨`:`${g}多得写不下`};
 
 /* ---------- 镜头：把几个三维外框正好装进画面 ---------- */
 PG.dir=(x,y,z)=>V3(x,y,z).normalize();
@@ -138,6 +146,7 @@ PG.flock=(S,o)=>{
   };
   F.dim=(i,on,now,gone)=>{const s=F.s[i];s.dimT=on?(gone?s.dimT:.88):0;s.kT=on?(gone?0:.9):F.grow;if(now||NV.RM){s.dim=s.dimT;s.k=s.kT;s.dirty=s.cd=true}};   // on 变成石头色；gone 整只收起来；F.grow 是亮着的那些画多大
   F.lift=(i,y,now)=>{const s=F.s[i];s.liftT=y;if(now||NV.RM){s.lift=y;s.dirty=true}};
+  F.look=(i,o,now)=>{const s=F.s[i];if(o.k!==undefined)s.kT=o.k;if(o.dim!==undefined)s.dimT=o.dim;if(o.lift!==undefined)s.liftT=o.lift;if(now||NV.RM){s.k=s.kT;s.dim=s.dimT;s.lift=s.liftT;s.dirty=s.cd=true}};   // 直接给大小、多暗、抬多高：k 是 0 就看不见
   F.busy=()=>F.s.some(s=>s.path);
   F.top=i=>{const s=F.s[i];return V3(s.p.x,s.p.y+s.lift+1.35*H*s.k,s.p.z)};
   F.pick=e=>{const h=S.pick(e,[hit]);return h?h.instanceId:-1};
@@ -218,6 +227,40 @@ PG.bars=(S,o)=>{
   B.end=k=>{q.count=k;q.instanceMatrix.needsUpdate=true;if(q.instanceColor)q.instanceColor.needsUpdate=true;return B};
   return B;
 };
+// 能弯的光带：台面上的一条曲线，f(横) 给出往里多少。冲出台面的部分剪掉，换曲线时慢慢变过去
+// o：group、m（分几段）、size、color、opacity、y（离台面多高）、ext（许它冲出台面多远，按整个量程的比例）
+PG.ribbon=(S,o)=>{
+  const m=o.m||140,B=PG.bars(S,{group:o.group,n:m,size:o.size||.09,color:o.color===undefined?0x00F2A9:o.color,opacity:o.opacity,add:o.add}),ext=o.ext===undefined?.05:o.ext;
+  const R={B,y:o.y===undefined?.07:o.y,T:null,cur:new Float64Array(m+1),tgt:new Float64Array(m+1),live:false,on:null},a=V3(),b=V3();
+  const X=j=>R.lo+(R.hi-R.lo)*j/m;
+  R.at=x=>{const u=clamp((x-R.lo)/(R.hi-R.lo)*m,0,m),j=Math.min(m-1,Math.floor(u));return R.cur[j]+(u-j)*(R.cur[j+1]-R.cur[j])};   // 正在画的那条线在 x 处多高
+  R.paint=()=>{
+    const T=R.T;if(!T)return;const r=T.az.hi-T.az.lo,lo=T.az.lo-ext*r,hi=T.az.hi+ext*r;let k=0;
+    for(let j=0;j<m;j++){
+      let x0=X(j),x1=X(j+1),v0=R.cur[j],v1=R.cur[j+1];if(Math.max(v0,v1)<lo||Math.min(v0,v1)>hi)continue;
+      const cut=(xa,va,xb,vb)=>{const t=va>hi?(hi-va)/(vb-va):va<lo?(lo-va)/(vb-va):0;return [xa+(xb-xa)*t,va+(vb-va)*t]},p=cut(x0,v0,x1,v1),q=cut(x1,v1,x0,v0);
+      B.set(k++,a.set(T.X(p[0]),T.y+R.y,T.Z(p[1])),b.set(T.X(q[0]),T.y+R.y,T.Z(q[1])));
+    }
+    B.end(k);if(R.on)R.on();
+  };
+  R.set=(T,f,now)=>{
+    const r=T.az.hi-T.az.lo;if(R.T!==T||R.lo!==T.ax.lo||R.hi!==T.ax.hi)now=true;R.T=T;R.lo=T.ax.lo;R.hi=T.ax.hi;
+    for(let j=0;j<=m;j++){const v=f(X(j));R.tgt[j]=clamp(isFinite(v)?v:1e9,T.az.lo-2.5*r,T.az.hi+2.5*r)}
+    if(now||NV.RM){R.cur.set(R.tgt);R.live=false;R.paint()}else R.live=true;return R;
+  };
+  S.onFrame((t,dt)=>{
+    const g=S.groups[o.group];if(!R.live||!g||!g.vis)return;const k=Math.min(1,dt*8),e=(R.T.az.hi-R.T.az.lo)*1e-3;let d=0;
+    for(let j=0;j<=m;j++){const v=(R.tgt[j]-R.cur[j])*k;R.cur[j]+=v;d=Math.max(d,Math.abs(R.tgt[j]-R.cur[j]))}
+    if(d<e){R.cur.set(R.tgt);R.live=false}R.paint();
+  });
+  return R;
+};
+// 一批小球。L.set(i, 位置, 颜色, 多大)
+PG.balls=(S,o)=>{
+  const q=new THREE.InstancedMesh(new THREE.SphereGeometry(o.r||.12,o.seg||14,o.seg?o.seg-4:10),o.glow?new THREE.MeshBasicMaterial({color:0xffffff,transparent:o.opacity!==undefined,opacity:o.opacity===undefined?1:o.opacity}):new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.18}),o.n);
+  q.frustumCulled=false;const c0=new THREE.Color(o.color===undefined?0xF0F9FF:o.color),M=new THREE.Matrix4(),tc=new THREE.Color();for(let i=0;i<o.n;i++)q.setColorAt(i,c0);q.count=0;S.add(o.group,q);
+  return {mesh:q,n:o.n,set(i,p,col,k=1){q.setMatrixAt(i,M.makeScale(k,k,k).setPosition(p.x,p.y,p.z));if(col!==undefined)q.setColorAt(i,tc.set(col))},end(k){q.count=k;q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true}};
+};
 // 躺在台面上的小方块（误差的平方）：o.n 个
 PG.tiles=(S,o)=>{
   const q=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:o.opacity||.26,depthWrite:false}),o.n);q.frustumCulled=false;for(let i=0;i<o.n;i++)q.setColorAt(i,NV.colors().ice);q.count=0;S.add(o.group,q);
@@ -272,9 +315,9 @@ PG.gauge=(S,o)=>{
 };
 
 /* ---------- 信念柱：一排柱子，一格一种可能，高低是把握 ---------- */
-// o：group、x（中心）、y（底）、z、w（总宽）、k（几格）、h（最高的那格画多高）、depth
+// o：group、x（中心）、y（底）、z、w（总宽）、k（几格）、h（最高的那格画多高）、depth、color（默认冰白）
 PG.belief=(S,o)=>{
-  const id=o.group,MXK=o.k||41,h=o.h||1.3,w=o.w||8,x=o.x||0,y=o.y||0,z=o.z||0,dp=o.depth||.3,C=NV.colors();
+  const id=o.group,MXK=o.k||41,h=o.h||1.3,w=o.w||8,x=o.x||0,y=o.y||0,z=o.z||0,dp=o.depth||.3,C=NV.colors(),ink=o.color===undefined?C.ice:new THREE.Color(o.color);
   const shelf=new THREE.Group();shelf.position.set(x,y,z);shelf.add(MV.boxMesh(w+.3,.1,dp+.28,MV.mat('top'),0,-.05,0),MV.boxMesh(w*.985,.12,dp+.12,MV.mat('body'),0,-.16,0));S.add(id,shelf);
   const q=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),NV.litMat(),MXK);q.frustumCulled=false;for(let i=0;i<MXK;i++)q.setColorAt(i,C.ice);S.add(id,q);
   const B={mesh:q,k:MXK,x,y,z,w,h,v:new Float64Array(MXK),cur:new Float64Array(MXK),tgt:new Float64Array(MXK),scale:1,on:null,top:-1,gap:.86,sweep:null},M=new THREE.Matrix4(),tc=new THREE.Color();
@@ -297,12 +340,51 @@ PG.belief=(S,o)=>{
       let t=B.tgt[i];if(B.sweep){const u=(now-B.sweep.t)/B.sweep.d;if(i/B.k>u)t=0;else if(u>1.05)B.sweep=null}
       B.cur[i]+=(t-B.cur[i])*f;const a=Math.max(0,B.cur[i]);
       M.makeScale(cw,Math.max(.012,a*h),dp).setPosition(B.px(i),y,z);q.setMatrixAt(i,M);
-      if(i===B.top)tc.copy(C.acc);else{tc.copy(C.ice).multiplyScalar(.2+(B.k<8?.5:.68)*Math.sqrt(Math.min(1,a)));if(B.on&&!B.on(i))tc.multiplyScalar(.28)}
+      if(i===B.top)tc.copy(C.acc);else{tc.copy(ink).multiplyScalar(.2+(B.k<8?.5:.68)*Math.sqrt(Math.min(1,a)));if(B.on&&!B.on(i))tc.multiplyScalar(.28)}
       q.setColorAt(i,tc);
     }
     q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true;
   });
   return B;
+};
+
+/* ---------- 成绩架：前后两排柱子，一格一种选法（曲线几次、λ 多大），柱子多高就是一般差多少 ---------- */
+// o：x（中心）、k（几格）、w、scale（多少画满高）、h、group（格子名字、绿牌和点选用的分组）、heads（每格的名字）、
+//    rows:{分组: {at: 0 前排 1 后排, color, tint 数字的颜色}}、few(k, b) 窄屏上哪些格子写数、fmt(v) 写数的办法
+PG.shelf=(S,o)=>{
+  const K=o.k||10,x=o.x||0,w=o.w||8.6,h=o.h||1.35,P=[[.5,-4.5],[1.35,-5.75]],id=o.group,F={K,rows:{},cur:0},cw=w/K,TALL=PG.tall(),fm=o.fmt||(v=>v>=9999.5?PG.sh(v):String(Math.round(v)));
+  const back=Object.keys(o.rows).find(g=>o.rows[g].at===1);
+  for(const g in o.rows){
+    const q=o.rows[g],[y,z]=P[q.at],b=PG.belief(S,{group:g,k:K,x,y,z,w,h,depth:.46,color:q.color});b.gap=.5;b.tint=q.tint||'';b.vals=[];
+    b.lb=[...Array(K)].map(()=>S.label('',[0,-99,0],{group:g,cls:'num',minPPU:TALL?20:24,when:()=>false}));b.nm=S.label('',[x-w/2-.95,y+.35,z],{group:g,cls:'side'});F.rows[g]=b;
+  }
+  const px=k=>x-w/2+(k+.5)*cw,gm=new THREE.MeshBasicMaterial({color:0x00F2A9}),mk=P.map(([y,z])=>MV.boxMesh(cw*.9,.035,.62,gm,0,y+.01,z));S.add(id,mk[0]);S.add(back||id,mk[1]);
+  F.dl=o.heads.map((t,k)=>S.label(t,[px(k),P[0][0]-.28,P[0][1]+.5],{group:id,cls:'sm'}));
+  const hb=F.mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(cw,2.6,2.2),new THREE.MeshBasicMaterial({visible:false}),K),m4=new THREE.Matrix4();hb.frustumCulled=false;for(let k=0;k<K;k++)hb.setMatrixAt(k,m4.makeTranslation(px(k),1.6,-5.1));S.add(id,hb);
+  F.box=PG.b3(x-w/2-1.4,x+w/2+.2,.2,3.15,-6.1,-4);F.front=PG.b3(x-w/2-1.4,x+w/2+.2,.2,2.3,-4.9,-4);F.px=px;
+  F.pick=e=>{if(!S.visible(id))return -1;const q=S.pick(e,[hb]);return q?q.instanceId:-1};
+  // 换一排的数：null 的格子空着；name 是这一排的名字
+  F.set=(g,vals,name)=>{const b=F.rows[g];b.vals=vals;b.set(vals.map(v=>v===null||!isFinite(v)?0:v),{scale:o.scale||1000});if(name!==undefined)b.nm.el.innerHTML=name;
+    b.lb.forEach((l,k)=>{const v=vals[k],ok=v!==null&&isFinite(v);l.el.textContent=ok?fm(v):'';l.el.style.color=b.tint;l.when=()=>ok&&(!TALL||!o.few||o.few(k,b))})};
+  F.mark=k=>{F.cur=k;mk.forEach(m=>m.position.x=px(k));F.dl.forEach((l,j)=>l.el.className='lb '+(j===k?'ac':'sm'))};
+  S.onFrame(()=>{for(const g in F.rows)if(S.group(g).vis){const b=F.rows[g];b.lb.forEach((l,k)=>l.p.set(px(k),b.y+b.cur[k]*b.h+.2,b.z+.2))}});
+  return F;
+};
+
+/* ---------- 一片石柱：nx × nz 根，每根多高、什么颜色由 set 给。当碗、当山、当一群模型都行 ---------- */
+// o：group、nx nz、w d（一共多宽多深）、x y z（中心，y 是底）、gap（柱子占格子的几成）、opacity、speed；给了 table 就铺满那张石板图，F.a(i)、F.b(j) 是格子中心对应的数
+PG.field=(S,o)=>{
+  const id=o.group,T=o.table,nx=o.nx,nz=o.nz,n=nx*nz,w=o.w||(T?T.w:8),d=o.d||(T?T.d:6),x=o.x===undefined?(T?T.x:0):o.x,y=o.y===undefined?(T?T.y:0):o.y,z=o.z===undefined?(T?T.z:0):o.z,gx=(o.gap||.86)*w/nx,gz=(o.gap||.86)*d/nz;
+  const q=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),new THREE.MeshLambertMaterial({color:0xffffff,transparent:o.opacity!==undefined,opacity:o.opacity===undefined?1:o.opacity}),n);q.frustumCulled=false;
+  const F={mesh:q,n,nx,nz,x,y,z,w,d,cur:new Float64Array(n),tgt:new Float64Array(n)},M=new THREE.Matrix4(),c0=new THREE.Color(0x36415A),C=[...Array(n)].map(()=>c0.clone()),K=[...Array(n)].map(()=>c0.clone());let live=false;
+  for(let i=0;i<n;i++)q.setColorAt(i,c0);S.add(id,q);q.userData.field=F;
+  F.px=i=>x-w/2+(i+.5)*w/nx;F.pz=j=>z+d/2-(j+.5)*d/nz;F.a=i=>T.ax.lo+(T.ax.hi-T.ax.lo)*(i+.5)/nx;F.b=j=>T.az.lo+(T.az.hi-T.az.lo)*(j+.5)/nz;   // j 从近到远
+  F.top=(i,j,dy=0)=>V3(F.px(i),y+F.tgt[j*nx+i]+dy,F.pz(j));
+  const paint=()=>{for(let j=0,k=0;j<nz;j++)for(let i=0;i<nx;i++,k++){M.makeScale(gx,Math.max(.004,F.cur[k]),gz).setPosition(F.px(i),y,F.pz(j));q.setMatrixAt(k,M);q.setColorAt(k,C[k])}q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true};
+  // f(i, j) 返回 [多高, 颜色]
+  F.set=(f,now)=>{for(let j=0,k=0;j<nz;j++)for(let i=0;i<nx;i++,k++){const v=f(i,j);F.tgt[k]=Math.max(0,v[0]);K[k].set(v[1])}if(now||NV.RM){F.cur.set(F.tgt);C.forEach((c,k)=>c.copy(K[k]));paint();live=false}else live=true;return F};
+  S.onFrame((t,dt)=>{const g=S.groups[id];if(!live||!g||!g.vis)return;const e=Math.min(1,dt*(o.speed||6));let m=0;for(let k=0;k<n;k++){const v=F.tgt[k]-F.cur[k];m=Math.max(m,Math.abs(v));F.cur[k]+=v*e;C[k].lerp(K[k],e)}if(m<.002){F.cur.set(F.tgt);C.forEach((c,k)=>c.copy(K[k]));live=false}paint()});
+  return F;
 };
 
 /* ---------- 硬币：从机器里弹出来，翻几圈，落到左边（正）或右边（反）的台子上 ---------- */
@@ -363,6 +445,46 @@ PG.chart=(svg,o)=>{
   (o.vs||[]).forEach(q=>{h+=`<line x1="${f(X(q.x))}" x2="${f(X(q.x))}" y1="${t}" y2="${b}" stroke="${q.c}" stroke-width="${q.w||1.4}"${q.dash?` stroke-dasharray="${q.dash}"`:''}/>`;if(q.t)h+=`<text x="${f(clamp(X(q.x)+(q.dx||4),l,r-4))}" y="${t+(q.dy||8)}" fill="${q.c}" text-anchor="${q.a||'start'}">${q.t}</text>`});
   (o.dots||[]).forEach(q=>h+=`<circle cx="${f(X(q.x))}" cy="${f(Y(q.y))}" r="${q.r||3.4}" fill="${q.c}"/>`);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
+};
+
+/* ---------- 一页课的骨架：步骤、小实验、讲解面板、代码面板、镜头都在这里接好，页面只管写内容和画面 ---------- */
+// o：n 第几层；steps、exps；groups 全部分组，base 里的一开始就在、不用等；
+//    build() 建 3D，返回舞台；enter(步骤, {anim, intro, exp}) 换场景：改设置、摆企鹅；draw() 重画跟着设置变的东西；ui() 读数和控件；
+//    code() 代码行；two() 两行代码条；own:{名字: () => HTML} 讲解面板里的按钮；inset(名字, svg, 文字元素) 左上角的小图；stop() 停掉正在放的动画
+// 一步：{t 标题, on 出场的分组, cam() 取景, d 讲解, f() 式子, fw 往后看, code 要高亮的代码（名字数组或函数）, own, inset}；小实验多写 no 第几个、step 挂在哪一步
+PG.tall=()=>document.querySelector('#stage').clientWidth<520;             // 窄屏：右边的东西挪到下面
+PG.lesson=o=>{
+  const $=s=>document.querySelector(s),X={cur:0,exp:null,S:null,ctl:null},timers=[],val=v=>typeof v==='function'?v():v,TALL=PG.tall();let first=true,last=0,pend=0;
+  X.sc=()=>X.exp?o.exps[X.exp]:o.steps[X.cur];
+  X.is=k=>X.exp===k||!X.exp&&X.cur===k;                                    // 现在是不是第 k 步，或名叫 k 的小实验
+  X.at=(f,s)=>timers.push(setTimeout(f,s*1000));
+  X.clear=()=>{timers.forEach(clearTimeout);timers.length=0;if(o.stop)o.stop()};
+  X.vis=g=>!!X.S&&X.S.group(g).vis;
+  X.formulas=()=>{$('#sf').innerHTML=X.sc().f().filter(t=>t&&t.say!=='').map(t=>t.eq?`<div class="eq">${t.eq}</div>`:t.say!==undefined?`<div class="say">${t.say}</div>`:`<div>${NV.tex(t)}</div>`).join('')};
+  X.inset=()=>{const k=X.S&&val(X.sc().inset),el=$('#inset');el.hidden=!k;if(k)o.inset(k,$('#insetSvg'),$('#insetT'))};
+  X.panel=()=>{
+    last=NV.clock();const s=X.sc();$('#cnt').textContent=X.exp?`小实验 ${s.no} / ${Object.keys(o.exps).length}`:X.cur?`第 ${X.cur} 步 / 共 ${o.steps.length-1} 步`:'总览';
+    $('#st').textContent=s.t;$('#sd').textContent=val(s.d);X.formulas();
+    const w=$('#own');w.hidden=!s.own;if(s.own){const h=o.own[s.own]();if(w.dataset.h!==h){w.innerHTML=h;w.dataset.h=h}}
+    $('#fw').innerHTML='<b>往后看：</b>';$('#fw').append(val(s.fw));
+    PG.code($('#code'),o.code(),val(s.code),{alignTo:'commented',maxCol:TALL?24:46});PG.two($('#two'),o.two());
+  };
+  // 重画一遍；拖滑块时讲解面板隔一会儿才跟一次，停下来以后一定补上
+  X.refresh=force=>{o.draw();X.inset();o.ui();if(force||NV.clock()-last>.12)X.panel();else if(!pend)pend=setTimeout(()=>{pend=0;X.panel()},140)};
+  X.shows=anim=>{const on=val(X.sc().on),base=o.base||[];o.groups.forEach(g=>{const v=X.S.group(g).vis;if(!on.includes(g)){X.S.show(g,false);return}if(!v)X.S.show(g,true,!anim?-1:(base.includes(g)?0:.5)+(o.delay&&o.delay(g)||0))})};
+  const land=(anim,intro)=>{if(X.S){X.S.clearSparks();X.shows(anim);if(o.after)o.after(X.sc(),{anim,intro});X.S.fly(X.sc().cam())}X.refresh(true);first=false};
+  X.go=(i,{anim})=>{X.clear();X.cur=i;X.exp=null;const intro=i===0&&first&&!NV.RM&&!!X.S;o.enter(X.sc(),{anim:anim||intro,intro});land(anim||intro,intro)};
+  X.goExp=k=>{X.clear();X.ctl.setPlay(false);X.exp=k;X.cur=o.exps[k].step;o.enter(X.sc(),{anim:true,exp:k});land(true);$('#stage').scrollIntoView({behavior:NV.RM?'auto':'smooth',block:'center'})};
+  X.again=()=>X.exp?X.goExp(X.exp):X.ctl.go(X.cur);
+  X.start=()=>{
+    try{if(root.THREE&&THREE.OrbitControls&&root.NV&&root.MV){X.S=o.build();X.S.refit=()=>X.sc().cam();$('#load').remove()}}catch(e){X.S=null;console.error(e)}
+    if(!X.S)$('#load').textContent='3D 视图加载失败，公式、代码和读数仍可使用。';
+    X.ctl=NV.steps({steps:o.steps,dots:$('#dots'),prev:$('#prev'),next:$('#next'),play:$('#play'),onGo:X.go,dwell:o.dwell||13});
+    PG.route($('#route'),o.n);PG.copy($('#copy'),$('#code'));X.ctl.start();
+    $('#ov').addEventListener('click',()=>{X.ctl.setPlay(false);X.ctl.go(0)});const r=$('#bReset');if(r)r.addEventListener('click',X.again);
+    document.querySelectorAll('[data-try]').forEach(b=>b.addEventListener('click',()=>X.goExp(b.dataset.try)));return X;
+  };
+  return X;
 };
 
 /* ---------- 路线：18 层加汇总层和支线，做好的能点。内容在 pgviz/route.js，每页和首页共用 ---------- */

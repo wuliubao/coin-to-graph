@@ -28,4 +28,15 @@ def layer1():
     t = [10, 332, 154]; o['tri'] = list(solve(x[t], y[t]))
     o['ll'] = float((-.5 * ((y - w[0] - w[1] * x) / s) ** 2 - np.log(s * np.sqrt(2 * np.pi))).sum()); return o
 
-print(json.dumps({'0': layer0, '1': layer1}[sys.argv[1]]()))
+def layer2():
+    import numpy as np
+    from layer2 import rng, draw, errs, loo, posts, bias_var, days, smoother, exam, learn, many, U, BATCH, DAYS, EXAM
+    o = {}; L = lambda a: np.asarray(a).tolist()
+    for n in (12, 20, 40, 100):
+        i = draw(rng(BATCH), n); e = [errs(i, k) for k in range(10)]; o[f'i{n}'] = i; o[f'e{n}'] = L([q[:2] for q in e[:6]]); o[f'e{n}~'] = L([q[:2] for q in e[6:]]); o[f'w{n}'] = [L(q[2]) for q in e[:5]]
+    i = draw(rng(BATCH), 12); o['w9~'] = L(errs(i, 9)[2]); o['hinge'] = [L([*errs(i, k, 'hinge')[:2], *posts(U[i], k)]) for k in range(1, 7)]
+    o['loo'] = [L([*loo(i, k)[0], loo(i, k)[1]]) for k in range(5)]; o['loo~'] = [float(loo(i, k)[1]) for k in (5, 6, 7)]; o['bv'] = L([bias_var(k) for k in range(10)])
+    D = days(DAYS); o['days'] = L(D); o['curve~'] = [L(smoother(k) @ D[0]) for k in (1, 4, 9)]; a, b = exam(EXAM); o.update(exa=L(a), exb=L(b), exj=int(a.argmax()))
+    o['learn~'] = L(learn((12, 40, 100), (1, 3, 9), 40, 3)); m = many(60, 1); o['many1'] = L(m[:, 0]); o['many9≈'] = L(np.quantile(m[:, 1], [.05, .5, .95])); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2}[sys.argv[1]]()))

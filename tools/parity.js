@@ -1,4 +1,4 @@
-// 页面里的 JS 和 ref/ 里的 Python 逐个数比。node tools/parity.js
+// 页面里的 JS 和 ref/ 里的 Python 逐个数比。node tools/parity.js [第几层]
 const {open}=require('./lib.js'),path=require('path'),{execFileSync}=require('child_process');
 const PAGE={
   0:['layer0-coin.html',()=>{const M=ML0,o={};for(const k of ['flat','fair','cheat']){o['pri_'+k]=M.prior(k);for(const [h,t] of [[7,3],[65,45],[607,403],[0,0],[1,0],[0,3]]){const q=M.post(M.prior(k),h,t),[a,c]=M.band(q.b);o[`post_${k}_${h}_${t}`]=[...q.b,q.lz,M.mean(q.b),M.TH[a],M.TH[c]]}}
@@ -9,9 +9,14 @@ const PAGE={
     const c=b.slice();c[a.indexOf(Math.min(...a))]=10000;o.odd=M.solve(a,c).w;o.oddlad=M.lad(a,c);
     for(const n of [10,20,50,100]){const r=NV.rng(2);o['fan'+n]=[...Array(100)].map(()=>{const v=M.resample(r,n,x,y);return [v.w[0],v.w[1],v.lo,v.hi]})}
     {const r=NV.rng(2);let k=0;for(let j=0;j<1000;j++){const v=M.resample(r,20,x,y);if(v.lo<w[1]&&w[1]<v.hi)k++}o.cov1000=k}
-    o.bill=M.solve(D.map(d=>d.v[0]),D.map(d=>d.v[1])).w;o.swap=1/M.solve(y,x).w[1];const t=[10,332,154];o.tri=M.solve(t.map(k=>x[k]),t.map(k=>y[k])).w;o.ll=M.LL(w);return o}]
+    o.bill=M.solve(D.map(d=>d.v[0]),D.map(d=>d.v[1])).w;o.swap=1/M.solve(y,x).w[1];const t=[10,332,154];o.tri=M.solve(t.map(k=>x[k]),t.map(k=>y[k])).w;o.ll=M.LL(w);return o}],
+  // 次数高的时候方程组快要解不开了，两边最后几位会不一样：名字带 ~ 的放宽到百万分之一，带 ≈ 的放宽到千分之一
+  2:['layer2-curve.html',()=>{const M=ML2,o={},K=[...Array(10).keys()];for(const n of [12,20,40,100]){const i=M.drawN(NV.rng(829),n),e=K.map(k=>M.fit(i,k));o['i'+n]=i;o['e'+n]=e.slice(0,6).map(q=>[q.tr,q.te]);o['e'+n+'~']=e.slice(6).map(q=>[q.tr,q.te]);o['w'+n]=e.slice(0,5).map(q=>q.w)}
+    const i=M.drawN(NV.rng(829),12);o['w9~']=M.fit(i,9).w;o.hinge=[1,2,3,4,5,6].map(k=>{const q=M.fit(i,k,'hinge');return [q.tr,q.te,...q.p]});o.loo=[0,1,2,3,4].map(k=>[...M.loo(i,k).m.map(q=>q.e),M.loo(i,k).v]);o['loo~']=[5,6,7].map(k=>M.loo(i,k).v);
+    o.bv=K.map(k=>M.biasVar(k));const D=M.days(32);o.days=D;o['curve~']=[1,4,9].map(k=>M.GG.map(g=>M.smoother(k).at(g,D[0])));const x=M.exam(47);o.exa=x.a;o.exb=x.b;o.exj=x.j;
+    o['learn~']=M.learn([12,40,100],[1,3,9],40,3);const m=M.many(NV.rng(1),60);o.many1=m.map(q=>q[0][0]);o['many9≈']=[.05,.5,.95].map(u=>PG.quant(m.map(q=>q[1][0]),u));return o}]
 };
-(async()=>{let fail=0;for(const k in PAGE){
+(async()=>{let fail=0;for(const k in PAGE){if(process.argv[2]&&process.argv[2]!==k)continue;
   const P=JSON.parse(execFileSync('python3',[path.join(__dirname,'parity_ref.py'),k],{maxBuffer:1e9})),{b,p}=await open(PAGE[k][0],{rm:1}),o=await p.evaluate(PAGE[k][1]);await b.close();
-  let n=0,bad=0,mx=0;const cmp=(u,v,at)=>{if(Array.isArray(u)){if(!v||u.length!==v.length){bad++;console.log('长度不同',at);return}u.forEach((q,i)=>cmp(q,v[i],at+'.'+i));return}n++;const e=u===v?0:Math.abs(u-v)/Math.max(1,Math.abs(u));mx=Math.max(mx,e);if(!(e<=1e-9)&&bad++<10)console.log('不同',at,u,v)};
-  for(const q in P)cmp(P[q],o[q],q);fail+=bad;console.log(`第${k}层：比了 ${n} 个数，最大相对差 ${mx.toExponential(1)}，${bad?bad+' 个不同':'全都一样'}`)}process.exit(fail?1:0)})();
+  let n=0,bad=0,mx=0,my=0;const cmp=(u,v,at)=>{if(Array.isArray(u)){if(!v||u.length!==v.length){bad++;console.log('长度不同',at);return}u.forEach((q,i)=>cmp(q,v[i],at+'.'+i));return}n++;const e=u===v?0:Math.abs(u-v)/Math.max(1,Math.abs(u)),lo=/[~≈]/.test(at);if(lo)my=Math.max(my,e);else mx=Math.max(mx,e);if(!(e<=(at.includes('≈')?1e-3:lo?1e-6:1e-9))&&bad++<10)console.log('不同',at,u,v)};
+  for(const q in P)cmp(P[q],o[q],q);fail+=bad;console.log(`第${k}层：比了 ${n} 个数，最大相对差 ${mx.toExponential(1)}${my?`（次数高的 ${my.toExponential(1)}）`:''}，${bad?bad+' 个不同':'全都一样'}`)}process.exit(fail?1:0)})();

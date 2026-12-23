@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第2层 弯过头</title>
+<meta name="description" content="只给 12 只企鹅学，剩下 330 只藏起来当考题。给 Φ 一列一列地加，线越来越弯，学过的越贴越紧，没见过的先变好、后变坏。看偏差和方差，做一遍交叉验证。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+<style>.lb.num.w{font-size:11px;letter-spacing:-.3px}</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第2层：弯过头</h1>
+<p>第1层的直线，是 342 只企鹅一起学出来的。这一层只给 12 只，别的先藏起来当考题。给 Φ 多加几列，线就能弯，而且越弯，贴得越紧。可是贴得紧，就算学会了吗？把藏起来的叫出来考一考，再弄明白为什么会考砸，还有平时没有考题的时候怎么办。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">大的企鹅是拿来学的，小的是没见过的：<i class="dot" style="background:#3FB6F2"></i>阿德利 <i class="dot" style="background:#A78BFA"></i>帽带 <i class="dot" style="background:#F58A3C"></i>金图。<i style="background:var(--acc)"></i>现在这条曲线。棍子是猜错了多少：<i style="background:var(--pos)"></i>比线重 <i style="background:var(--neg)"></i>比线轻。后面的柱子是一般差多少：<i style="background:var(--ice)"></i>学过的 <i style="background:#FBBF24"></i>没见过的。点柱子能换次数，大的企鹅能拖动。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span>曲线最高</span><output id="rK">—</output></div><div><span>学过的，一般差</span><output id="rTr">—</output></div><div><span>没见过的，一般差</span><output id="rTe">—</output></div><div><span>w 里最大的数</span><output id="rW">—</output></div></div>
+    <div>
+      <label class="row" for="sK"><span>最高几次</span><input type="range" id="sK" min="0" max="9" step="1" value="1" aria-label="曲线最高几次"><output id="vK">1 次</output></label>
+      <div class="seg" role="group" aria-label="给几只学"><span>给几只学</span><button type="button" data-n="12">12</button><button type="button" data-n="20">20</button><button type="button" data-n="40">40</button><button type="button" data-n="100">100</button></div>
+      <div class="btns"><button type="button" class="pri" id="bAgain">换一批</button><button type="button" id="bReset">放回原样</button></div>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="怎么弯"><span>怎么弯</span><button type="button" data-kind="poly">一整条</button><button type="button" data-kind="hinge">一段一段</button></div>
+      <div class="seg" role="group" aria-label="没见过的企鹅"><span>没见过的</span><button type="button" data-peek="0">藏起来</button><button type="button" data-peek="1">叫出来</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="多项式回归和交叉验证的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>换一批 12 只</b>换 20 批，直线挤成一束，九次的曲线四处乱飞。同样问“鳍长 200 毫米的多重”，换 500 批，中间九成里直线猜 3.9 到 4.3 公斤，九次的猜 −3.5 到 15.9 公斤。</span><button type="button" data-try="many">设好这个场景</button></li>
+    <li><span><b>同一份考卷不能反复用</b>200 个闭着眼瞎猜雌雄的模型，考同样的 30 只，挑出考得最好的：对了 73%。换一份新考卷，它只对 50%。</span><button type="button" data-try="exam">设好这个场景</button></li>
+    <li><span><b>一段一段弯</b>同样是 5 个数，不用一整条四次曲线，改成立三根桩子，过一根拐一次。没见过的从 504 克降到 431 克；最倒霉的那些批，从 3 公斤降到 0.8 公斤。</span><button type="button" data-try="knot">设好这个场景</button></li>
+  </ol>
+  <p class="note">九次的曲线要定 10 个数，所以抓 12 只时多看了一眼：鳍长至少要有 10 种，不够就重抓。抓企鹅用固定的随机数，你看到的和文字里说的是同一批。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>Φ 多几列</b><span>第4层给分界线加几列，直的边界就弯了；第8层翻个身，加无穷多列也算得动。折线那几列 max(0, u − 桩子)，就是神经网络里的 ReLU。</span></div>
+    <div><b>没见过的</b><span>从这一层起，比好坏只看没见过的。第6层会说，光报一个“对了几成”还不够。</span></div>
+    <div><b>轮流留一份</b><span>第3层的 λ、第8层的“多近才算近”、第9层的树剪到哪，都靠它来挑。</span></div>
+    <div><b>偏差和方差</b><span>第3层用 λ 拿一点偏差换掉大半方差；第10层一群人投票降方差，盯着错的补降偏差。</span></div>
+    <div><b>w 大得离谱</b><span>第3层就从这里下手：曲线乱弯的时候，w 总是大得离谱。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>弯的是线，不是解法</b>猜的体重对鳍长是弯的，可是对 w 里每个数还是老老实实成比例，所以还是那一行代码，一步解完，不用试。</div>
+    <div><b>学过的差得少，不说明学会了</b>多加一列，学过的只会贴得更紧，加一列随机数也一样。比好坏，只看没见过的。</div>
+    <div><b>量过的范围外面，别信它</b>同样这 12 只，问九次的曲线：鳍长 240 毫米的有多重？它说负 3.9 吨。次数越高，出了范围冲得越快。</div>
+    <div><b>没有哪个次数永远最好</b>12 只的时候直线最好，100 只就用得起三次。鳍长和体重本来就差不多是直的，弯一点只多赚十来克；一天的气温本来就是弯的，直线怎么都不行。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,tx=NV.tx,live=NV.live,th=PG.th,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer2.py 逐行对应） ---------- */
+const D=PG.data(),N=D.length,ALL=D.map(p=>p.i),BATCH=829,RUNS=1,DAYS=32,EXAM=47;
+const uo=x=>(x-200)/30;                                            // 鳍长换个单位，落在 −1 到 1 中间
+const row=(u,k)=>{const r=[1];for(let j=1;j<=k;j++)r.push(u**j);return r};                    // 1, u, u², …, u^k
+const posts=(u,k)=>k>1?[...Array(k-1)].map((_,j)=>PG.quant(u,(j+1)/k)):[];                    // 折线的桩子
+const hrow=(u,p)=>[1,u,...p.map(a=>Math.max(u-a,0))];
+const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
+const solve=(A,b)=>PG.solve(A,b).w;                                // 还是第一行代码
+const X0=D.map(p=>p.v[2]),Y0=D.map(p=>p.v[3]);
+function drawN(r,n){for(;;){const i=PG.pick(r,N,n);if(new Set(i.map(j=>X0[j])).size>=10)return i}}
+const rms=e=>Math.sqrt(e.reduce((s,v)=>s+v*v,0)/e.length);
+function fit(i,k,kind='poly',X=X0,Y=Y0){                           // i 这些拿来学：w、猜的式子、学过的和没见过的一般差多少
+  const p=kind==='hinge'?posts(i.map(j=>uo(X[j])),k):null,ph=p?u=>hrow(u,p):u=>row(u,k),w=solve(i.map(j=>ph(uo(X[j]))),i.map(j=>Y[j]))||new Array(k+1).fill(NaN);
+  const f=x=>dot(ph(uo(x)),w),e=X.map((x,j)=>Y[j]-f(x)),on=new Set(i);return {w,p,ph,f,e,tr:rms(i.map(j=>e[j])),te:rms(e.filter((_,j)=>!on.has(j)))};
+}
+function loo(i,k,X=X0,Y=Y0){const m=i.map(j=>{const t=i.filter(q=>q!==j),w=solve(t.map(q=>row(uo(X[q]),k)),t.map(q=>Y[q]))||[NaN];return {j,w,e:Y[j]-dot(row(uo(X[j]),k),w)}});return {m,v:rms(m.map(q=>q.e))}}
+function learn(ns,ks,runs=300,seed=3){return ns.map(n=>{const r=NV.rng(seed),T=ks.map(()=>[]);for(let q=0;q<runs;q++){const i=drawN(r,n);ks.forEach((k,c)=>T[c].push(fit(i,k).te))}return T.map(a=>PG.quant(a,.5))})}
+function many(r,runs,ks=[1,9]){return [...Array(runs)].map(()=>{const i=drawN(r,12);return ks.map(k=>solve(i.map(j=>row(uo(X0[j]),k)),i.map(j=>Y0[j])))})}
+// 造的真相：一天的气温；单数钟点各量一次，温度计每次会偏 2 度上下
+const HH=[...Array(12)].map((_,i)=>2*i+1),GG=[...Array(97)].map((_,i)=>i/4),SD=2,truth=h=>-8-5*Math.cos(2*Math.PI*(h-3)/24),un=h=>(h-12)/12;
+const SM={};function smoother(k){                                  // 曲线 = M @ 12 个读数
+  if(SM[k])return SM[k];const A=HH.map(h=>row(un(h),k)),c=HH.map((_,q)=>PG.solve(A,HH.map((_,i)=>i===q?1:0)).w);
+  return SM[k]={at:(h,y)=>{const b=row(un(h),k);return c.reduce((s,w,q)=>s+dot(b,w)*y[q],0)},M:GG.map(h=>{const b=row(un(h),k);return c.map(w=>dot(b,w))})};
+}
+function biasVar(k){const {M}=smoother(k),t=HH.map(truth);return [PG.mean(M.map((m,i)=>(dot(m,t)-truth(GG[i]))**2)),SD**2*M.reduce((s,m)=>s+dot(m,m),0)/GG.length]}
+const days=(seed,runs=50)=>{const r=NV.rng(seed);return [...Array(runs)].map(()=>HH.map(h=>truth(h)+SD*NV.gauss(r)))};
+function exam(seed,m=200,n=30,total=333){const r=NV.rng(seed),a=[],b=[];for(let q=0;q<m;q++){let u=0,v=0;for(let j=0;j<total;j++){const ok=r()<.5;if(j<n)u+=ok;else v+=ok}a.push(u/n);b.push(v/(total-n))}return {a,b,j:a.indexOf(Math.max(...a))}}
+
+/* ---------- 现在的场景 ---------- */
+const DEF={n:12,k:1,kind:'poly',seed:BATCH,peek:false},cfg={...DEF};
+let over={},idx=[],XX=X0,YY=Y0,M=null,ERR=[],CV=[],days_=null,big=null,ex=null;
+const rev={k:9,run:false,next:0,to:9},cv={shown:12,run:false,next:0},dv={shown:50,run:false,next:0,seed:DAYS};
+function recalc(){
+  idx=drawN(NV.rng(cfg.seed),cfg.n);XX=X0.slice();YY=Y0.slice();for(const i in over){XX[i]=over[i][0];YY[i]=over[i][1]}
+  ERR=[...Array(10)].map((_,k)=>cfg.kind==='hinge'&&k>6?null:fit(idx,k,k<2?'poly':cfg.kind,XX,YY));M=ERR[cfg.k];
+  CV=cfg.n===12?[...Array(10)].map((_,k)=>loo(idx,k,XX,YY)):[];
+}
+const temp=()=>X.is(5),isExam=()=>X.is('exam'),isMany=()=>X.is('many');
+
+/* ---------- 步骤 ---------- */
+const TALL=PG.tall(),GX=-2.6,TW=9,TD=6.6,E={},W={},B={};
+const AX=PG.AX,AXH={k:8,name:'钟点',unit:'点',lo:0,hi:24,step:3},AXT={k:9,name:'气温',unit:'°C',lo:-18,hi:2,step:4};
+const poly=(k)=>['w_0','w_1u',...[...Array(Math.max(0,k-1))].map((_,j)=>`w_{${j+2}}u^{${j+2}}`)].slice(0,k+1).join(' + ');
+const num=(v,d=0)=>Math.abs(v)<9999.5?fmt(v,d):v.toExponential(1).replace('-','−').replace('e+','e+').replace('e-','e−');        // 代码注释里的数：大的用 e 记数
+const STEPS=[
+{t:'全程总览',on:['tab','peng','beam','Phi','w','deg','tr','te'],cfg:{k:9,peek:true},code:['phi','w'],
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf,B.wall],PG.dir(.06,.7,1)),
+ d:'大的 12 只企鹅拿来学，剩下的 330 只当考题。给 Φ 一列一列地加：平方、三次方，一直到九次方，线就越来越弯。后面两排柱子是成绩。前排是学过的 12 只，越弯，错得越少；后排是没见过的 330 只，先变好，后变坏。这一层讲这一升一降是怎么来的，还有怎么在考试之前就知道该弯到几次。',
+ f:()=>['\\hat y = w_0 + w_1u + w_2u^2 + \\cdots + w_ku^k',{say:`直线：学过的一般差 <b>${PG.gram(ERR[1].tr)}</b>，没见过的 <b>${PG.gram(ERR[1].te)}</b>`},ERR[9]&&{say:`九次：学过的一般差 <b>${PG.gram(ERR[9].tr)}</b>，没见过的 <b>${PG.gram(ERR[9].te)}</b>`}],
+ fw:'第3层换个办法：零件一个不减，用 λ 把它拴住。第8层不靠加列，让附近的企鹅说了算。第17层干脆把所有曲线都信一点。'},
+{t:'十二只，一条直线',on:['tab','peng','beam','stk','Phi','w'],cfg:{k:1},code:['pick','phi','w','tr'],
+ cam:()=>PG.fit(X.S,[B.tab,B.wall],PG.dir(.1,.78,1)),
+ d:'这回只抓 12 只来学，剩下的 330 只先藏到石板底下，留着以后当考题。代码还是第1层那一行，Φ 只有两列：一列全是 1，一列是鳍长。鳍长先减 200 再除以 30，落在 −1 到 1 中间，后面一乘再乘，数才不会大得离谱。',
+ f:()=>['u = (\\text{鳍长} - 200)\\,/\\,30',`\\hat y = ${live(M.w[0],0)} ${M.w.length>1?`+ ${live(M.w[1],0)}\\,u`:''}`,{say:`学过的这 ${cfg.n} 只，一般差 <b>${PG.gram(M.tr)}</b>。没见过的，先不看`}],
+ fw:'第1层的两种看法照样管用：最好的曲线是影子，也是站得最高的那一条。Φ 多一列，影子落的那张平面就多一个方向。'},
+{t:'多一列，线就弯了',on:['tab','peng','beam','stk','Phi','w'],cfg:{k:2},code:['phi','w','tr'],own:'k123',inset:'parts',
+ cam:()=>PG.fit(X.S,[B.tab,B.wall],PG.dir(.1,.78,1),{l:TALL?.06:.04,t:TALL?.24:.1}),
+ d:'给 Φ 多加一列 u²，代码一个字不改。解出来三个数，画出来就弯了。左上角是它的零件：一条平的、一条斜的、一条弯的，各乘一个数再加起来，就是这条曲线。机器不知道自己在画曲线，它只是多看了一列数。再加一列三次方，就能先弯过去，再弯回来。',
+ f:()=>[`\\hat y = ${poly(cfg.k)}`,{say:`w 是 <b>${M.w.map(v=>PG.sh(v)).join('</b>，<b>')}</b>。学过的一般差 <b>${PG.gram(M.tr)}</b>，直线是 ${PG.gram(ERR[1].tr)}`}],
+ fw:'“换掉 Φ”是这门课用得最多的一招。想要弯的线、弯的分界线、一段一段的线，都是多加几列，解法不动。'},
+{t:'一直加到九次',on:['tab','peng','beam','stk','Phi','w','deg','tr'],cfg:{k:9},grow:1,code:['phi','w','trs'],
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf1,B.wall],PG.dir(.08,.72,1)),
+ d:'三次方、四次方，一路加到九次方，Φ 有了十列。每多一列，学过的 12 只只会贴得更紧，柱子一级一级往下走。这一点不奇怪：多一个数可以调，最差也能把它调成 0，当它不存在。再看 Φ 下面那排 w，已经上百万了，有正有负，互相抵消才凑出这条曲线。',
+ f:()=>[`\\text{最高 } ${live(cfg.k,0)} \\text{ 次，要定 } ${tx(cfg.k+1,0)} \\text{ 个数}`,{say:`学过的一般差 <b>${PG.gram(M.tr)}</b>，直线是 ${PG.gram(ERR[1].tr)}`},{say:`w 是 <b>${M.w.map(v=>PG.sh(v)).join('</b>，<b>')}</b>`}],
+ fw:'越弯越好？别急，它还没考过没见过的。w 大成这样也是个信号，第3层就盯着它：不许 w 太大。'},
+{t:'叫没见过的来考',on:['tab','peng','beam','stk','deg','tr','te'],cfg:{k:9,peek:true},code:['e','tr','te','trs','tes'],own:'k139',
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf],PG.dir(.05,.74,1)),
+ d:'把石板底下的 330 只叫上来。同一条九次的曲线，学过的只差 74 克，没见过的一般差 7.4 公斤，比企鹅自己还重。后排的柱子从左往右先降后升。左头太直，学过的和没见过的都差得多，这叫欠拟合；右头太弯，学过的好，没见过的糟，这叫过拟合：连这 12 只身上碰巧的高高低低，它也背下来了。',
+ f:()=>['\\text{一般差多少} = \\sqrt{\\tfrac{1}{m}\\textstyle\\sum_j (y_j - \\hat y_j)^2}',{say:`${cfg.k} 次：学过的 <b>${PG.gram(M.tr)}</b>，没见过的 <b>${PG.gram(M.te)}</b>`},{say:`没见过的里面，考得最好的是 <b>${best(k=>ERR[k]&&ERR[k].te)} 次</b>`}],
+ fw:'在没见过的上面考得好，才算学会。以后每一层比好坏，比的都是这个。'},
+{t:'为什么：偏差和方差',on:()=>['tab','days','truth',...(dv.shown>=50?['avg','gap']:['pts'])],cfg:{k:1},temp:1,code:['bv','sim'],own:'k149',inset:'bv',
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.04,1.05,1),{l:TALL?.06:.27,t:TALL?.36:.06}),
+ d:'要弄明白，得先知道真相。企鹅的真相没人知道，就造一个：一天的气温，凌晨 3 点最冷，下午 3 点最热。每天量 12 次，温度计每次会偏 2 度上下。量 50 天，画 50 条。一次的，50 条挤在一起，可是全都离真相老远，这叫偏差；九次的，平均下来正好压在真相上，可是一天一个样，两头飞得最远，这叫方差。四次的，两样都不大。',
+ f:()=>{const [b,v]=biasVar(cfg.k);return ['\\text{误差}^2 = \\text{偏差}^2 + \\text{方差} + \\text{读数自己的偏}^2',`${cfg.k} \\text{ 次：}${live(b,2)} + ${live(v,2)} + 4 = ${live(b+v+4,2)}`,{say:`一共最小的是 <b>${best(k=>{const [b,v]=biasVar(k);return b+v})} 次</b>`}]},
+ fw:'往左走偏差大，往右走方差大，总有一头要亏。第3层拿一点偏差换掉大半方差；第10层一群人投票，专门降方差。'},
+{t:'没有考题怎么办',on:['tab','peng','beam','ls','deg','cv','te'],cfg:{k:1},cv:1,code:['loo'],own:'cv',
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf],PG.dir(.05,.74,1)),
+ d:'平时哪有 330 只等着考？手里就这 12 只。那就轮流来：每次请一只出去当考题，另外 11 只去学，学完猜它多重；12 只都轮过一遍，把猜错的合起来，就是估出来的成绩。这叫交叉验证。它也说直线最好，和真去考那 330 只的结论一样。企鹅多的时候不用一只一只来，分成十份，轮流留一份就行。',
+ f:()=>['\\sqrt{\\tfrac{1}{12}\\textstyle\\sum_i \\big(y_i - \\hat y_i^{(-i)}\\big)^2}',{say:'(−i) 是说：猜第 i 只的时候，学的人里没有它'},CV.length?{say:`${cfg.k} 次：轮流留一只，估出来 <b>${PG.gram(CV[cfg.k].v)}</b>；真去考 330 只，是 <b>${PG.gram(M.te)}</b>`}:{say:'企鹅多了，一只一只留太慢，页面上只在 12 只的时候做'}],
+ fw:'凡是要人来定的数，都能这么挑：第3层的 λ、第8层的“多近才算近”、第9层的树剪到哪。'},
+{t:'多给点数据',on:['tab','peng','beam','stk','deg','tr','te'],cfg:{k:9,peek:true},more:1,code:['pick','w','tr','te'],own:'n',inset:'lc',
+ cam:()=>PG.fit(X.S,[B.tab,B.shelf],PG.dir(.05,.74,1),{l:TALL?.06:.27,t:TALL?.3:.06}),
+ d:'同样是九次的曲线，只给 12 只，没见过的一般差 7.4 公斤；给 40 只，降到 1.7 公斤；给 100 只，只差 393 克，比直线的 408 克还好一点。要定的还是十个数，管着它们的企鹅多了，它就没法乱来。所以没有哪个次数永远最好：12 只用直线，100 只就用得起弯一点的。',
+ f:()=>[{say:`给 <b>${cfg.n}</b> 只学，没见过的一般差多少：`},{say:`直线 <b>${PG.gram(ERR[1].te)}</b>，三次 <b>${PG.gram(ERR[3].te)}</b>，九次 <b>${ERR[9]?PG.gram(ERR[9].te):'—'}</b>`},{say:'左上角：每种只数都换 300 批，取中间那批'}],
+ fw:'想弯得动，又不乱弯，只有两条路：多给数据，或者把它拴住。第3层走第二条。'}
+];
+const best=f=>{let b=0,m=1e300;for(let k=0;k<10;k++){const v=f(k);if(v!==null&&v<m){m=v;b=k}}return b};
+const EXPS={
+many:{t:'换一批 12 只',no:1,step:4,on:['tab','many'],code:()=>['many'],own:'many',cfg:{k:9},
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.05,1),{t:TALL?.12:.08}),
+ d:'每次另抓 12 只，直线画一条，九次的也画一条，一共 20 批。蓝的是直线，20 条挤成一束；黄的是九次的，条条不一样。白线立在鳍长 200 毫米的地方，问它们同一个问题：这样的企鹅多重？换 500 批，去掉两头各二十分之一，直线猜 3.9 到 4.3 公斤，九次的猜 −3.5 到 15.9 公斤。学过的那 12 只，它可都答得很好。',
+ f:()=>big?[{say:`这 20 批，鳍长 200 毫米：直线最少猜 <b>${PG.gram(Math.min(...big.map(q=>q[0][0])))}</b>，最多 <b>${PG.gram(Math.max(...big.map(q=>q[0][0])))}</b>`},{say:`九次最少猜 <b>${PG.gram(Math.min(...big.map(q=>q[1][0])))}</b>，最多 <b>${PG.gram(Math.max(...big.map(q=>q[1][0])))}</b>`}]:[],
+ fw:'换一批就换个答案，这就是方差。第10层正好反过来用它：一百棵各长各样的树，平均一下就稳了。'},
+exam:{t:'同一份考卷不能反复用',no:2,step:4,on:['vote'],code:()=>['exam'],own:'exam',cfg:{},
+ cam:()=>PG.fit(X.S,[B.vote],PG.dir(.05,.42,1)),
+ d:()=>ex&&ex.fresh?'换一份新考卷，另外 303 只。刚才那个最好的，只对了一半，和别的模型没有两样。它本来就什么都不会，只是 200 个里总有一个运气好。拿考卷去挑模型，考卷就变成了练习题，分数不能再信。所以手里的企鹅要分三份：一份学，一份挑，一份锁起来，最后只考一次。':'200 根柱子，是 200 个闭着眼瞎猜雌雄的模型，都考同样的 30 只。柱子多高，就是对了几成。大多数在一半上下，可是最好的那个，绿的，对了 73%。是不是挑到宝了？点下面的按钮，给它换一份新考卷。',
+ f:()=>ex?[{say:`第 <b>${ex.j+1}</b> 号：旧考卷 30 只，对 <b>${Math.round(ex.a[ex.j]*30)}</b> 只，${fmt(ex.a[ex.j]*100,0)}%`},ex.fresh&&{say:`新考卷 303 只，对 <b>${Math.round(ex.b[ex.j]*303)}</b> 只，${fmt(ex.b[ex.j]*100,0)}%`}]:[],
+ fw:'调次数、调 λ、换模型，都是在挑。挑的次数越多，挑中的那个越可能只是运气好。'},
+knot:{t:'一段一段弯',no:3,step:4,on:['tab','peng','beam','stk','post','Phi','w'],code:()=>['phi','w','te'],own:'knot',cfg:{k:4,kind:'hinge',peek:true},
+ cam:()=>PG.fit(X.S,[B.tab,B.wall],PG.dir(.1,.78,1)),
+ d:'一整条四次曲线像一根弹簧片，这头动一下，那头也跟着翘。换个弯法：立三根桩子，每过一根，斜率才许改一次。Φ 后面几列换成“过了桩子多远”，没过就是 0。还是定 5 个数，没见过的从 504 克降到 431 克。换 500 批，中间那批从 590 克降到 468 克；最倒霉的那二十分之一，从 3 公斤以上降到 0.8 公斤以上。',
+ f:()=>cfg.kind==='hinge'?['\\hat y = w_0 + w_1u + \\textstyle\\sum_j w_j \\max(0,\\ u - a_j)',{say:`桩子在鳍长 <b>${(M.p||[]).map(a=>fmt(a*30+200,1)).join('</b>、<b>')}</b> 毫米`},{say:`没见过的一般差 <b>${PG.gram(M.te)}</b>，一整条 ${cfg.k} 次的是 ${PG.gram(fit(idx,cfg.k,'poly',XX,YY).te)}`}]:[`\\hat y = ${poly(cfg.k)}`,{say:`没见过的一般差 <b>${PG.gram(M.te)}</b>，折线是 ${PG.gram(fit(idx,Math.min(6,cfg.k),'hinge',XX,YY).te)}`}],
+ fw:'嫌拐角太尖，就把每一段换成三次曲线，接头接得光滑，这叫三次样条，成绩差不多。第8层更进一步：每个地方只听附近的。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const R=[],add=(k,c,m,v)=>R.push([c,m,v,k]),k=cfg.k,hg=cfg.kind==='hinge'&&k>1;
+  add('imp','import numpy as np');
+  if(temp()){
+    const [b,v]=biasVar(k);
+    add('bv','h = np.arange(1, 24, 2)','# 单数钟点各量一次，一天 12 个读数');add('bv','g = np.linspace(0, 24, 97)','# 一整天，每 15 分钟看一眼');
+    add('bv','truth = lambda h: -8 - 5 * np.cos(2 * np.pi * (h - 3) / 24)','# 真相');
+    add('bv',`k = ${k}`,'# 最高几次');add('bv','Φ = lambda h: ((h - 12) / 12)[:, None] ** np.arange(k + 1)');
+    add('bv','A = Φ(h); M = Φ(g) @ np.linalg.solve(A.T @ A, A.T)','# 12 个读数乘上 M，就是整条曲线');
+    add('bv','print(((M @ truth(h) - truth(g)) ** 2).mean())',`# 偏差的平方 → ${fmt(b,2)}`,1);add('bv','print(2 ** 2 * (M ** 2).sum() / 97)',`# 方差 → ${fmt(v,2)}`,1);
+    add('sec','# 真的量 50 天，画 50 条');add('sim','rng = np.random.default_rng(0)');add('sim','c = (truth(h) + rng.normal(0, 2, (50, 12))) @ M.T');
+    add('sim','print(((c.mean(0) - truth(g)) ** 2).mean())','# 平均那条离真相多远');add('sim','print(c.var(0).mean())','# 50 条自己散多开，和上面的方差差不多');return R;
+  }
+  if(isExam()){
+    add('exam','rng = np.random.default_rng(0)');add('exam','old, new = [], []');add('exam','for _ in range(1000):');add('exam','    ok = rng.random((200, 333)) < .5','# 200 个模型瞎猜 333 只，对没对');
+    add('exam','    a, b = ok[:, :30].mean(1), ok[:, 30:].mean(1)','# 旧考卷 30 只，新考卷 303 只');add('exam','    j = a.argmax()','# 旧考卷上最好的那个');add('exam','    old.append(a[j]); new.append(b[j])');
+    add('exam','print(np.mean(old))','# 旧考卷上的成绩，大约 0.74');add('exam','print(np.mean(new))','# 换新考卷，大约 0.50');return R;
+  }
+  add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");
+  add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, usecols=(4, 5))");
+  add('load','x, y = d[~np.isnan(d).any(axis=1)].T','# 342 只的鳍长、体重');
+  add('phi','u = (x - 200) / 30','# 换个单位，落在 −1 到 1 中间');
+  if(isMany()){
+    add('many','rng = np.random.default_rng(0)');add('many','for k in (1, 9):');add('many','    g = []','# 鳍长 200 毫米的企鹅，猜多重');add('many','    while len(g) < 500:');
+    add('many','        i = rng.choice(342, 12, replace=False)');add('many','        if len(set(x[i])) < 10: continue','# 九次要定 10 个数，至少要 10 种鳍长');
+    add('many','        A = u[i][:, None] ** np.arange(k + 1)');add('many','        g.append(np.linalg.solve(A.T @ A, A.T @ y[i])[0])','# 这时 u = 0，只剩 w₀');
+    add('many','    print(k, np.percentile(g, [5, 95]))','# 中间九成；抓的不是同一批，会差一点');return R;
+  }
+  const L=[];for(let j=0;j<idx.length;j+=16)L.push(idx.slice(j,j+16).join(', '));
+  L.forEach((s,j)=>add('pick',(j?'     ':'i = [')+s+(j<L.length-1?',':']'),j===L.length-1?`# 拿来学的 ${idx.length} 只`:''));
+  Object.keys(over).forEach(i=>{if(idx.includes(+i))add('pick',`x[${i}], y[${i}] = ${over[i][0]}, ${over[i][1]}`,'# 你挪动的')});
+  if(Object.keys(over).length)add('pick','u = (x - 200) / 30');
+  add('pick','o = np.delete(np.arange(342), i)','# 没见过的 330 只'.replace('330',N-idx.length));
+  add('phi',`k = ${k}`,hg?'# 斜率一个，桩子 k − 1 根':'# 最高几次');
+  if(hg){add('phi','p = np.quantile(u[i], np.arange(1, k) / k)','# 桩子');add('phi','Φ = np.column_stack([np.ones(342), u] + [np.maximum(u - a, 0) for a in p])')}
+  else add('phi','Φ = u[:, None] ** np.arange(k + 1)','# 1, u, u², …，一共 k + 1 列');
+  add('w','A, b = Φ[i], y[i]');add('w','w = np.linalg.solve(A.T @ A, A.T @ b)');add('w','print(w)','# → '+M.w.map(v=>num(v)).join(', '),1);
+  add('e','e = y - Φ @ w','# 猜错了多少');
+  const seen=X.is(1)||X.is(2)||X.is(3);
+  add('tr','print(np.sqrt((e[i] ** 2).mean()))',`# 学过的，一般差几克 → ${num(M.tr)}`,1);
+  if(!seen||cfg.peek)add('te','print(np.sqrt((e[o] ** 2).mean()))',`# 没见过的 → ${num(M.te)}`,1);
+  if((X.is(3)||X.is(4)||X.is(0))&&cfg.kind==='poly'){
+    add('sec','# 每个次数都来一遍');add('trs','def err(k, j):','# k 次的曲线，在 j 这些企鹅上一般差几克');add('trs','    Φ = u[:, None] ** np.arange(k + 1);  A = Φ[i]');add('trs','    w = np.linalg.solve(A.T @ A, A.T @ y[i])');
+    add('trs','    return np.sqrt(((y - Φ @ w)[j] ** 2).mean())');add('trs','print([err(k, i) for k in range(10)])','# 学过的 → '+ERR.map(q=>num(q.tr)).join(', '),1);
+    if(!X.is(3)||cfg.peek)add('tes','print([err(k, o) for k in range(10)])','# 没见过的 → '+ERR.map(q=>num(q.te)).join(', '),1);
+  }
+  if(X.is(6)&&CV.length){
+    add('sec','# 轮流留一只当考题');add('loo','def loo(k):');add('loo','    e = []');add('loo','    for j in i:');add('loo','        t = [q for q in i if q != j]','# 另外 11 只去学');
+    add('loo','        Φ = u[:, None] ** np.arange(k + 1);  A = Φ[t]');add('loo','        w = np.linalg.solve(A.T @ A, A.T @ y[t])');add('loo','        e.append(y[j] - Φ[j] @ w)','# 猜留下的那只');
+    add('loo','    return np.sqrt(np.mean(np.square(e)))');add('loo','print([loo(k) for k in range(6)])','# 0 到 5 次 → '+CV.slice(0,6).map(q=>num(q.v)).join(', '),1);
+  }
+  return R;
+}
+const two=()=>temp()||isExam()?{line:temp()?1:0,on:['Φ'],note1:temp()?`Φ 有 ${cfg.k+1} 列；y 换成 12 个读数`:''}:{line:1,on:['Φ'],note1:(cfg.kind==='hinge'&&cfg.k>1?`Φ 有 ${cfg.k+1} 列：1、u，和过了每根桩子多远`:`Φ 有 ${cfg.k+1} 列：${['1','u','u²','u³'].slice(0,cfg.k+1).join('、')}${cfg.k>3?`，直到 ${cfg.k} 次方`:''}`)+'；K 全是 1，λ 是 0'};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const kb=ks=>`<div class="seg" role="group" aria-label="最高几次"><span>次数</span>${ks.map(k=>`<button type="button" data-k="${k}" class="${cfg.k===k?'on':''}">${k} 次</button>`).join('')}</div>`;
+const own={
+  k123:()=>kb([1,2,3]),k139:()=>kb([1,3,9]),
+  k149:()=>kb([1,4,9])+'<div class="btns"><button type="button" data-do="days">再量 50 天</button></div>',
+  cv:()=>kb([1,3,9])+'<div class="btns"><button type="button" class="pri" data-do="cv">再轮一遍</button></div>',
+  n:()=>`<div class="seg" role="group" aria-label="给几只学"><span>给几只</span>${[12,20,40,100].map(n=>`<button type="button" data-n="${n}" class="${cfg.n===n?'on':''}">${n}</button>`).join('')}</div>`,
+  many:()=>'<div class="btns"><button type="button" class="pri" data-do="many">再换 20 批</button></div>',
+  exam:()=>`<div class="btns"><button type="button" class="pri" data-do="fresh">${ex&&ex.fresh?'回到旧考卷':'换一份新考卷'}</button><button type="button" data-do="exam">再来 200 个</button></div>`,
+  knot:()=>`<div class="seg" role="group" aria-label="怎么弯"><span>怎么弯</span><button type="button" data-kind="poly" class="${cfg.kind==='poly'?'on':''}">一整条</button><button type="button" data-kind="hinge" class="${cfg.kind==='hinge'?'on':''}">一段一段</button></div>`
+};
+function status(){
+  if(temp()){const [b,v]=biasVar(cfg.k);return `<b>${cfg.k} 次：50 条的平均离真相一般 ${fmt(Math.sqrt(b),1)} 度，每一条离平均一般 ${fmt(Math.sqrt(v),1)} 度。</b> 这一步只用得上“最高几次”。`}
+  if(isExam()||isMany())return '这个小实验用讲解旁边的按钮。';
+  const ob=Object.keys(over).length,hg=cfg.kind==='hinge'&&cfg.k>1;let s=`<b>${idx.length} 只，${hg?`${cfg.k-1} 根桩子的折线`:cfg.k?`${cfg.k} 次曲线`:'一条平线'}，要定 ${cfg.k+1} 个数。</b>`;
+  if(cfg.kind==='hinge')s+=' 折线最多立 5 根桩子。';if(ob)s+=` 你挪动了 ${ob} 只企鹅，点“放回原样”恢复。`;
+  if(!cfg.peek&&!X.is(6))s+=` 还有 ${N-idx.length} 只藏在石板底下。`;return s;
+}
+function ui(){
+  const t=temp(),z=isExam()||isMany(),hid=!cfg.peek&&!X.is(6);
+  $('#rK').textContent=z?'—':`${cfg.k} 次`;$('#rTr').textContent=t||z?'—':PG.gram(M.tr);$('#rTe').textContent=t||z?'—':hid?'还没考':PG.gram(M.te);$('#rW').textContent=t||z?'—':PG.sh(M.w.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0));
+  $('#sK').max=cfg.kind==='hinge'&&!t?6:9;$('#sK').value=cfg.k;$('#vK').textContent=cfg.k+' 次';$('#sK').disabled=z;
+  $$('.ctrl [data-n]').forEach(b=>{b.classList.toggle('on',+b.dataset.n===cfg.n);b.disabled=t||z});$$('.ctrl [data-kind]').forEach(b=>{b.classList.toggle('on',b.dataset.kind===cfg.kind);b.disabled=t||z||X.is(6)});
+  $$('.ctrl [data-peek]').forEach(b=>{b.classList.toggle('on',!!+b.dataset.peek===cfg.peek);b.disabled=t||z||X.is(6)});$('#bAgain').disabled=t||z;$('#status').innerHTML=status();
+}
+
+/* ---------- 左上角的小图 ---------- */
+let LC=null;
+function inset(k,sv,tt){
+  if(k==='parts'){
+    const c=['#94A3B8','#7DD3FC','#A78BFA','#FBBF24','#F472B6','#F58A3C','#34D399','#E2E8F0','#60A5FA','#FB7185'],a=AX[2],xs=[...Array(41)].map((_,i)=>a.lo+(a.hi-a.lo)*i/40),L=M.w.map((w,j)=>({p:xs.map(x=>[x,w*M.ph(uo(x))[j]]),c:c[j],w:1.5})),S=xs.map(x=>[x,M.f(x)]),v=[...L.flatMap(l=>l.p.map(q=>q[1])),...S.map(q=>q[1]),0],lo=Math.min(...v),hi=Math.max(...v);
+    PG.chart(sv,{x:[a.lo,a.hi],y:[lo,hi],l:40,xt:[180,200,[220,'220 毫米']],yt:[[0,'0'],[hi,PG.sh(hi)]],grid:1,lines:[...L,{p:S,c:'#00F2A9',w:2.6}]});
+    tt.innerHTML=(cfg.kind==='hinge'?['平','斜']:['平','斜','二次','三次']).slice(0,cfg.k+1).map((n,j)=>`<b style="color:${c[j]}">${n}</b>`).join(' + ')+(cfg.k>3?' + …':'')+' = <b style="color:#00F2A9">曲线</b>';
+  }else if(k==='bv'){
+    const q=[...Array(10)].map((_,i)=>biasVar(i)),y=i=>q[i][0]+q[i][1]+4;
+    PG.chart(sv,{x:[0,9],y:[0,20],l:22,xt:[0,2,4,6,[8,'8 次']],yt:[0,10,20],grid:1,vs:[{x:cfg.k,c:'#00F2A9',dash:'3 3'}],lines:[{p:q.map((v,i)=>[i,v[0]]),c:'#F97316',w:2},{p:q.map((v,i)=>[i,v[1]]),c:'#7DD3FC',w:2},{p:q.map((v,i)=>[i,y(i)]),c:'#F0F9FF',w:2.2}]});
+    tt.innerHTML='<b style="color:#F97316">偏差²</b>往下，<b style="color:#7DD3FC">方差</b>往上，<b style="color:#F0F9FF">一共</b>先降后升';
+  }else if(k==='lc'){
+    const ns=[12,16,20,30,40,60,80,100,150,200],c=['#7DD3FC','#A78BFA','#FBBF24'];if(!LC)LC=learn(ns,[1,3,9]);
+    PG.chart(sv,{x:[12,200],log:1,y:[370,620],l:30,xt:[12,30,[100,'100 只']],yt:[400,500,600],grid:1,vs:[{x:cfg.n,c:'#00F2A9',dash:'3 3'}],lines:[0,1,2].map(j=>({p:ns.map((n,i)=>[n,LC[i][j]]).filter((q,i,a)=>q[1]<620||a[i+1]&&a[i+1][1]<620),c:c[j],w:2}))});
+    tt.innerHTML=`没见过的差几克：<b style="color:${c[0]}">直线</b>、<b style="color:${c[1]}">三次</b>、<b style="color:${c[2]}">九次</b>`;
+  }
+}
+
+/* ---------- 3D ---------- */
+const WX=TALL?GX+.1:6.1,WY=TALL?-7.9:1.95,CELL=.44,YEL=0xFBBF24,SKY=0x7DD3FC,LOW=.07,HIGH=.42,VH=4;
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-11.5:-2.6,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  const T=E.T=PG.table(S,{group:'tab',x:GX,w:TW,d:TD,ax:AX[2],az:AX[3]}),F=E.F=PG.flock(S,{group:'peng',data:D});ALL.forEach(i=>F.put(i,T.at(X0[i],Y0[i])));
+  E.rib=PG.ribbon(S,{group:'beam',m:180,size:.085,ext:.02});E.rib.on=sticks;E.stk=PG.bars(S,{group:'stk',n:N,size:.05});
+  // 后面两排柱子：一格一个次数。前排学过的（或轮流留一只估的），后排没见过的
+  E.sh=PG.shelf(S,{group:'deg',x:GX,heads:[...Array(10)].map((_,k)=>k+(k===9?' 次':'')),rows:{tr:{at:0},cv:{at:0,color:SKY},te:{at:1,color:YEL,tint:'#FDE68A'}},few:(k,b)=>k===cfg.k||b!==E.sh.rows.tr&&k===best(j=>b.vals[j])&&Math.abs(k-cfg.k)>1});
+  // 右边：Φ 十列，下面一列配一个数 w
+  W.Phi=NV.wall(S,{id:'Phi',x:WX,y:WY,rows:12,cols:10,cell:CELL,label:'Φ',sub:'每行一只，每列一个次方',depth:[.08,.4],cascade:.006});
+  W.w=NV.wall(S,{id:'w',x:WX,y:WY-12*CELL/2-.52,rows:1,cols:10,cell:CELL,depth:[.1,.5],cascade:.03});
+  W.h=[...Array(10)].map((_,j)=>S.label('',[W.Phi.px(j),WY+12*CELL/2+(TALL?.2:.18),.2],{group:'Phi',cls:'sm',minPPU:30}));W.Phi.title.p.y+=TALL?0:.36;
+  W.t=[...Array(10)].map((_,j)=>S.label('',[W.w.px(j),W.w.y-.46-(j%2)*.44,.3],{group:'w',cls:'num w',minPPU:22}));S.label('<b>w</b>',[WX-10*CELL/2-.3,W.w.y,.2],{group:'w'});
+  W.more=S.label('',[WX+10*CELL/2+.1,WY-12*CELL/2+.1,.3],{group:'Phi',cls:'sm',when:()=>cfg.n>12});
+  // 折线的桩子；轮流留一只时的棍子
+  E.post=PG.bars(S,{group:'post',n:6,size:.17,color:0xC4CFDD});E.ls=PG.bars(S,{group:'ls',n:12,size:.06,color:YEL});
+  const rg=n=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),new THREE.MeshBasicMaterial({color:n}));m.rotation.x=Math.PI/2;m.userData.nvManual=true;m.visible=false;S.add('peng',m);return m};E.ring=rg(0x00F2A9);E.out=rg(YEL);
+  // 气温：读数、50 条、真相、平均
+  E.pts=PG.balls(S,{group:'pts',n:12,r:.13,color:0xF0F9FF});E.days=PG.bars(S,{group:'days',n:50*48,size:.02,color:0x5BA9DB,opacity:.75});
+  E.truth=PG.ribbon(S,{group:'truth',m:120,size:.07,color:0xF0F9FF,y:.14});E.avg=PG.ribbon(S,{group:'avg',m:120,size:.07,color:YEL,y:.11});E.gap=PG.tiles(S,{group:'gap',n:96,opacity:.34});
+  E.tl=S.label('真相',[0,0,0],{group:'truth',cls:'ch'});E.al=S.label('<b style="color:#FBBF24">50 条的平均</b>',[0,0,0],{group:'avg'});
+  // 20 批的曲线；200 个瞎猜的模型
+  E.many=PG.bars(S,{group:'many',n:20*160+30,size:.03,opacity:.85});E.ml=[0,1].map(()=>S.label('',[0,0,0],{group:'many'}));
+  MV.island(S,{group:'vote',x:0,y:-.02,z:0,w:10.2,d:5.6});E.vote=PG.field(S,{group:'vote',nx:20,nz:10,w:9.8,d:5.2,x:0,y:0,z:0,gap:.72});const pl=new THREE.Mesh(new THREE.BoxGeometry(10,.02,5.4),new THREE.MeshBasicMaterial({color:0xF97316,transparent:true,opacity:.2,depthWrite:false}));pl.position.set(0,.5*VH,0);S.add('vote',pl);S.label('一半对，一半错',[TALL?-3.2:-5.0,.5*VH,2.75],{group:'vote',cls:'dn'});E.vl=S.label('',[0,0,0],{group:'vote',cls:'ac'});
+  Object.assign(B,{tab:T.box,shelf:E.sh.box,shelf1:E.sh.front,wall:PG.b3(WX-2.6,WX+2.4,WY-4,WY+3.3,-.1,.4),vote:PG.b3(-5.6,5,-.4,3.6,-2.6,2.6)});
+  S.box('all',{x:TALL?GX:0,y:TALL?-2:1.4,w:20.4,h:TALL?14:8});MV.stars(S);S.hover(hover);
+  E.drag=PG.drag(S,{
+    pick:e=>{const k=E.sh.pick(e);if(k>=0)return {k:'deg',i:k};
+      if(!S.visible('peng')||cv.run||rev.run)return null;const i=F.pick(e);return i>=0&&idx.includes(i)&&!X.is(6)?{k:'peng',i}:null},
+    start:h=>{if(h.k==='deg')setK(h.i)},
+    move:(h,e)=>{if(h.k==='deg'){const k=E.sh.pick(e);if(k>=0&&k!==h.i){h.i=k;setK(k)}return}
+      const p=PG.hit(S,e,0);if(!p)return;const v=T.inv(p);over[h.i]=[Math.round(v[0]),Math.round(v[1])];F.shape(h.i,D[h.i].v.map((q,j)=>j<2?q:over[h.i][j-2]));F.put(h.i,T.at(...over[h.i]));recalc();X.refresh()}
+  });
+  S.onFrame(frame);return S;
+}
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;
+  {const k=E.sh.pick(e);if(k>=0){const q=ERR[k];if(!q||k>rev.k)return null;return {html:`<b>${k} 次</b>，${k+1} 个数`+(S.visible('tr')?`<br>学过的一般差 ${PG.gram(q.tr)}`:'')+(S.visible('cv')&&CV[k]?`<br>轮流留一只 ${PG.gram(CV[k].v)}`:'')+(S.visible('te')?`<br>没见过的一般差 ${PG.gram(q.te)}`:'')}}}
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0){E.hov=i;const p=D[i],g=M.f(XX[i]);return {html:`<b>${PG.SP[p.sp]}</b>，${idx.includes(i)?'拿来学的':'没见过的'}<br>鳍长 ${fmt(XX[i],0)} 毫米，体重 ${th(YY[i])} 克<br>曲线猜 ${PG.gram(g)}，差 ${PG.gram(Math.abs(YY[i]-g))}`}}}
+  const ms=['Phi','w'].filter(g=>S.visible(g)).map(g=>W[g].mesh);const h=ms.length&&S.pick(e,ms);if(!h)return null;const w=h.object.userData.wall,j=h.instanceId%10;if(j>cfg.k)return null;
+  if(w.id==='w')return {html:`${j?`${head(j)} 那一列配的数`:'起点'}：${PG.sh(M.w[j])}`};const i=W.row[Math.floor(h.instanceId/10)];E.hov=i;return {html:`${PG.SP[D[i].sp]}，鳍长 ${fmt(XX[i],0)}，u = ${fmt(uo(XX[i]),2)}<br>${head(j)} = ${fmt(M.ph(uo(XX[i]))[j],3)}`};
+}
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹',head=j=>j===0?'1':j===1?'u':cfg.kind==='hinge'?'a'+NV.sub(j-1):'u'+SUP[j];
+function sticks(){                                                  // 棍子跟着正在变的曲线走
+  if(!X.vis('stk'))return;const T=E.T,r=T.az.hi-T.az.lo,cl=v=>clamp(v,T.az.lo-.02*r,T.az.hi+.02*r),on=new Set(idx),h=E.rib.y-.02;let k=0;
+  ALL.forEach(i=>{const me=on.has(i);if(!me&&!cfg.peek)return;const y=E.rib.at(XX[i]),x=T.X(XX[i]),up=YY[i]>=y;E.stk.set(k++,V3(x,h,T.Z(YY[i])),V3(x,h,T.Z(cl(y))),me?(up?0x38BDF8:0xF97316):(up?0x215F85:0x7A431C),me?.05:.016)});E.stk.end(k);
+}
+function pillars(){
+  const cut=(q,k)=>q&&k<=rev.k?q:null;E.sh.set('tr',ERR.map((q,k)=>cut(q,k)&&q.tr),`<b>学过的</b><br>${cfg.n} 只`);E.sh.set('te',ERR.map((q,k)=>cut(q,k)&&q.te),`<b style="color:#FBBF24">没见过的</b><br>${N-cfg.n} 只`);
+  E.sh.set('cv',[...Array(10)].map((_,k)=>CV[k]&&!cv.run?CV[k].v:null),'<b style="color:#7DD3FC">轮流留</b><br>一只');E.sh.mark(cfg.k);
+}
+function walls(){
+  const R=[...idx.slice(0,12)].sort((a,b)=>XX[a]-XX[b]);W.row=R;const m=Math.max(...M.w.map(v=>Math.log10(1+Math.abs(v))));
+  W.Phi.set(R.map(i=>{const r=M.ph(uo(XX[i]));return [...Array(10)].map((_,j)=>j<=cfg.k?r[j]||.02:0)}));W.w.set([[...Array(10)].map((_,j)=>j<=cfg.k?Math.sign(M.w[j])*(.25+.75*Math.log10(1+Math.abs(M.w[j]))/m):0)]);
+  W.h.forEach((l,j)=>{l.el.textContent=head(j);l.el.style.opacity=j<=cfg.k?1:.3});W.t.forEach((l,j)=>l.el.textContent=j<=cfg.k?PG.sh(M.w[j]).replace(',',''):'');W.more.el.textContent=`一共 ${cfg.n} 行，画了 12 行`;
+}
+function draw(){
+  const S=X.S;if(!S)return;const T=E.T;
+  if(temp()){drawDays();return}
+  if(isMany()){drawMany();return}
+  if(isExam()){drawExam();return}
+  const c=cv.run&&cv.shown>=0&&cv.shown<12&&CV[cfg.k]?CV[cfg.k].m[cv.shown]:null;
+  E.rib.set(T,c?x=>dot(row(uo(x),cfg.k),c.w):M.f);if(!E.rib.live)sticks();pillars();walls();
+  if(X.vis('post')){let k=0;(M.p||[]).forEach(a=>{const x=a*30+200,z=T.Z(clamp(M.f(x),T.az.lo,T.az.hi));E.post.set(k++,V3(T.X(x),0,z),V3(T.X(x),.95,z))});E.post.end(k)}
+  if(X.vis('ls'))drawLoo();
+}
+function drawLoo(){                                                 // 轮到谁，谁就跳起来；猜错多少留一根黄棍子
+  const T=E.T,m=CV[cfg.k]&&CV[cfg.k].m,r=T.az.hi-T.az.lo,cl=v=>clamp(v,T.az.lo-.05*r,T.az.hi+.05*r);if(!m){E.ls.end(0);E.out.visible=false;return}
+  const n=cv.run?Math.min(12,cv.shown+1):12;for(let q=0;q<n;q++){const {j,e}=m[q],x=T.X(XX[j]);E.ls.set(q,V3(x,.06,T.Z(YY[j])),V3(x,.06,T.Z(cl(YY[j]-e))))}E.ls.end(n);
+  const o=cv.run&&cv.shown>=0&&cv.shown<12?m[cv.shown].j:-1;idx.forEach(i=>E.F.look(i,{lift:i===o?.6:0,dim:cv.run&&i===o?.0:0}));E.out.visible=o>=0;if(o>=0)E.out.position.copy(T.at(XX[o],YY[o],.04));
+}
+function drawDays(){
+  const T=E.T,s=smoother(cfg.k),n=dv.shown,A=days_||(days_=days(dv.seed)),r=T.az.hi-T.az.lo,lo=T.az.lo-.05*r,hi=T.az.hi+.05*r;let k=0;
+  const at=(h,v)=>V3(T.X(h),.07,T.Z(v));
+  for(let q=0;q<n;q++){const w=A[q],y=j=>s.at(j/2,w),last=q===n-1&&n<50;let v0=y(0);for(let j=0;j<48;j++){const v1=y(j+1);if(Math.max(v0,v1)>lo&&Math.min(v0,v1)<hi)E.days.set(k++,at(j/2,clamp(v0,lo,hi)),at(j/2+.5,clamp(v1,lo,hi)),last?0xE0F2FE:0x4C97C8,last?.06:.02);v0=v1}}E.days.end(k);
+  if(n)HH.forEach((h,q)=>E.pts.set(q,T.at(h,clamp(A[n-1][q],lo,hi),.12)));E.pts.end(n?12:0);
+  const mean=h=>{let v=0;for(let q=0;q<50;q++)v+=s.at(h,A[q]);return v/50};E.truth.set(T,truth);E.avg.set(T,mean);k=0;
+  for(let j=0;j<96;j++){const h=j/4+.125,a=T.Z(clamp(mean(h),lo,hi)),b=T.Z(truth(h));if(Math.abs(a-b)>.02)E.gap.set(k++,T.X(h),.05,(a+b)/2,T.w/96,Math.abs(a-b),0xF97316)}E.gap.end(k);
+  E.tl.p.copy(T.at(15,truth(15)+2.3,.1));E.al.p.copy(cfg.k===1?T.at(21,mean(21)+1.6,.1):T.at(TALL?19:20.6,-15.4,.1));
+}
+function drawMany(){
+  const T=E.T,a=T.ax,r=T.az.hi-T.az.lo,lo=T.az.lo-.05*r,hi=T.az.hi+.05*r;let k=0;const P=(x,v,y=.07)=>V3(T.X(x),y,T.Z(v));
+  big.forEach(([l,p])=>{const f=x=>dot(row(uo(x),9),p),g=x=>l[0]+l[1]*uo(x),n=160;let x0=a.lo,v0=f(x0);
+    for(let j=0;j<n;j++){const x1=a.lo+(a.hi-a.lo)*(j+1)/n,v1=f(x1);if(Math.max(v0,v1)>lo&&Math.min(v0,v1)<hi){const c=(xa,va,xb,vb)=>{const t=va>hi?(hi-va)/(vb-va):va<lo?(lo-va)/(vb-va):0;return P(xa+(xb-xa)*t,va+(vb-va)*t)};E.many.set(k++,c(x0,v0,x1,v1),c(x1,v1,x0,v0),0xB98A1C,.022)}x0=x1;v0=v1}
+    E.many.set(k++,P(a.lo,clamp(g(a.lo),lo,hi),.12),P(a.hi,clamp(g(a.hi),lo,hi),.12),0x38BDF8,.05)});
+  E.many.set(k++,P(200,lo,.16),P(200,hi,.16),0xF0F9FF,.035);E.many.end(k);
+  E.ml[0].p.copy(P(TALL?222:226,4550,.3));E.ml[0].el.innerHTML='<b style="color:#38BDF8">直线，20 条</b>';E.ml[1].p.copy(P(TALL?178:176,5900,.3));E.ml[1].el.innerHTML='<b style="color:#FBBF24">九次，20 条</b>';
+}
+function drawExam(){
+  const v=ex.fresh?ex.b:ex.a,F=E.vote;F.set((i,j)=>{const m=j*20+i;return [v[m]*VH,m===ex.j?0x00F2A9:0x8FA3C4]});E.vl.p.copy(F.top(ex.j%20,Math.floor(ex.j/20),.35));E.vl.el.textContent=`第 ${ex.j+1} 号，对了 ${fmt(v[ex.j]*100,0)}%`;
+}
+function look(anim){                                                // 拿来学的大一点，没见过的小一点、暗一点，或者沉到石板底下
+  if(!X.S)return;const on=new Set(idx),k={12:1.35,20:1.2,40:1.08,100:.95}[cfg.n],set=(i,now)=>E.F.look(i,on.has(i)?{k,dim:0,lift:0}:cfg.peek?{k:.72,dim:.5,lift:0}:{k:0,dim:0,lift:-.6},now);
+  if(!anim){ALL.forEach(i=>set(i,true));return}
+  for(let b=0;b<14;b++)X.at(()=>ALL.forEach(i=>{if(clamp(Math.floor((X0[i]-170)/62*14),0,13)===b)set(i)}),b*.05);
+}
+function frame(t){
+  const S=X.S;
+  if(rev.run&&t>=rev.next){rev.k++;cfg.k=rev.k;M=ERR[cfg.k];rev.next=t+rev.gap;if(rev.k>=rev.to){rev.run=false;rev.k=9}X.refresh(true)}
+  if(cv.run&&t>=cv.next){cv.shown++;cv.next=t+(cv.shown<4?.85:.42);if(cv.shown>=12){cv.run=false;cv.shown=12}draw();X.formulas()}
+  if(dv.run&&t>=dv.next){dv.shown=dv.shown<4?dv.shown+1:Math.min(50,dv.shown+3);dv.next=t+(dv.shown<4?.75:.06);drawDays();if(dv.shown>=50){dv.run=false;X.shows(true);X.refresh(true)}}
+  const hy=cfg.peek?HIGH:LOW;if(E.rib.y!==hy&&X.vis('beam')){E.rib.y=NV.RM||Math.abs(hy-E.rib.y)<.004?hy:E.rib.y+(hy-E.rib.y)*.12;if(!E.rib.live)E.rib.paint()}
+  const g=E.ring,i=E.hov;if(i>=0&&S.visible('peng')&&E.F.s[i].k>.2){const s=E.F.s[i];g.visible=true;g.position.set(s.p.x,s.p.y+s.lift+.03,s.p.z)}else g.visible=false;
+}
+
+/* ---------- 换场景 ---------- */
+function runDays(anim){days_=days(dv.seed);dv.run=anim&&!NV.RM&&!!X.S;dv.shown=dv.run?0:50;dv.next=NV.clock()+.5}
+function runLoo(anim){cv.run=anim&&!NV.RM&&!!X.S&&CV.length>0;cv.shown=cv.run?-1:12;cv.next=NV.clock()+.9}
+function enter(s,{anim,intro,exp}){
+  const had=Object.keys(over).length;if(had){Object.keys(over).forEach(i=>{if(X.S){E.F.shape(i,D[i].v);E.F.put(i,E.T.at(X0[i],Y0[i]))}});over={}}
+  Object.assign(cfg,DEF,s.cfg);rev.run=false;rev.k=9;cv.run=false;cv.shown=12;dv.run=false;dv.shown=50;recalc();
+  if(s.grow&&anim||intro){rev.k=s.grow?2:0;rev.to=9;rev.gap=intro?.42:.6;cfg.k=rev.k;M=ERR[cfg.k];rev.run=true;rev.next=NV.clock()+(intro?1.6:1.3)}
+  if(s.temp){dv.seed=DAYS;runDays(anim)}
+  if(exp==='many'){E.mr=NV.rng(11);big=many(E.mr,20)}
+  if(exp==='exam')ex={...exam(EXAM),seed:EXAM,fresh:false};
+  if(s.cv)runLoo(anim);
+  if(!X.S)return;const w=s.temp?AXH:AX[2],z=s.temp?AXT:AX[3];if(E.T.ax!==w||E.T.az!==z)E.T.set(w,z);
+  look(anim&&!intro);
+  if(s.more&&anim){X.at(()=>setN(40),2.4);X.at(()=>setN(100),5.2)}
+}
+const X=PG.lesson({n:2,steps:STEPS,exps:EXPS,base:['tab','peng'],groups:['tab','peng','beam','stk','deg','tr','te','cv','Phi','w','post','ls','pts','days','truth','avg','gap','many','vote'],build,enter,draw,ui,code,two,own,inset,stop:()=>{rev.run=cv.run=dv.run=false}});
+function stopRun(){if(rev.run){rev.run=false;rev.k=9}if(cv.run){cv.run=false;cv.shown=12}if(dv.run){dv.run=false;dv.shown=50;if(X.S)X.shows(false)}}
+function setK(k){X.clear();stopRun();rev.k=9;cv.shown=12;cfg.k=clamp(k,0,cfg.kind==='hinge'&&!temp()?6:9);M=ERR[cfg.k];if(temp())dv.shown=50;if(X.is(6))runLoo(true);else if(X.S&&!temp()&&!isExam()&&!isMany())look(false);if(X.S)X.shows(false);X.refresh(true)}
+function setN(n){cfg.n=n;recalc();look(true);X.refresh(true)}
+function change(f){X.clear();stopRun();rev.k=9;f();recalc();look(true);if(X.is(6))runLoo(true);X.refresh(true)}
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+$('#sK').addEventListener('input',e=>setK(+e.target.value));
+$$('.ctrl [data-n]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.n=+b.dataset.n})));
+$$('.ctrl [data-kind]').forEach(b=>b.addEventListener('click',()=>kind(b.dataset.kind)));
+$$('.ctrl [data-peek]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.peek=b.dataset.peek==='1'})));
+const kind=k=>change(()=>{cfg.kind=k;if(k==='hinge')cfg.k=clamp(cfg.k,1,6)});
+$('#bAgain').addEventListener('click',()=>change(()=>{for(const i in over)if(X.S){E.F.shape(i,D[i].v);E.F.put(i,E.T.at(X0[i],Y0[i]))}over={};cfg.seed++}));
+$('#own').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=b.dataset.do;
+  if(b.dataset.k)setK(+b.dataset.k);else if(b.dataset.n)change(()=>{cfg.n=+b.dataset.n});else if(b.dataset.kind)kind(b.dataset.kind);
+  else if(k==='days'){dv.seed++;runDays(true);if(X.S)X.shows(false);X.refresh(true)}else if(k==='cv'){runLoo(true);X.refresh(true)}
+  else if(k==='many'){big=many(E.mr,20);X.refresh(true)}else if(k==='fresh'){ex.fresh=!ex.fresh;X.refresh(true)}else if(k==='exam'){ex={...exam(ex.seed+1),seed:ex.seed+1,fresh:false};X.refresh(true)}
+});
+window.ML2={cfg,D,fit,loo,learn,many,biasVar,days,smoother,truth,exam,drawN,GG,get idx(){return idx},get M(){return M},get ERR(){return ERR},get CV(){return CV},get code(){return $('#code').dataset.src},get S(){return X.S},E,W,X,cv,dv,rev};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
