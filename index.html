@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>从一枚硬币到概率图</title>
+<meta name="description" content="一套用 three.js 做的机器学习基础交互课。从一枚硬币和 342 只真企鹅出发，每一层只回答一个问题、只多一两个零件，一路走到概率图和高斯过程。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#060A14;--band:#0A1222;--bd:#1E293B;--ink:#E2E8F0;--mute:#94A3B8;--dim:#475569;--acc:#00F2A9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Instrument Sans","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font:900 clamp(34px,5vw,54px)/1.1 "Noto Sans SC",sans-serif;margin:0 0 18px;letter-spacing:-.01em}
+.lead{color:var(--mute);font-size:17px;max-width:35em;margin:0 0 22px}
+.two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 22px;align-items:baseline;background:var(--band);border:1px solid var(--bd);border-radius:12px;padding:14px 18px;margin:0 0 26px;overflow-x:auto}
+.two code{font:13.5px/1.8 "JetBrains Mono",ui-monospace,Menlo,Consolas,"Noto Sans SC",monospace;white-space:pre;background:none;padding:0;color:var(--acc)}
+.two span{font-size:14px;color:var(--mute);white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--bd);text-decoration:none;font-weight:600}
+.btn.p{background:var(--acc);color:#04120D;border-color:var(--acc)}
+.btn:focus-visible,.row:focus-visible,svg a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+svg{width:100%;height:auto;display:block}
+svg text{font:600 13px "Noto Sans SC",sans-serif}
+svg a circle{transition:fill-opacity .2s}
+svg a:hover circle{fill-opacity:.45}
+.list{background:var(--band);border-top:1px solid var(--bd)}
+h2{font:600 22px/1.3 "Noto Sans SC",sans-serif;margin:0 0 20px}
+h3{margin:26px 0 10px;font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--mute)}
+h3:first-of-type{margin-top:0}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:16px;align-items:center;padding:15px 18px;border:1px solid var(--bd);border-radius:12px;text-decoration:none;background:rgba(255,255,255,.015)}
+a.row{border-color:color-mix(in srgb,var(--c) 45%,var(--bd))}
+a.row:hover{border-color:var(--c)}
+.n{font:800 24px/1 "Sofia Sans Condensed","Noto Sans SC",sans-serif;color:var(--c);white-space:nowrap}
+.soon .n{color:var(--dim)}
+.t{font-weight:600;font-size:17px}
+.soon .t{color:var(--mute)}
+.d{color:var(--mute);font-size:15px}
+.soon .d{color:#64748B}
+.foot{color:var(--mute);font-size:15px}
+.foot p{margin:0 0 8px;max-width:78ch}
+code{font-size:14px;background:var(--band);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+@media(max-width:860px){.hero .in,.rows{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 14px}.two code{font-size:11px}.two span{font-size:13px;margin-bottom:6px}.two span:last-child{margin-bottom:0}.row{grid-template-columns:3.8em minmax(0,1fr);gap:12px;padding:13px 14px}.n{font-size:20px}}
+@media(prefers-reduced-motion:reduce){svg a circle{transition:none}}
+</style>
+</head>
+<body>
+<section class="band hero">
+  <div class="in">
+    <div>
+      <h1>从一枚硬币<br>到概率图</h1>
+      <p class="lead">一套用 three.js 做的机器学习基础交互课。主角只有两个：一枚硬币，和 342 只真的企鹅。每一层只回答一个问题，只多一两个零件；画面能转、能拖、能调，公式和代码跟着一起变。整门课都从下面两行代码出发。</p>
+      <div class="two"><code>w = solve(Φ.T @ K @ Φ + λ * I, Φ.T @ K @ y)</code><span>画线</span><code>b = 先验 * 似然; b = b / b.sum()</code><span>改主意</span></div>
+      <div class="btns">
+        <a class="btn p" href="layer0-coin.html">从第0层开始</a>
+        <a class="btn" href="https://github.com/wuliubao/coin-to-graph/blob/main/docs/plan.md">教学方案</a>
+      </div>
+    </div>
+    <svg id="map" viewBox="0 0 440 386" role="img" aria-label="路线图：左边一条是画线，右边一条是改主意，十八层在两条线上，中间碰头三次"></svg>
+  </div>
+</section>
+<section class="band list">
+  <div class="in">
+    <h2>路线</h2>
+    <div id="rows"></div>
+  </div>
+</section>
+<section class="band foot">
+  <div class="in">
+    <p>不需要基础，每一页自己讲完整。灰色的还没做。内容范围参照王天一的《人工智能基础课》和《机器学习 40 讲》，讲法、画面、例子和代码是重新写的。</p>
+    <p>企鹅是真数据：<a href="https://allisonhorst.github.io/palmerpenguins/">帕尔默企鹅</a>（CC0），2007 到 2009 年在南极帕尔默群岛量的。页面里的数都和 Python 参考实现对过。</p>
+    <p>同一套风格的另外两门课：<a href="https://wuliubao.github.io/kxb-to-transformer/">从 y = kx + b 到 Transformer</a>、<a href="https://wuliubao.github.io/bandit-to-rlhf/">从多臂老虎机到 RLHF</a>。</p>
+    <p>源码：<a href="https://github.com/wuliubao/coin-to-graph">github.com/wuliubao/coin-to-graph</a>。双击 HTML 文件也能看，要联网加载 three.js 和字体。</p>
+  </div>
+</section>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('rows').innerHTML=ROUTE.map(g=>`<h3>${esc(g.h)}</h3><div class="rows">`+g.items.map(i=>{
+  const n=typeof i.n==='number'?`第${i.n}层`:i.n,b=`<span class="n">${n}</span><span><span class="t">${esc(i.t)}</span><br><span class="d">${esc(i.q)}</span></span>`;
+  return i.href?`<a class="row" href="${i.href}" style="--c:${g.c}">${b}</a>`:`<div class="row soon">${b}</div>`}).join('')+'</div>').join('');
+// 路线图：两条线，左边画线，右边改主意；3、12、17 是碰头的地方，6 和汇总层两边都用
+const side={0:1,1:0,2:0,3:2,4:0,5:1,6:2,7:0,8:0,9:0,10:0,11:0,12:2,13:1,14:1,15:1,16:1,17:2},X=[134,306],MID=220,Y0=46,DY=18;
+const all=ROUTE.flatMap(g=>g.items.map(i=>({...i,c:g.c}))),meet=[3,12,17];
+let s=`<text x="${X[0]}" y="20" text-anchor="middle" fill="#CBD5E1">画线</text><text x="${X[1]}" y="20" text-anchor="middle" fill="#CBD5E1">改主意</text>`;
+X.forEach(x=>s+=`<line x1="${x}" x2="${x}" y1="32" y2="${Y0+18*DY}" stroke="#1E293B" stroke-width="3"/>`);
+all.forEach((i,k)=>{const y=Y0+k*DY,sum=typeof i.n!=='number',sd=sum?2:side[i.n],on=!!i.href,c=on?i.c:'#64748B',lab=sum?'汇总层 一张地图':`${i.n} ${i.t}`;let q='';
+  if(sd===2){const w=meet.includes(i.n)?196:172;q=`<rect x="${MID-w/2}" y="${y-8.2}" width="${w}" height="16.4" rx="8.2" fill="#0A1222" stroke="${meet.includes(i.n)?'#00F2A9':'#334155'}" stroke-opacity="${meet.includes(i.n)?.75:1}"/><text x="${MID}" y="${y+4}" text-anchor="middle" fill="${on?i.c:'#94A3B8'}" style="font-size:11.5px">${esc(lab)}</text>`}
+  else{const x=X[sd];q=`<circle cx="${x}" cy="${y}" r="6.5" fill="#060A14"/><circle cx="${x}" cy="${y}" r="6.5" fill="${c}" fill-opacity="${on?.35:.06}" stroke="${c}" stroke-width="1.5"/><text x="${sd?x+14:x-14}" y="${y+4}" text-anchor="${sd?'start':'end'}" fill="${on?i.c:'#94A3B8'}" style="font-size:12px">${esc(lab)}</text>`}
+  s+=on?`<a href="${i.href}" aria-label="第${i.n}层 ${esc(i.t)}">${q}</a>`:`<g>${q}</g>`});
+document.getElementById('map').innerHTML=s;
+}
+</script>
+</body>
+</html>

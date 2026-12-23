@@ -1,0 +1,31 @@
+"""把参考实现算出来的数打成 JSON，给 parity.js 和页面比。python parity_ref.py 0"""
+import json, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ref'))
+
+def layer0():
+    import math
+    from layer0 import prior, post, mean, band, toss, groups, outside, bet
+    o = {}
+    for k in ('flat', 'fair', 'cheat'):
+        o['pri_' + k] = prior(k).tolist()
+        for h, t in ((7, 3), (65, 45), (607, 403), (0, 0), (1, 0), (0, 3)):
+            b, z = post(prior(k), h, t); o[f'post_{k}_{h}_{t}'] = b.tolist() + [z, mean(b), *band(b)]
+    for k in range(4): th, x = toss(k, 1010); o[f'coin{k}'] = [th] + x
+    o['ci'] = [[lo, hi] for _, lo, hi in groups(.6, 50, 300, 8)]
+    o['hoef'] = [math.log(2 / .05) / (2 * e * e) for e in (.05, .1, .2)]
+    o['need'] = [next(m for m in range(max(10, int(3 * .6 * .4 / (e * e))), 4000) if all(outside(k, .6, e) <= .05 for k in range(m, m + 12))) for e in (.05, .06, .08, .1, .15, .2)]
+    o['bet'] = list(bet(400000)); return o
+
+def layer1():
+    import numpy as np
+    from layer1 import V, BL, BD, FL, MS, solve, stats, lad, resample, rng, pick
+    x, y = V[:, FL], V[:, MS]; w = solve(x, y); _, sse, sst, r2, s = stats(x, y, w); o = dict(all=list(w), r2=r2, sd=s, sse=sse, sst=sst)
+    i = pick(rng(28), 342, 20); a, b = x[i], y[i]; w20 = solve(a, b); q = stats(a, b, w20); o.update(i20=i, w20=list(w20), lad20=list(lad(a, b)), sse20=q[1], sst20=q[2])
+    b2 = b.copy(); b2[int(np.argmin(a))] = 10000; o.update(odd=list(solve(a, b2)), oddlad=list(lad(a, b2)))
+    for n in (10, 20, 50, 100): o[f'fan{n}'] = resample(n, 100).tolist()
+    R = resample(20, 1000); o['cov1000'] = int(((R[:, 2] < w[1]) & (w[1] < R[:, 3])).sum())
+    o['bill'] = list(solve(V[:, BL], V[:, BD])); o['swap'] = 1 / solve(y, x)[1]
+    t = [10, 332, 154]; o['tri'] = list(solve(x[t], y[t]))
+    o['ll'] = float((-.5 * ((y - w[0] - w[1] * x) / s) ** 2 - np.log(s * np.sqrt(2 * np.pi))).sum()); return o
+
+print(json.dumps({'0': layer0, '1': layer1}[sys.argv[1]]()))

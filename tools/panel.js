@@ -1,0 +1,24 @@
+// 把每个场景的代码面板抄出来，交给 Python 真的跑一遍，跑出来的数要和绿色注释里写的一样。node tools/panel.js
+const {open}=require('./lib.js'),path=require('path'),{spawnSync}=require('child_process');
+const slide=(p,s,v)=>p.evaluate(([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))},[s,v]);
+const drag=async(p,a,b)=>{await p.mouse.move(...a);await p.mouse.down();await p.mouse.move(...b,{steps:10});await p.mouse.up()};
+(async()=>{
+  const out=[],E=[];
+  { const {b,p,errs,step,w}=await open('layer1-line.html',{rm:1}),g=async n=>{await w(150);out.push({n:'第1层 '+n,c:await p.evaluate(()=>ML1.code)})};
+    for(let i=0;i<8;i++){await step(i);await g('第'+i+'步')}
+    await step(2);await slide(p,'#sB',35);await g('第2步 斜率 35');await p.click('#own [data-do=solve]');await g('第2步 找最浅');
+    await p.evaluate(()=>document.querySelector('#stage').scrollIntoView({block:'center'}));await w(1600);
+    const [x,y]=await p.evaluate(()=>{const v=ML1.E.F.top(ML1.pick20(28)[3]).project(ML1.S.camera),r=document.querySelector('#stage').getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]});await drag(p,[x,y+6],[x-25,y+55]);await g('第2步 拖一只企鹅');
+    await step(3);await p.click('[data-l=abs]');await g('第3步 绝对值');await p.click('#bAgain');await g('第3步 绝对值，换 20 只');await step(4);await p.click('#own [data-do=solve]');await g('第4步 找影子');await step(5);await slide(p,'#sB',40);await g('第5步 斜率 40');
+    for(const [a,c] of [[0,3],[3,1],[1,2]]){await step(3);await p.click(`[data-x="${a}"]`);await p.click(`[data-y="${c}"]`);await g(`第3步 换轴 ${a}-${c}`)}
+    await step(6);await p.click('#own [data-fan="100"]');await g('第6步 100 只');for(const k of ['odd','cov','swap']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('[data-try=odd]');await p.click('#own [data-do=abs]');await g('实验 odd 绝对值');E.push(...errs);await b.close() }
+  { const {b,p,errs,step,w}=await open('layer0-coin.html',{rm:1}),g=async n=>{await w(150);out.push({n:'第0层 '+n,c:await p.evaluate(()=>ML0.code)})},more=async k=>{for(let i=0;i<k;i++)await p.click('.ctrl [data-t="100"]')};
+    for(let i=0;i<8;i++){await step(i);await g('第'+i+'步')}
+    await step(1);await p.click('#bReset');await g('第1步 还没抛');await p.click('.ctrl [data-t="1"]');await g('第1步 抛 1 次');for(const k of ['fair','cheat']){await step(4);await p.click(`#own [data-p=${k}]`);await g('第4步 '+k)}
+    await step(3);await p.evaluate(()=>document.querySelector('#stage').scrollIntoView({block:'center'}));await w(1500);
+    const at=(i,f)=>p.evaluate(([i,f])=>{const v=new THREE.Vector3(ML0.TX(i/40),ML0.rowY.YP+f*ML0.rowY.HH,.17).project(ML0.S.camera),r=document.querySelector('#stage').getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},[i,f]);
+    await drag(p,await at(6,.8),await at(20,.3));await drag(p,await at(34,.3),await at(40,.02));await g('第3步 自己画先验');
+    await step(6);await p.click('#own [data-do=toss100]');await g('第6步 再抛 100');await step(4);await more(2);await g('第4步 210 次');await more(28);await g('第4步 3,010 次');await p.click('#bCoin');await p.click('.ctrl [data-t="10"]');await g('第4步 换一枚');await step(7);await slide(p,'#sE',.1);await g('第7步 0.1');
+    for(const k of ['bet','med','stub']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('#own [data-n="500"]');await g('实验 stub 500 次');await p.click('[data-try=med]');for(let i=1;i<3;i++){await p.click('#own [data-do=med]');await g(`实验 med 查 ${i} 次`)}E.push(...errs);await b.close() }
+  console.log(E.length?['页面报错：',...E].join('\n'):'页面没有报错');const r=spawnSync('python3',[path.join(__dirname,'panel_run.py')],{input:JSON.stringify(out),stdio:['pipe','inherit','inherit']});process.exit(E.length?1:r.status);
+})();

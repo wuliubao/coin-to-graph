@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第0层 一枚硬币</title>
+<meta name="description" content="抛 10 次出了 7 次正面，这枚硬币偏不偏，有几分把握？用一枚硬币讲清楚先验、似然、后验和分母：先信几分，乘上眼前的证据，再除以总和。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第0层：一枚硬币</h1>
+<p>一枚硬币抛了 10 次，出了 7 次正面。它偏不偏？偏多少？你有几分把握？这一页只用一枚硬币，讲清楚看见数据以后该怎么改主意：先信几分，乘上眼前的证据，再除以总和。以后认企鹅、看体检报告、在雾里找路，用的都是这一行。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i class="dot" style="background:var(--pos)"></i>正面 <i class="dot" style="background:var(--neg)"></i>反面。每排 41 根柱子，一根是一种可能的偏法，从左到右是正面的概率 0、0.025、0.05……一直到 1；<i style="background:var(--ice)"></i>越高越亮，越信（或者越容易）；<i style="background:var(--acc)"></i>最高的那根。先验那一排可以直接拖，画出你自己的。</p>
+  <div class="ctrl">
+    <div class="rd"><div><span id="uN">抛了几次</span><output id="rN">0</output></div><div><span id="uH">正面几次</span><output id="rH">0</output></div><div class="big"><span id="uM">平均下来，偏法是</span><output id="rM">—</output></div><div><span>95% 的把握在</span><output id="rB">—</output></div></div>
+    <div>
+      <div class="btns"><button type="button" class="pri" data-t="1">抛 1 次</button><button type="button" data-t="10">抛 10 次</button><button type="button" data-t="100">抛 100 次</button><button type="button" id="bReset">重来</button></div>
+      <div class="seg" role="group" aria-label="抛之前信什么"><span>先信什么</span><button type="button" data-p="flat">什么都不信</button><button type="button" data-p="fair">信它公平</button><button type="button" data-p="cheat">怀疑有鬼</button></div>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="硬币"><span>硬币</span><button type="button" id="bCoin">换一枚</button><button type="button" id="bShow">揭开真的偏法</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="贝叶斯更新的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>打赌</b>还是一枚不知道偏多少的硬币，正面甲得一分，反面乙得一分，先到 6 分赢。甲已经 5 比 3 领先，乙翻盘的机会有多大？只看最高那一根，5.3%；41 根都算上，9.1%。</span><button type="button" data-try="bet">设好这个场景</button></li>
+    <li><span><b>体检</b>一种病，100 个人里有 1 个。检查 95% 准。你查出阳性，真有病的机会有多大？还是那一行代码，只剩两格：有病、没病。</span><button type="button" data-try="med">设好这个场景</button></li>
+    <li><span><b>先验很犟</b>抛 50 次，只出 20 次正面。什么都不信的人估 0.40；铁了心信它公平的人估 0.43，还舍不得改。要多少数据才说得动他？</span><button type="button" data-try="stub">设好这个场景</button></li>
+  </ol>
+  <p class="note">第一枚硬币每次都用同一串随机数，前 10 次总是 7 正 3 反，和文字里说的一样。“换一枚”会换一枚偏法不同的，先猜猜再揭开。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>先验</b><span>第3层拴住直线的 λ，就是给斜率写的先验：没看数据之前，先信它不会太陡。</span></div>
+    <div><b>似然</b><span>第1层让 342 只企鹅站得最高的那条直线，就是最大似然。第4层拿它画分界线。</span></div>
+    <div><b>后验</b><span>第5层把 41 种偏法换成三个品种，就能认企鹅。第16层拿它在雾里一步步跟住一只企鹅。</span></div>
+    <div><b>分母</b><span>这里只要加 41 个数。第14层一张 24 × 24 的黑白小图，要加 2⁵⁷⁶ 个，根本算不动；第15层想办法绕开它。</span></div>
+    <div><b>一条接一条</b><span>第13层把好几件事连成一张图，点亮一条证据，别的跟着变。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>似然不是“有多大可能”</b>它说的是“要是偏成这样，抛出眼前这一串的机会”，不是“偏成这样的机会”。41 根似然加起来也不是 1。后一句话，要乘上先验、除以总和才能说。</div>
+    <div><b>“95%”有两种说法</b>后验说的是这一次：有 95% 的把握在这一段里，代价是得先交代你信什么。另一种说的是这个办法：重来 100 回，大约 95 回盖得住；手里这一段盖没盖住，它不说。</div>
+    <div><b>先验写成 0，就再也翻不了身</b>哪一格先验是 0，抛多少次正面，它还是 0。话别说死，给每种可能都留一点。在第 3 步把右边几根拖到底，再抛 100 次试试。</div>
+    <div><b>硬币不记得前面抛了什么</b>连出 5 次正面，会让你更信它偏正面，不会让反面“该出现了”。下一次的机会，和第一次一模一样。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,tx=NV.tx,live=NV.live,V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* ---------- 算（和 ref/layer0.py 逐行对应） ---------- */
+const K=41,TH=[...Array(K)].map((_,i)=>i/40);                      // 41 种偏法
+const sum=a=>a.reduce((s,v)=>s+v,0),norm=a=>{const s=sum(a);return a.map(v=>v/s)};
+const logL=(h,t)=>TH.map(q=>(h?h*Math.log(q):0)+(t?t*Math.log(1-q):0));   // 0 和 1 两头：出过相反的，就是负无穷
+const prior=k=>k==='fair'?norm(logL(12,12).map(Math.exp)):k==='cheat'?(a=>a.map((v,i)=>.5*v+.5*a[K-1-i]))(norm(logL(8,2).map(Math.exp))):TH.map(()=>1/K);
+function post(b,h,t){                                               // 第二行代码：先验 × 似然，除以总和
+  const L=logL(h,t),m=Math.max(...L.filter((_,i)=>b[i]>0));if(!isFinite(m))return {b:b.map(()=>0),lz:-Infinity};
+  const q=b.map((v,i)=>v>0?v*Math.exp(L[i]-m):0),s=sum(q);return {b:q.map(v=>v/s),lz:Math.log(s)+m};
+}
+const mean=b=>b.reduce((s,v,i)=>s+v*TH[i],0);
+const band=b=>{let c=0,lo=null,hi=null;b.forEach((v,i)=>{c+=v;if(lo===null&&c>=.025)lo=i;if(hi===null&&c>=.975-1e-12)hi=i});return [lo===null?0:lo,hi===null?K-1:hi]};
+const SEED0=84,coinOf=k=>{if(!k)return {th:.6,r:NV.rng(SEED0)};const r=NV.rng(1000+k);return {th:Math.round((.2+.6*r())*100)/100,r}};
+const wilson=(h,n,z=1.959964)=>{const p=h/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,w=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [c-w,c+w]};
+const groups=(r,th,n,m)=>[...Array(m)].map(()=>{let h=0;for(let i=0;i<n;i++)h+=r()<th?1:0;return wilson(h,n)});
+const hoef=(e,d=.05)=>Math.log(2/d)/(2*e*e);                       // 保证“偏出 e 的机会不超过 d”要抛几次
+function outside(n,p,e){let s=0,l=0;const lg=[0];for(let i=1;i<=n;i++)lg.push(lg[i-1]+Math.log(i));for(let k=0;k<=n;k++)if(Math.abs(k/n-p)>=e-1e-9)s+=Math.exp(lg[n]-lg[k]-lg[n-k]+k*Math.log(p)+(n-k)*Math.log(1-p));return s}
+const need=(p,e)=>{const g=Math.max(10,Math.floor(3*p*(1-p)/(e*e)));for(let m=g;m<4000;m++){let ok=true;for(let k=m;k<m+12&&ok;k++)ok=outside(k,p,e)<=.05;if(ok)return m}return 4000};   // 这枚硬币其实要几次
+function bet(N,seed=5){const r=NV.rng(seed);let hit=0,win=0;for(let k=0;k<N;k++){const th=r();let h=0;for(let i=0;i<8;i++)h+=r()<th?1:0;if(h!==5)continue;hit++;let a=5,b=3;while(a<6&&b<6)r()<th?a++:b++;win+=b===6}return [hit,win]}
+
+/* ---------- 现在的场景 ---------- */
+let pk='flat',pri=prior('flat'),own=null,ck=0,C0=coinOf(0),xs=[],nd=0,show=false,seq=false,R={};
+let cur=0,exp=null,S=null,timers=[],med=0,ci=null,fun=null,eps=.05,stubN=50,betN=null,first=true;
+const E={},B={};
+const cnt=(n=nd)=>{let h=0;for(let i=0;i<n;i++)h+=xs[i];return [h,n-h]};
+const draw=n=>{for(let i=0;i<n;i++)xs.push(C0.r()<C0.th?1:0)};
+function newCoin(k){ck=k;C0=coinOf(k);xs=[];nd=0;show=false}
+function compute(){
+  if(exp==='med'){const p=med<2?[.01,.99]:norm([.01*.95,.99*.05]),l=med?[.95,.05]:[1,1],q=p.map((v,i)=>v*l[i]),z=sum(q);R={p,L:l,Ls:1,q:med?q.map(v=>v/z):p,lz:Math.log(z),k:2};return}
+  if(exp==='stub'){const h=stubN*.4,a=post(pri,h,stubN-h),b=post(prior('flat'),h,stubN-h),L=logL(h,stubN-h),m=Math.max(...L);R={p:pri,L:L.map(v=>Math.exp(v-m)),Ls:1,lm:m,q:a.b,lz:a.lz,g:b.b,h,t:stubN-h};return}
+  const [h,t]=cnt(),a=post(pri,h,t);
+  if(exp==='bet'){const f=TH.map(q=>(1-q)**3),w=a.b.map((v,i)=>v*f[i]);R={p:a.b,L:f,Ls:1,q:w,raw:1,lz:Math.log(sum(w)),h,t};return}
+  if(seq&&nd){const [hp,tp]=cnt(nd-1),x=xs[nd-1],p=post(pri,hp,tp).b,l=TH.map(q=>x?q:1-q);R={p,L:l,Ls:1,q:a.b,lz:Math.log(sum(p.map((v,i)=>v*l[i]))),h,t,x};return}
+  const L=logL(h,t),m=Math.max(...L);R={p:pri,L:L.map(v=>Math.exp(v-m)),Ls:1,lm:m,q:a.b,lz:a.lz,h,t};
+}
+const argmax=a=>{let b=0;a.forEach((v,i)=>{if(v>a[b])b=i});return b};
+// 很小的数：不太小就写小数，太小写成 10 的几次方
+const tiny=lz=>{if(!isFinite(lz))return '0';const v=Math.exp(lz);return v>=.1?fmt(v,2):v>=.001?fmt(v,4):v>=1e-5?fmt(v,6):`10<sup>−${Math.round(-lz/Math.LN10)}</sup>`};
+const tinyC=lz=>(v=>!v||v>=1e-5?tiny(lz):v.toExponential(1))(Math.exp(lz));                      // 代码注释里的写法
+const tinyT=lz=>{if(!isFinite(lz))return '0';const v=Math.exp(lz);return v>=1e-5?fmt(v,v>=.1?2:v>=.001?4:6):`10^{${Math.round(lz/Math.LN10)}}`};
+const fq=v=>{const t=String(+v.toFixed(3));return t.length<4?v.toFixed(2):t};                  // 0.4 写成 0.40，0.675 就写 0.675
+const G=t=>`\\textcolor{#00F2A9}{${t}}`,pc=v=>v>=.0995?fmt(v*100,0)+'%':fmt(v*100,1)+'%';
+
+/* ---------- 步骤 ---------- */
+const ALLR=['pri','lik','pos'];
+const STEPS=[
+{t:'全程总览',on:['isl','coin','feed',...ALLR,'op1','op2','Z','loop'],n:10,code:['L','m'],
+ cam:()=>PG.fit(S,[B.isl,B.rows],PG.dir(.02,.3,1)),
+ d:'左边的机器抛硬币，正面落左边，反面落右边。右边三排柱子，每排 41 根，一根是一种可能的偏法。最上面是抛之前信几分，中间是眼前这一串说明了什么，两排对着乘，再除以总和，就是最下面：现在信几分。下一次再抛，最下面这排搬到最上面，接着来。',
+ f:()=>['\\text{后验} = \\dfrac{\\text{先验} \\times \\text{似然}}{\\text{总和}}',{say:`${R.h} 正 ${R.t} 反以后，平均下来偏法是 <b>${fmt(mean(R.q),2)}</b>`}],
+ fw:'这一行是整门课的另一半。第1层是画线，从第5层起，两行代码会一次次碰头。'},
+{t:'抛 10 次，7 次正面',on:['isl','coin'],n:0,toss:10,code:['ht'],inset:'run',
+ cam:()=>PG.fit(S,[B.one],PG.dir(.1,.55,1),{t:TALL?.36:.1,l:.2}),
+ d:'机器抛了 10 次，正面 7 次，比例是 0.7。能说它偏向正面吗？先别急：就算是公平的硬币，抛 10 次偏出这么多的机会也有 34%。接着按“抛 100 次”，看左上角的比例：开头晃得厉害，慢慢稳下来，停住的地方才是它真的偏法。可是抛几百次太慢了，能不能从 10 次里就榨出点东西？',
+ f:()=>['\\text{正面的比例} = \\frac{\\text{正面几次}}{\\text{抛了几次}}',nd?`= \\frac{${R.h}}{${nd}} = ${live(R.h/nd,2)}`:'\\text{还没抛}'],
+ fw:'抛多少次才放心？第 7 步有一个不挑硬币的保证。'},
+{t:'倒过来问',on:['isl','coin','feed','lik'],n:10,sweep:'lik',code:['L'],
+ cam:()=>PG.fit(S,[B.isl,B.r2],PG.dir(.02,.36,1)),
+ d:'换个问法：要是它的正面概率是 0.3，抛出眼前这一串，机会有多大？0.3 连乘 7 次，再把 0.7 连乘 3 次，只有万分之 0.75。41 种偏法挨个这么算一遍，就是右边这排柱子，叫似然。最高的在 0.7：要是它真偏成 0.7，最容易抛出这一串。只挑最高的那一根，就叫最大似然。',
+ f:()=>{const i=argmax(R.L);return [`L(\\theta) = \\theta^{${R.h}}\\,(1-\\theta)^{${R.t}}`,`L(${fq(TH[i])}) = ${G(tinyT(R.lm))}\\quad\\text{最高}`,{say:`θ 是正面的概率。把鼠标放在柱子上，看每一种偏法算出来是多少`}]},
+ fw:'第1层把企鹅抬上山脊，找站得最高的那条线，用的就是最大似然。第4层拿它来画分界线。'},
+{t:'抛之前，你信什么',on:['pri','lik','op1'],n:10,code:['b0'],own:'pri',
+ cam:()=>PG.fit(S,[B.r12],PG.dir(.03,.24,1),{l:.06,r:.06}),
+ d:'只挑最高的那一根，有时候很傻：抛 1 次出了正面，它就说这枚硬币永远出正面。其实抛之前你心里就有个数。什么都不信，41 根一样高；要是从口袋里随手摸出来的，多半公平，中间高两头低；要是在赌桌上，就得防着它偏向哪一头。这一排叫先验。三种换着试，也可以直接拖最上面那排柱子，画出你自己的。',
+ f:()=>[{say:{flat:'什么都不信：41 根一样高，每根 <b>2.4%</b>',fair:'信它公平：好比已经看过 12 正 12 反',cheat:'怀疑有鬼：不是偏这头，就是偏那头，各信一半',own:'这是你画的：41 根加起来当成 1'}[pk]},'\\sum_i \\text{先验}_i = 1'],
+ fw:'第3层拴住直线的 λ，就是给斜率写的先验。先信什么、信多深，都摆在明面上，别人可以跟你争。'},
+{t:'乘起来，除以总和',on:[...ALLR,'op1','op2','Z'],n:10,mult:1,code:['m'],own:'pri',
+ cam:()=>PG.fit(S,[B.rows],PG.dir(.03,.22,1)),
+ d:'两排对着乘：原来信几分，乘上它抛出这一串的机会。两边都高的才高，有一边是 0 就是 0。乘完的数都很小，加起来也不是 1，所以每一根都除以总和，形状不变，只是让 41 根加起来正好是 1。最下面这排叫后验：看过数据以后，你信几分。从头到尾，就是一行代码。',
+ f:()=>['\\text{后验}_i = \\dfrac{\\text{先验}_i \\times \\text{似然}_i}{\\sum_j \\text{先验}_j \\times \\text{似然}_j}',`\\text{总和（分母）} = ${G(tinyT(R.lz))}`,{say:`最高的是 <b>${fq(TH[argmax(R.q)])}</b>，41 根按把握平均下来是 <b>${fmt(mean(R.q),2)}</b>`}],
+ fw:'分母现在只要加 41 个数，看着不起眼。第14层要加的数比宇宙里的原子还多，第13到16层都在想办法绕开它。'},
+{t:'今天的后验，明天的先验',on:['isl','coin',...ALLR,'op1','op2','Z','loop'],n:0,seq:1,toss:10,code:['seq'],
+ cam:()=>PG.fit(S,[B.isl,B.rows],PG.dir(.02,.3,1)),
+ d:'不用攒够 10 次再算，抛一次就能算一次。出了正面，似然是一条往右上的斜坡：越偏正面，越容易出正面。出了反面，斜坡就反过来。乘上去，除以总和，得到新的一排，再搬到最上面，当下一次的先验。一次一次来，和 10 次一起算，最后一模一样；先出哪面后出哪面，也不要紧。',
+ f:()=>nd?[`\\text{刚才出了${R.x?'正':'反'}面：似然} = ${R.x?'\\theta':'1-\\theta'}`,`\\text{总和} = ${G(tinyT(R.lz))}`,{say:`这个总和，就是抛之前觉得“会出${R.x?'正':'反'}面”的机会`}]:['b \\leftarrow b \\times \\text{似然}','b \\leftarrow b\\,/\\,\\text{总和}'],
+ fw:'第16层就是这么在雾里跟住一只企鹅的：每走一步，后验先散开一点，看见一个模糊的影子，再收拢一点。'},
+{t:'有几分把握',on:['pos','ci','truth','iv'],n:10,code:['ci'],own:'ci',
+ cam:()=>PG.fit(S,[B.ci],PG.dir(.03,.16,1)),
+ d:'后验给的不是一个数，是一整排把握。从两头各切掉 2.5%，中间亮着的这一段，你有 95% 的把握，真的偏法就在里面。抛 10 次，这一段很宽；接着抛 100 次，就窄多了。另一派人不愿意先信什么，他们换个说法：抛 50 次算一段，重来 100 回，大约有 95 回能盖住真的偏法。上面 100 根短棍就是，绿的盖住了，橙的没盖住。',
+ f:()=>{const [a,b]=band(R.q);return [`\\text{后验：} ${G(fq(TH[a]))} \\text{ 到 } ${G(fq(TH[b]))}`,ci?{say:`短棍：一共 <b>${ci.total}</b> 回，盖住 <b>${fmt(ci.hit/ci.total*100,1)}%</b>`}:{say:''}]},
+ fw:'第1层给直线的斜率也算了这样的短棍。第3层从后验里抽出一束线，第17层把整排把握变成一条有宽有窄的带子。'},
+{t:'抛多少次才放心',on:['fun'],n:10,code:['hf'],own:'eps',
+ cam:()=>PG.fit(S,[B.fun],PG.dir(.02,.12,1)),
+ d:'让 60 个人各抛 1,000 次，把每个人一路上的比例画在一起，像一个漏斗，越往右越窄。窄得有多快，有一个不挑硬币的保证，叫 Hoeffding 上限：抛 n 次，比例偏出 ε 的机会不超过 2e^(−2nε²)。绿线是它给的保证，白线是这枚硬币实际的样子，绿的总在外面：保证留了余地，所以偏松。',
+ f:()=>['P(|\\hat p-\\theta| \\ge \\varepsilon) \\le 2e^{-2n\\varepsilon^2}',{say:`想有 95% 的把握，误差不超过 <b>${fmt(eps,2)}</b>：<br>抛 <b>${Math.ceil(hoef(eps))}</b> 次一定够，不管硬币偏成什么样<br>这枚硬币，其实 <b>${need(.6,eps)}</b> 次左右就够了`}],
+ fw:'“没见过的也不会差太多”，这句话能说，靠的就是这种上限。第2层考一个模型，考卷要多厚，也是这个道理。'}
+];
+const EXPS={
+bet:{t:'打赌',no:1,step:4,on:['isl','coin',...ALLR,'op1','Z'],code:()=>['all'],own:'bet',
+ cam:()=>PG.fit(S,[B.isl,B.rows],PG.dir(.02,.3,1)),
+ d:'甲 5 比 3 领先，先到 6 分赢，乙要连赢 3 分才能翻盘。最省事的算法是只看后验最高的那一根：正面概率 0.625，乙连赢 3 分就是 0.375 的三次方，5.3%。可是只抛过 8 次，你并不敢肯定就是 0.625。把 41 种偏法都算上：每一种信几分（最上面），要是真的这样，乙翻盘的机会（中间），对着乘（最下面），再全部加起来，是 9.1%。差出来的一截，就是“拿不准”值多少。',
+ f:()=>['\\text{只看最高的：}\\ (1-0.625)^3 = 5.3\\%',`\\text{都算上：}\\ \\sum_i b_i\\,(1-\\theta_i)^3 = ${live(Math.exp(R.lz)*100,1)}\\%`,betN?{say:`真的比了 40 万场：打成 5 比 3 的有 ${betN[0].toLocaleString('en-US')} 场，乙翻盘 <b>${fmt(betN[1]/betN[0]*100,1)}%</b>`}:{say:''}],
+ fw:'“每一种可能都算上，按把握加权”，这个动作叫边际化。第3层拿它挑 λ，第17层拿它画曲线的带子。'},
+med:{t:'体检',no:2,step:4,on:['crowd',...ALLR,'op1','op2','Z'],code:()=>med>1?['m2']:med?['m1']:['b','L'],own:'med',
+ cam:()=>PG.fit(S,[B.crowd,B.rows],PG.dir(.02,.2,1)),
+ d:'左边 2,000 个人，橙色的 20 个真有病。检查 95% 准：有病的人里 19 个查得出来，没病的 1,980 个人里，也有 99 个被冤枉。把查出阳性的叫到前面来：一共 118 个，真有病的只有 19 个，16%。病越少见，冤枉的人就越多。再查一次还是阳性，才升到 78%：上一次的后验，成了这一次的先验。',
+ f:()=>med?['\\text{有病} = \\dfrac{'+(med<2?'0.01':'0.161')+' \\times 0.95}{'+(med<2?'0.01':'0.161')+' \\times 0.95 + '+(med<2?'0.99':'0.839')+' \\times 0.05}',`= ${live(R.q[0]*100,0)}\\%`]:[{say:'查之前：100 个人里有 1 个有病'}],
+ fw:'第13层会把“病、检查、症状”画成一张图，点亮哪一条证据都能这样推。'},
+stub:{t:'先验很犟',no:3,step:4,on:[...ALLR,'op1','op2','Z','ghost'],code:()=>['two'],own:'stub',
+ cam:()=>PG.fit(S,[B.rows],PG.dir(.02,.26,1)),
+ d:'最上面是“信它公平”的先验，好比抛之前已经看过 12 正 12 反。抛 50 次，正面只有 20 次：绿线是什么都不信的人，估 0.40；柱子是信它公平的人，估 0.43，被自己原来的想法拉回来一点。先验就像提前塞进去的 24 次假数据。真数据一多，它就不占分量了：抛 500 次、还是四成正面，两个人几乎重合。',
+ f:()=>[`\\text{什么都不信：}${live(mean(R.g||R.q),3)}`,`\\text{信它公平：}${live(mean(R.q),3)}`,{say:`抛了 <b>${stubN}</b> 次，<b>${R.h}</b> 次正面`}],
+ fw:'第3层的 λ 越大，就是先验越犟。数据少的时候，犟一点是好事；数据多了，谁也犟不过它。'}
+};
+const sc=()=>exp?EXPS[exp]:STEPS[cur];
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function codeLines(){
+  const C=[],add=(k,c,m,v)=>C.push([c,m,v,k]),st=exp||cur,h=R.h||0,t=R.t||0,q3=v=>fmt(v,3);
+  add('imp','import numpy as np');
+  if(st==='med'){
+    add('b','b = np.array([0.01, 0.99])','# 先验：有病、没病');add('L','L = np.array([0.95, 0.05])','# 似然：各有多大机会查出阳性');
+    const z1=.01*.95+.99*.05,b1=.01*.95/z1;
+    if(med){add('m1','b = b * L','# 先验 × 似然');add('m1','print(b.sum())',`# 总和（分母）→ ${q3(z1)}`,1);add('m1','b = b / b.sum()','# 后验');add('m1','print(b[0])',`# 真有病 → ${q3(b1)}`,1)}
+    if(med>1){add('sec','# 再查一次还是阳性：上一次的后验，成了这一次的先验');add('m2','b = b * L');add('m2','print(b.sum())',`# 总和（分母）→ ${q3(Math.exp(R.lz))}`,1);add('m2','b = b / b.sum()');add('m2','print(b[0])',`# 真有病 → ${q3(R.q[0])}`,1)}
+    return C;
+  }
+  add('th','θ = np.linspace(0, 1, 41)','# 41 种偏法：正面的概率');
+  if(st==='bet'){
+    add('b','b = θ ** 5 * (1 - θ) ** 3; b = b / b.sum()','# 5 正 3 反以后的后验');
+    add('top','print((1 - θ[b.argmax()]) ** 3)',`# 只看最高的 0.625 → ${q3(.375**3)}`,1);add('all','print((b * (1 - θ) ** 3).sum())',`# 41 种都算上 → ${q3(Math.exp(R.lz))}`,1);
+    add('sec','# 真的比 40 万场，每场换一枚硬币');
+    add('sim','rng = np.random.default_rng(0)');add('sim','q = rng.random(400000)');add('sim','q = q[rng.binomial(8, q) == 5]','# 只留下打成 5 比 3 的');add('sim','print((rng.binomial(3, 1 - q) == 3).mean())','# 乙连赢 3 分，大约 0.091');
+    return C;
+  }
+  if(st==='stub'){
+    add('ht',`h, t = ${h}, ${t}`,'# 几次正面、几次反面');add('L','L = θ ** h * (1 - θ) ** t','# 似然');
+    add('two','for b0 in (np.ones(41), θ ** 12 * (1 - θ) ** 12):','# 什么都不信；信它公平');add('two','    b = b0 * L');add('two','    b = b / b.sum()');add('two','    print((θ * b).sum())',`# → ${q3(mean(R.g))}，${q3(mean(R.q))}`,1);
+    return C;
+  }
+  const [a,b]=band(R.q),pn={flat:['b0 = np.ones(41) / 41','# 先验：什么都不信'],fair:['b0 = θ ** 12 * (1 - θ) ** 12; b0 = b0 / b0.sum()','# 先验：信它公平'],cheat:['b0 = θ**8 * (1-θ)**2 + θ**2 * (1-θ)**8; b0 = b0 / b0.sum()','# 先验：怀疑有鬼'],own:[`b0 = np.array([${(own||[]).map(v=>+v.toFixed(2)).join(', ')}]); b0 = b0 / b0.sum()`,'# 先验：你画的那一排']}[pk];
+  const full=post(pri,h,t),lz=full.lz,dead=!isFinite(lz),big=lz<-700&&!dead,av=mean(full.b);
+  add('b0',...pn);add('ht',`h, t = ${h}, ${t}`,'# 眼前这一串：几次正面、几次反面');
+  if(st===1&&nd)add('ht','print(h / (h + t))',`# 正面的比例 → ${fmt(h/nd,2)}`,1);
+  if(big){add('L','L = h * np.log(θ) + t * np.log(1 - θ)','# 数太小，存不下：先取对数');add('m','b = b0 * np.exp(L - L.max())','# 先验 × 似然')}
+  else{add('L','L = θ ** h * (1 - θ) ** t',nd?'# 似然：每种偏法抛出这一串的机会':'# 似然：还没抛，全是 1')}
+  if(nd)add('L','print(θ[L.argmax()])',`# 似然最高的那根 → ${fq(TH[argmax(logL(h,t))])}`,1);
+  if(!big){add('m','b = b0 * L','# 先验 × 似然');add('m','print(b.sum())',`# 总和（分母）→ ${tinyC(lz)}`,1)}
+  add('m','b = b / b.sum()',dead?'# 总和是 0，除不下去了':'# 后验');
+  if(!dead)add('av','print((θ * b).sum())',`# 平均下来 → ${q3(av)}`,1);
+  if(st===5){
+    add('sec','# 一次一次来，结果一样：1 是正面，0 是反面，谁先谁后不要紧');add('seq','b = b0');add('seq','for x in [1] * h + [0] * t:');add('seq','    b = b * (θ if x else 1 - θ)');add('seq','    b = b / b.sum()','# 今天的后验，明天的先验');
+    if(!dead)add('seq','print((θ * b).sum())',`# → ${q3(av)}`,1);
+  }
+  if(st===6){
+    if(!dead){add('ci','c = b.cumsum()','# 从两头各切掉 2.5%');add('ci','print(θ[c >= .025][0], θ[c >= .975][0])',`# → ${fq(TH[a])}, ${fq(TH[b])}`,1)}
+    add('sec','# 另一种说法：抛 50 次算一段，重来 1 万回，几回盖得住');add('wil','n, z = 50, 1.96');add('wil',`p = np.random.default_rng(0).binomial(n, ${C0.th}, 10000) / n`);
+    add('wil','m = (p + z * z / (2 * n)) / (1 + z * z / n)','# 这一段的中间');add('wil','r = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)','# 往两边各多长');add('wil',`print((abs(m - ${C0.th}) <= r).mean())`,`# 大约 ${fmt(cover(C0.th),2)}`);
+  }
+  if(st===7){add('hf',`print(np.ceil(np.log(2 / .05) / (2 * ${eps} ** 2)))`,`# Hoeffding 保证 → ${Math.ceil(hoef(eps))} 次`,1)}
+  return C;
+}
+// 抛 50 次算一段，盖住真的偏法的机会（41 格以外，直接用二项分布算）
+function cover(th,n=50){let s=0,l=0;for(let k=0;k<=n;k++){if(k)l+=Math.log((n-k+1)/k);const [lo,hi]=wilson(k,n);if(lo<=th&&th<=hi)s+=Math.exp(l+k*Math.log(th)+(n-k)*Math.log(1-th))}return s}
+
+/* ---------- 面板和读数 ---------- */
+let lastP=0;
+const OWN={
+  pri:()=>`<div class="seg" role="group" aria-label="抛之前信什么">${[['flat','什么都不信'],['fair','信它公平'],['cheat','怀疑有鬼']].map(([k,s])=>`<button type="button" data-p="${k}" class="${pk===k?'on':''}">${s}</button>`).join('')}</div>`,
+  ci:()=>'<div class="btns"><button type="button" class="pri" data-do="toss100">接着抛 100 次</button><button type="button" data-do="ci">再来 100 回</button></div>',
+  eps:()=>`<label class="row"><span>误差不超过 ε</span><input type="range" id="sE" min="0.05" max="0.2" step="0.01" value="${eps}" aria-label="允许差多少"><output>${fmt(eps,2)}</output></label>`,
+  bet:()=>`<div class="btns"><button type="button" class="pri" data-do="bet">真的比 40 万场</button></div>`,
+  med:()=>`<div class="btns"><button type="button" class="pri" data-do="med">${['查一次','再查一次','从头来'][med]}</button></div>`,
+  stub:()=>`<div class="seg" role="group" aria-label="抛几次"><span>抛了</span>${[50,500].map(n=>`<button type="button" data-n="${n}" class="${stubN===n?'on':''}">${n} 次</button>`).join('')}</div>`
+};
+function panel(){
+  lastP=NV.clock();const s=sc();
+  $('#cnt').textContent=exp?`小实验 ${s.no} / 3`:cur?`第 ${cur} 步 / 共 ${STEPS.length-1} 步`:'总览';
+  $('#st').textContent=s.t;$('#sd').textContent=s.d;
+  $('#sf').innerHTML=s.f().filter(t=>t&&t.say!=='').map(t=>t.say!==undefined?`<div class="say">${t.say}</div>`:`<div>${NV.tex(t)}</div>`).join('');
+  const o=$('#own'),h=s.own?OWN[s.own]():'';o.hidden=!s.own;if(s.own&&o.dataset.h!==h&&!(s.own==='eps'&&document.activeElement&&document.activeElement.id==='sE')){o.innerHTML=h;o.dataset.h=h}else if(s.own==='eps')o.querySelector('output').textContent=fmt(eps,2);
+  $('#fw').innerHTML='<b>往后看：</b>';$('#fw').append(s.fw);
+  PG.code($('#code'),codeLines(),typeof s.code==='function'?s.code():s.code,{alignTo:'commented',maxCol:TALL?24:44});
+  PG.two($('#two'),{line:2,on:['先验','似然','分母'],note2:'三个零件都在这一层：先验、似然、总和'});
+}
+function ui(force){
+  const two=exp==='med',[a,b]=band(R.q),h=R.h||0,n=exp==='stub'?stubN:nd;
+  $('#uN').textContent=two?'查了几次':'抛了几次';$('#uH').textContent=two?'结果':'正面几次';$('#uM').textContent=two?'真有病的机会':'平均下来，偏法是';
+  $('#rN').textContent=two?['没查','1 次','2 次'][med]:n.toLocaleString('en-US');$('#rH').textContent=two?(med?'阳性':'—'):h.toLocaleString('en-US');
+  if(two){$('#rM').textContent=pc(R.q[0]);$('#rB').textContent='—'}else if(exp==='bet'){$('#rM').textContent=fmt(mean(R.p),2);const [c,d]=band(R.p);$('#rB').textContent=`${fq(TH[c])}–${fq(TH[d])}`}else{$('#rM').textContent=fmt(mean(R.q),2);$('#rB').textContent=`${fq(TH[a])}–${fq(TH[b])}`}
+  $$('.ctrl [data-p]').forEach(q=>q.classList.toggle('on',q.dataset.p===pk));$('#bShow').textContent=show?'盖上':'揭开真的偏法';
+  $$('.ctrl [data-t]').forEach(q=>q.disabled=!!exp||xs.length+(+q.dataset.t)>5000);
+  let s;
+  if(two)s=['<b>还没查。</b> 每 100 个人里有 1 个有病。','<b>查出一次阳性：真有病的机会 16%。</b> 118 个阳性里，19 个真有病，99 个是冤枉的。','<b>两次都是阳性：78%。</b> 再查一次，冤枉的 99 个大约还剩 5 个，真有病的还剩 18 个。'][med];
+  else if(exp==='bet')s='<b>5 比 3，乙要连赢 3 分。</b> 只看最高那根 5.3%，都算上 9.1%。';
+  else if(exp==='stub')s=`<b>抛 ${stubN} 次，${R.h} 次正面。</b> 两个人差 ${fmt(Math.abs(mean(R.q)-mean(R.g)),3)}。`;
+  else{
+    const nm=ck?`第 ${ck+1} 枚硬币`:'第一枚硬币';s=`<b>${nm}：抛了 ${n.toLocaleString('en-US')} 次，${h.toLocaleString('en-US')} 次正面。</b>`;
+    if(show)s+=` 真的偏法是 ${fmt(C0.th,2)}。`;else if(ck)s+=' 真的偏法藏着，猜好了再揭开。';
+    if(!isFinite(R.lz))s+=' 你画的先验把所有说得通的偏法都写成了 0，这一行算不下去了：总和是 0。';
+    else if(pk==='own'&&pri.some(v=>v===0))s+=' 先验里写成 0 的那几根，后验永远是 0。';
+    if(n>=1000)s+=' 41 格已经嫌粗了，把握全挤在一两根上。';
+  }
+  $('#status').innerHTML=s;if(force||NV.clock()-lastP>.1)panel();
+}
+
+/* ---------- 左上角：正面的比例怎么稳下来 ---------- */
+function inset(){
+  const k=S&&sc().inset,el=$('#inset');el.hidden=!k;if(!k)return;
+  const n=Math.max(20,nd),p=[];let h=0;for(let i=0;i<nd;i++){h+=xs[i];if(nd<400||i<60||i%Math.ceil(nd/300)===0||i===nd-1)p.push([i+1,h/(i+1)])}
+  PG.chart($('#insetSvg'),{x:[1,n],y:[0,1],l:26,xt:[[1,'1'],[n/2,Math.round(n/2)],[n,n.toLocaleString('en-US')+' 次']],yt:[0,[.5,'0.5'],1],grid:1,lines:[...(show?[{p:[[1,C0.th],[n,C0.th]],c:'#F0F9FF',w:1.2,dash:'4 3'}]:[]),{p,c:'#00F2A9',w:1.8}],dots:nd?[{x:nd,y:h/nd,c:'#00F2A9'}]:[]});
+  $('#insetT').innerHTML=nd?`一路抛下来，正面的比例：现在 <b style="color:#00F2A9">${fmt(h/nd,2)}</b>`+(show?`，虚线是真的偏法`:''):'一路抛下来，正面的比例';
+}
+
+/* ---------- 3D ---------- */
+const TALL=$('#stage').clientWidth<520;                             // 窄屏：左右并排的改成上下摆
+const RX=3.15,RW=8.2,YP=5.1,YL=2.55,YB=0,HH=1.68,IX=TALL?RX:-5.35,IY=TALL?-4.9:0,IZ=.2,ZX=RX+RW/2+(TALL?1.95:1.5),LG=TALL?1.35:1,CX=TALL?8.75:0,CY=TALL?-8.9:0;
+const TX=q=>RX-RW/2+(q*40+.5)/41*RW;                                // 偏法 → 横坐标（对准柱子中间）
+const tube=(id,pts,c,o=.75,r=.028)=>{const cv=new THREE.CatmullRomCurve3(pts),m=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o}),t=new THREE.Mesh(new THREE.TubeGeometry(cv,60,r,8,false),m),k=new THREE.Mesh(new THREE.ConeGeometry(r*4,r*10,14),m);k.position.copy(cv.getPoint(1));k.quaternion.setFromUnitVectors(V3(0,1,0),cv.getTangent(1));S.add(id,t,k);return m};
+function build(){
+  MV.theme('dusk');S=NV.stage($('#stage'),{floor:TALL?-11:-2.2,maxParticles:900});MV.view(S,'raised',{fov:30});
+  // 抛硬币的岛
+  MV.island(S,{group:'isl',x:IX,y:IY,z:IZ,w:5.6,d:3.9});
+  [[-1.42,'正'],[1.42,'反']].forEach(([dx],k)=>S.add('isl',MV.boxMesh(2.62,.08,1.25,MV.mat('step'),IX+dx,IY+.04,IZ+.85)));
+  E.mc=MV.machine(S,{group:'isl',at:[IX,IY,IZ-1.25]});E.mc.g.scale.setScalar(1.9);
+  E.K=PG.coins(S,{group:'coin',from:V3(IX,IY+1.1,IZ-.85),at:[V3(IX-1.42,IY+.08,IZ+.85),V3(IX+1.42,IY+.08,IZ+.85)]});
+  E.cH=S.label('',[IX-1.42,1.25,IZ+.85],{group:'coin'});E.cT=S.label('',[IX+1.42,1.25,IZ+.85],{group:'coin'});E.cU=S.label('',[IX,IY-.3,IZ+2.2],{group:'coin',cls:'sm'});
+  // 三排信念柱
+  E.P=PG.belief(S,{group:'pri',x:RX,y:YP,w:RW,h:HH});E.L=PG.belief(S,{group:'lik',x:RX,y:YL,w:RW,h:HH});E.B=PG.belief(S,{group:'pos',x:RX,y:YB,w:RW,h:HH});
+  E.tP=S.label('',[RX,YP+HH+.3,0],{group:'pri'});E.tL=S.label('',[RX,YL+HH+.3,0],{group:'lik'});E.tB=S.label('',[RX,YB+HH+.27,0],{group:'pos',when:()=>!S.group('iv').vis});
+  E.pL=S.label('',[0,0,0],{group:'lik',cls:'ac'});E.pB=S.label('',[0,0,0],{group:'pos',cls:'ac',when:()=>!S.group('iv').vis});
+  // 刻度：只写在最下面看得见的那一排
+  E.tk=[];[['pri',YP],['lik',YL],['pos',YB]].forEach(([g,y])=>[0,.25,.5,.75,1].forEach(q=>S.label(q===.5?'0.5':String(q),[TX(q),y-.34*LG,.2],{group:g,cls:'sm',when:()=>exp!=='med'&&low()===g})));
+  [['lik',YL],['pri',YP],['pos',YB]].forEach(([g,y])=>S.label('正面的概率 →',[RX,y-.68*LG*(TALL?1.15:1),.2],{group:g,when:()=>exp!=='med'&&low()===g}));
+  [0,1].forEach(i=>S.label(['<b>有病</b>','<b>没病</b>'][i],[RX-RW/4+i*RW/2,YB-.36,.2],{group:'crowd'}));
+  // 乘号、除号、分母
+  E.o1=S.label('×',[RX-RW/2-.6,YL+HH*.62,0],{group:'op1',cls:'op'});S.label('=',[RX-RW/2-.6,YB+HH*.45,0],{group:'op1',cls:'op',when:()=>S.group('pos').vis});E.o2=S.label('÷',[RX+RW/2+(TALL?.5:.55),YB+.62,0],{group:'op2',cls:'op'});
+  E.Z=NV.wall(S,{id:'Z',x:ZX,y:YB+.62,cell:.98,kind:'mag',scale:1.3,depth:[.18,.45],label:'总和'});E.Z.set([.5]);E.tZ=S.label('',[ZX,YB+.62,.6],{group:'Z',cls:'num'});
+  // 两堆硬币 → 似然；后验 → 下一次的先验
+  if(TALL){tube('feed',[V3(IX-2.1,IY+1.1,IZ+.6),V3(RX-RW/2-1.5,YB-1.2,.5),V3(RX-RW/2-1.25,YL-.6,.4),V3(RX-RW/2-.3,YL+.3,.05)],0x38BDF8);tube('feed',[V3(IX+.7,IY+1.6,IZ+.7),V3(RX-RW/2-.6,YB-1.5,.6),V3(RX-RW/2-.95,YL-.9,.4),V3(RX-RW/2-.3,YL+.02,.05)],0xF97316)}
+  else{tube('feed',[V3(IX-1.1,1.35,IZ+.6),V3(-4.2,2.6,.4),V3(RX-RW/2-.3,YL+.3,.05)],0x38BDF8);tube('feed',[V3(IX+1.75,.75,IZ+.7),V3(-2.5,1.5,.4),V3(RX-RW/2-.3,YL+.02,.05)],0xF97316)}
+  tube('loop',[V3(RX+RW/2+.25,YB+1.35,.1),V3(RX+RW/2+1.75,YB+2.3,.2),V3(RX+RW/2+1.75,YP-.3,.2),V3(RX+RW/2+.3,YP+.5,.1)],0x34D399);S.label('搬上去，<br>当下一次<br>的先验',[RX+RW/2+.95,YL+.95,.2],{group:'loop',cls:'res'});
+  // 真的偏法
+  E.tr=MV.boxMesh(.05,1,.05,new THREE.MeshBasicMaterial({color:0xF0F9FF,transparent:true,opacity:.75}),0,0,0);S.add('truth',E.tr);E.trL=S.label('',[0,0,0],{group:'truth'});
+  // 第 6 步：100 根短棍、后验的 95%
+  E.ci=PG.bars(S,{group:'ci',n:100,size:.022});E.ciT=S.label('',[RX,7.0,0],{group:'ci'});
+  E.iv=PG.bars(S,{group:'iv',n:3,size:.05,color:0x00F2A9});E.ivL=S.label('',[0,0,0],{group:'iv',cls:'ac'});
+  // 小实验“先验很犟”：什么都不信的人那条线
+  E.gh=PG.bars(S,{group:'ghost',n:40,size:.055,color:0x00F2A9});E.ghL=S.label('什么都不信的人',[0,0,0],{group:'ghost',cls:'ac'});
+  buildCrowd();buildFun();
+  Object.assign(B,{isl:PG.b3(IX-2.95,IX+2.95,IY-.4,IY+1.9,-1.6,2.2),one:PG.b3(IX-2.65,IX+2.65,IY-.1,IY+1.75,-1.5,2.1),rows:PG.b3(TALL?-2.3:-1.9,TALL?10:9.5,-.75,7.1,-.2,.3),r2:PG.b3(TALL?-2.7:-1.5,7.5,1.7,4.8,-.2,.3),r12:PG.b3(-1.9,7.5,1.7,7.1,-.2,.3),ci:PG.b3(-1.4,7.7,-.75,7.15,-.2,.3),crowd:PG.b3(CX-8.5,CX-2.6,CY-.9,CY+6.6,-.1,.2),fun:PG.b3(-1.9,8.3,TALL?-1.4:-1.05,TALL?5.6:5.3,-.1,.1)});
+  S.box('all',{x:TALL?RX:.5,y:TALL?0:3,w:18.5,h:TALL?16:8});MV.stars(S);S.refit=()=>sc().cam();S.hover(hover);
+  E.drag=PG.drag(S,{pick:e=>{if(!S.visible('pri')||seq||exp)return null;const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,.17));return p&&p.x>RX-RW/2&&p.x<RX+RW/2&&p.y>YP-.12&&p.y<YP+HH+.15?{i:-1}:null},
+    start:(h,e)=>paint(h,e),move:(h,e)=>paint(h,e)});
+  S.onFrame(frame);
+}
+const low=()=>S.group('pos').vis?'pos':S.group('lik').vis?'lik':'pri';
+function paint(h,e){                                                 // 拖先验那一排：画出自己的
+  const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,.17));if(!p)return;
+  if(pk!=='own'||!own){const m=Math.max(...pri);own=pri.map(v=>v/m*(pk==='flat'?.4:1));pk='own'}
+  const i=PG.clamp(Math.floor((p.x-RX+RW/2)/RW*K),0,K-1),v=PG.clamp((p.y-YP)/HH,0,1),a=h.i<0?i:h.i,u=h.i<0?v:h.v;for(let j=Math.min(a,i);j<=Math.max(a,i);j++)own[j]=a===i?v:u+(v-u)*(j-a)/(i-a);
+  for(let j=0;j<K;j++)own[j]=own[j]>0?Math.max(.01,Math.round(own[j]*100)/100):0;if(v<.03)own[i]=0;h.i=i;h.v=v;if(sum(own)<=0)own[i]=.05;pri=norm(own);refresh(true);
+}
+function buildCrowd(){                                               // 小实验“体检”：2,000 个小方块
+  const n=2000,W=50,q=E.cr=new THREE.InstancedMesh(new THREE.BoxGeometry(.086,.086,.086),new THREE.MeshLambertMaterial({color:0xffffff}),n),M=new THREE.Matrix4(),c=new THREE.Color();q.frustumCulled=false;for(let i=0;i<n;i++)q.setColorAt(i,c);S.add('crowd',q);
+  const PX=.112,home=i=>V3(CX-8.35+(i%W)*PX,CY+6.05-Math.floor(i/W)*PX,0),front=k=>V3(CX-7.6+(k%20)*.215,CY-.47+Math.floor(k/20)*.215,.1),P=[...Array(n)].map((_,i)=>home(i)),T=P.map(v=>v.clone());
+  S.add('crowd',MV.boxMesh(5.75,.1,.5,MV.mat('top'),CX-5.6,CY+1.5,0),MV.boxMesh(4.7,.1,.5,MV.mat('top'),CX-5.55,CY-.62,0));
+  const r=NV.rng(17),fp=PG.pick(r,1980,99).map(i=>i+20);             // 被冤枉的 99 个
+  E.crL=S.label('',[CX-5.55,CY+1.05,0],{group:'crowd'});E.crH=S.label('2,000 个人，橙色的 20 个真有病',[CX-5.6,CY+6.42,0],{group:'crowd'});
+  E.crowd=s=>{const pos=s===0?[]:s===1?[...Array(19).keys(),...fp]:[...Array(18).keys(),...fp.slice(0,5)],at=new Map(pos.map((i,k)=>[i,k]));
+    for(let i=0;i<n;i++){const k=at.get(i),sick=i<20;T[i]=k===undefined?home(i):front(k);c.set(sick?0xF97316:k!==undefined?0xE6F2FF:0x7488AE);if(s&&k===undefined)c.multiplyScalar(.5);q.setColorAt(i,c);T[i].k=k===undefined?1:2}
+    q.instanceColor.needsUpdate=true;E.crL.el.innerHTML=s?`<b>查出阳性 ${pos.length} 人</b>，真有病的 <b style="color:#F97316">${s===1?19:18}</b> 人`:'';E.crL.when=s?null:()=>false;E.crL.p.y=CY+(s===1?1.08:.12)};
+  let sz=new Float32Array(n).fill(1);S.onFrame((t,dt)=>{if(!S.group('crowd').vis)return;const f=NV.RM?1:Math.min(1,dt*5);for(let i=0;i<n;i++){P[i].lerp(T[i],f);sz[i]+=((T[i].k||1)-sz[i])*f;M.makeScale(sz[i],sz[i],sz[i]).setPosition(P[i].x,P[i].y,P[i].z+(T[i].k>1?Math.min(1,P[i].distanceTo(T[i])*.4):0));q.setMatrixAt(i,M)}q.instanceMatrix.needsUpdate=true});
+}
+const FN=1000,FX=n=>-1.0+n/FN*8.6,FY=p=>-.35+(p-.1)/.9*5.3;
+function buildFun(){                                                 // 第 7 步：60 个人的比例，像漏斗
+  E.fl=PG.curves(S,{group:'fun',n:60,m:110,opacity:.5});E.fe=PG.bars(S,{group:'fun',n:280,size:.045});E.fm=PG.bars(S,{group:'fun',n:6,size:.03});
+  const ax=PG.bars(S,{group:'fun',n:2,size:.03,color:0x475569});ax.set(0,V3(FX(0),FY(.1),0),V3(FX(FN),FY(.1),0));ax.set(1,V3(FX(0),FY(.1),0),V3(FX(0),FY(1),0));ax.end(2);
+  [0,200,400,600,800,1000].forEach(n=>S.label(n===1000?'1,000 次':String(n),[FX(n),FY(.1)-.3,0],{group:'fun',cls:'sm'}));[.2,.4,.6,.8,1].forEach(p=>S.label(p===1?'1':String(p),[FX(0)-.35,FY(p),0],{group:'fun',cls:'sm'}));
+  S.label('抛了几次 →',[FX(500),FY(.1)-(TALL?1.05:.7),0],{group:'fun'});S.label('正面的比例',[FX(0)+(TALL?.75:.2),FY(1)+(TALL?.5:.3),0],{group:'fun'});
+  E.f1=S.label('',[0,0,0],{group:'fun',cls:'ac'});E.f2=S.label('',[0,0,0],{group:'fun'});
+}
+function drawFun(){
+  if(!S)return;const th=.6,ns=[...Array(110)].map((_,i)=>Math.max(1,Math.round((i/109)**1.6*FN)));
+  if(!fun){fun=[...Array(60)].map((_,k)=>{const r=NV.rng(300+k),p=[];let h=0,j=0;for(let i=1;i<=FN;i++){h+=r()<th?1:0;while(j<110&&ns[j]===i){p.push([i,h/i]);j++}}while(p.length<110)p.push(p[p.length-1]);return p});
+    fun.forEach((p,k)=>{const e=p[109][1],out=Math.abs(e-th)>1.96*Math.sqrt(th*(1-th)/FN);E.fl.set(k,p.map(([n,q])=>V3(FX(n),FY(PG.clamp(q,.1,1)),0)),out?0xF97316:0x7DC4EE,out?1:.75)});E.fl.end()}
+  let k=0;const seg=(f,c,s)=>{for(let i=0;i<69;i++){const a=8+(FN-8)*(i/69)**1.8,b=8+(FN-8)*((i+1)/69)**1.8,p=f(a),q=f(b);if(p>1||p<.1||q>1||q<.1)continue;E.fe.set(k++,V3(FX(a),FY(p),.03),V3(FX(b),FY(q),.03),c,s)}};
+  const H=n=>Math.sqrt(Math.log(40)/(2*n)),A=n=>1.96*Math.sqrt(th*(1-th)/n);[1,-1].forEach(s=>{seg(n=>th+s*H(n),0x00F2A9,.05);seg(n=>th+s*A(n),0xF0F9FF,.035)});E.fe.end(k);
+  const nh=Math.min(FN,hoef(eps)),na=Math.min(FN,need(th,eps));k=0;[1,-1].forEach(s=>E.fm.set(k++,V3(FX(0),FY(th+s*eps),.02),V3(FX(FN),FY(th+s*eps),.02),0x64748B,.02));
+  E.fm.set(k++,V3(FX(nh),FY(.1),.04),V3(FX(nh),FY(th+eps),.04),0x00F2A9,.035);E.fm.set(k++,V3(FX(na),FY(.1),.04),V3(FX(na),FY(th+eps),.04),0xF0F9FF,.035);E.fm.end(k);
+  E.f1.p.set(FX(nh)+(nh>800?-1:1)*(TALL?1.45:.95),FY(.17),.1);E.f1.el.textContent=`${Math.ceil(hoef(eps))} 次一定够`;E.f2.p.set(FX(na)+(TALL?1.6:1.05),FY(.26),.1);E.f2.el.textContent=`其实 ${need(th,eps)} 次左右`;
+}
+/* 把现在的数画到三排柱子上 */
+function rows(o={}){
+  if(!S)return;const k=R.k||K,md=exp==='med',bt=exp==='bet';[E.P,E.L,E.B].forEach(b=>{if(b.k!==k)b.cells(k)});
+  const mp=Math.max(...R.p),mq=Math.max(...R.q),s=md?1:bt?mp:Math.max(.06,mp,mq),iv=S.group('iv').vis,[a,b]=band(R.q),tl=!md&&(R.h||R.t||bt)?argmax(R.L):-1,tq=!md&&isFinite(R.lz)&&(R.h||R.t)&&!iv?argmax(R.q):-1;
+  E.P.set(pk==='own'&&!seq&&!exp?own:R.p,{scale:pk==='own'&&!seq&&!exp?1:s,now:o.now,top:bt?argmax(R.p):-1});
+  E.L.set(R.L,{scale:1,top:seq||bt?-1:tl,now:o.now,sweep:o.sweep,delay:o.delay});
+  E.B.set(R.q.map(v=>v*(o.part||1)),{scale:bt?mq*1.02:s,top:bt?-1:tq,on:iv?i=>i>=a&&i<=b:null,now:o.now});
+  const T=(l,b,t)=>l.el.innerHTML=`<b>${b}</b><span> ${t}</span>`;
+  if(md){T(E.tP,'先验',med<2?'查之前：1%':'上一次的后验：16%');T(E.tL,'似然',med?(TALL?'95% 和 5% 会阳性':'有病的 95% 会阳性，没病的 5% 也会'):'还没查');T(E.tB,'后验',med?`真有病：${pc(R.q[0])}`:'查了才知道')}
+  else if(bt){T(E.tP,'信几分','5 正 3 反以后的后验，最高的是 0.625');T(E.tL,'要是这样，乙翻盘的机会','连出 3 次反面');T(E.tB,'乘起来','全部加在一起 = 9.1%')}
+  else{T(E.tP,'先验',seq&&nd>1?'就是上一次的后验':{flat:'抛之前：什么都不信',fair:'抛之前：信它公平',cheat:'抛之前：怀疑有鬼',own:'抛之前：你自己画的'}[exp==='stub'?'fair':pk]);T(E.tL,'似然',seq&&nd?`刚才出了${R.x?'正':'反'}面`:R.h+R.t?`${R.h} 正 ${R.t} 反，${TALL?'抛出它':'每种偏法抛出这一串'}的机会`:'还没抛');T(E.tB,'后验','现在信几分')}
+  E.o1.el.textContent='×';
+  if(tl>=0&&!seq&&!bt){E.pL.when=null;E.pL.p.set(E.L.px(tl),YL+HH+.22,.3);E.tL.p.x=cur===2&&!exp?RX-1.9:RX;E.pL.el.textContent=fq(TH[tl]);E.pL.when=cur===2&&!exp?null:()=>false}else E.pL.when=()=>false;
+  E.pB.when=()=>false;
+  E.tZ.el.innerHTML=bt?'9.1%':isFinite(R.lz)?tiny(R.lz):'0';E.tZ.el.style.whiteSpace='nowrap';E.Z.title.el.innerHTML=bt?'<b>加起来</b>':'<b>总和</b><span> 分母</span>';
+  if(iv){const x0=TX(TH[a])-RW/82,x1=TX(TH[b])+RW/82,y=YB+Math.min(1.12,mq/s)*HH+.14;E.iv.set(0,V3(x0,y,0),V3(x1,y,0));E.iv.set(1,V3(x0,YB,.0),V3(x0,y,0),undefined,.03);E.iv.set(2,V3(x1,YB,0),V3(x1,y,0),undefined,.03);E.iv.end(3);E.ivL.p.set((x0+x1)/2,y+.24,0);E.ivL.el.textContent=`${nd} 次以后，95% 的把握：${fq(TH[a])} 到 ${fq(TH[b])}`}
+  if(R.g){const p=R.g.map((v,i)=>V3(E.B.px(i),YB+Math.min(1.12,v/s)*HH,.24));for(let i=0;i<40;i++)E.gh.set(i,p[i],p[i+1]);E.gh.end(40);const j=argmax(R.g);E.ghL.p.set(p[j].x-(TALL?2.5:1.5),p[j].y+.05,.3)}
+  truth();
+}
+function truth(){const on=show||sc().on.includes('truth');if(!S)return;const vis=on&&!exp&&cur!==7&&cur!==1;S.show('truth',vis,vis&&!S.group('truth').vis?0:undefined);if(!vis)return;const g=low(),y0=g==='pos'?YB:g==='lik'?YL:YP,y1=S.group('ci').vis?6.5:S.group('pri').vis?YP+HH:S.group('lik').vis?YL+HH:YB+HH,x=TX(C0.th);E.tr.position.set(x,(y0+y1)/2,.26);E.tr.scale.y=y1-y0;const ci_=S.group('ci').vis;E.trL.p.set(ci_?x+1.05:x,ci_?6.62:y0-1.02,.3);E.trL.el.innerHTML=`真的偏法 <b>${fmt(C0.th,2)}</b>`}
+function coins(){if(!S)return;const [h,t]=exp==='bet'?[5,3]:cnt();E.K.set(h,t);tags()}
+function tags(){const [h,t]=exp==='bet'?[5,3]:cnt();E.cH.el.innerHTML=exp==='bet'?'<b style="color:#38BDF8">甲 5 分</b>':`<b style="color:#38BDF8">正 ${h}</b>`;E.cT.el.innerHTML=exp==='bet'?'<b style="color:#F97316">乙 3 分</b>':`<b style="color:#F97316">反 ${t}</b>`;const y=n=>IY+.42*LG+Math.min(10,Math.ceil(n/E.K.unit))*.071;E.cH.p.y=y(h);E.cT.p.y=y(t);E.cU.el.textContent=E.K.unit>1?`一枚代表 ${E.K.unit} 次`:''}
+function drawCi(){
+  if(!S||!ci)return;ci.last.forEach(([lo,hi],i)=>{const y=6.4-i*.0365;E.ci.set(i,V3(TX(lo),y,0),V3(TX(hi),y,0),lo<=C0.th&&C0.th<=hi?0x34D399:0xF97316)});E.ci.end(ci.last.length);
+  const h=ci.last.filter(([lo,hi])=>lo<=C0.th&&C0.th<=hi).length;E.ciT.el.innerHTML=`${TALL?'重来 100 回：':'每次抛 50 次算一段，重来 100 回：'}<b style="color:#34D399">${h}</b> 回盖住，<b style="color:#F97316">${100-h}</b> 回落空`;
+}
+function moreCi(fresh){if(fresh||!ci)ci={r:NV.rng(8),total:0,hit:0,last:[]};ci.last=groups(ci.r,C0.th,50,100);ci.total+=100;ci.hit+=ci.last.filter(([lo,hi])=>lo<=C0.th&&C0.th<=hi).length;drawCi()}
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const ms=[];[['pri','P'],['lik','L'],['pos','B']].forEach(([g,k])=>{if(S.visible(g))ms.push(E[k].mesh)});const h=ms.length&&S.pick(e,ms);if(!h)return null;const i=h.instanceId,b=h.object.userData.belief;
+  if(exp==='med')return {html:`${['有病','没病'][i]}：先验 ${pc(R.p[i])}`+(med?`，似然 ${pc(R.L[i])}，后验 ${pc(R.q[i])}`:'')};
+  if(exp==='bet')return {html:`偏法 ${fmt(TH[i],3)}：信 ${fmt(R.p[i]*100,1)}%，乙翻盘 ${fmt(R.L[i]*100,1)}%`};
+  const L=seq?R.L[i]:Math.exp((R.lm||0))*R.L[i];return {html:`正面的概率 ${fmt(TH[i],3)}<br>先验 ${fmt(R.p[i]*100,1)}%，似然 ${R.lm!==undefined?(R.L[i]>0?tiny(R.lm+Math.log(R.L[i])):'0'):fmt(R.L[i],3)}`+(S.visible('pos')?`，后验 ${fmt(R.q[i]*100,1)}%`:'')};
+}
+function frame(){}
+
+/* ---------- 抛硬币 ---------- */
+const at_=(f,s)=>timers.push(setTimeout(f,s*1000));
+function clearT(){const had=timers.length;timers.forEach(clearTimeout);timers=[];if(had||nd!==xs.length){nd=xs.length;coins()}}
+function refresh(force,o){compute();rows(o);inset();ui(force)}
+function toss(n){                                                    // 一枚一枚落下来，落一枚算一次
+  clearT();const s=xs.length;draw(n);
+  if(!S||NV.RM||n>=100){
+    if(S&&!NV.RM&&n>=100){const k=Math.min(14,n);for(let j=0;j<k;j++)at_(()=>{E.mc.pull({value:xs[s+j]?1:-1,scale:1,dur:.1})},j*.05);const m=8;for(let j=1;j<=m;j++)at_(()=>{nd=s+Math.round(n*j/m);coins();refresh(j===m)},.12*j)}
+    else{nd=xs.length;coins();refresh(true)}
+    return;
+  }
+  let t=.05;for(let j=0;j<n;j++){
+    const x=xs[s+j],gap=seq?(j<3||n===1?1.5:.62):.24,fast=seq&&j>=3&&n>1;
+    at_(()=>{E.mc.pull({value:x?1:-1,scale:1,dur:.25});E.K.toss(x?0:1,{dur:.6})},t);
+    at_(()=>{nd=s+j+1;tags();
+      if(!seq){refresh(j===n-1);if(n===1&&S.visible('lik'))for(let i=0;i<K;i+=3)S.spark(V3(RX-RW/2-.4,YL+.2,.3),E.L.pos(i),{delay:Math.random()*.2,color:x?S.C.cP:S.C.cN,dur:.5});return}
+      // 一次一次来：斜坡 → 乘上去 → 新的后验 → 搬到最上面
+      const o=R;compute();const N=R;R=Object.assign({},N,{q:o.q||N.p});rows();ui(true);
+      if(!fast)for(let i=0;i<K;i+=2)S.spark(E.L.pos(i),E.B.pos(i,.1),{delay:.25+Math.random()*.15,color:S.C.ice,dur:.4});
+      at_(()=>{compute();rows();ui(true);if(!fast&&n>1)for(let k=0;k<14;k++)S.spark(V3(RX+RW/2+.3,YB+.7,.1),V3(RX+RW/2+.3,YP+.6,.1),{delay:.25+k*.02,color:S.C.res,dur:.5})},fast?.12:.62);
+    },t+.62);
+    t+=gap;
+  }
+}
+
+/* ---------- 场景切换 ---------- */
+const GROUPS=['isl','coin','feed','pri','lik','pos','op1','op2','Z','loop','ci','iv','fun','crowd','ghost'];
+function shows(anim){const on=sc().on;GROUPS.forEach(g=>{if(!on.includes(g)){S.show(g,false);return}if(S.group(g).vis)return;const d={isl:0,coin:0,crowd:0,feed:.35,lik:.45,pri:.45,op1:.6,pos:.6,op2:.7,Z:.8,loop:.9}[g];S.show(g,true,anim?(d===undefined?.3:d):-1)})}
+function setPrior(k){pk=k;own=null;pri=prior(k)}
+function go(i,{anim}){
+  clearT();cur=i;exp=null;const s=STEPS[i];seq=!!s.seq;setPrior('flat');newCoin(0);med=0;betN=null;
+  if(s.n){draw(s.n);nd=xs.length}
+  if(S){S.clearSparks();shows(anim)}
+  coins();compute();if(i===6&&S)moreCi(true);else ci=null;if(i===7)drawFun();
+  if(S)rows({now:!anim});
+  if(anim&&S){
+    if(s.toss)at_(()=>toss(s.toss),.9);
+    if(s.sweep){rows({sweep:1.6,delay:.5})}
+    if(s.mult){E.B.set(R.q.map(()=>0),{scale:1,now:true});
+      at_(()=>{for(let k=0;k<K;k++){S.spark(E.P.pos(k),E.B.pos(k,.12),{delay:Math.random()*.25,color:S.C.ice,dur:.75});S.spark(E.L.pos(k),E.B.pos(k,.12),{delay:.1+Math.random()*.25,color:S.C.cP,dur:.6})}},.7);
+      at_(()=>rows({part:.3}),1.5);at_(()=>{for(let k=0;k<K;k+=2)S.spark(E.B.pos(k,.3),V3(ZX,YB+.6,.4),{delay:Math.random()*.3,color:S.C.ice,dur:.6})},2.2);
+      at_(()=>{E.Z.flash();for(let k=0;k<K;k+=3)S.spark(V3(ZX,YB+.6,.4),E.B.pos(k,.3),{delay:Math.random()*.2,color:S.C.res,dur:.5})},3.1);at_(()=>rows(),3.6)}
+  }else if(s.toss){draw(s.toss);nd=xs.length;coins();compute();rows({now:true})}
+  inset();ui(true);if(S)S.fly(s.cam());first=false;
+}
+function goExp(k){
+  clearT();ctl.setPlay(false);exp=k;cur=EXPS[k].step;seq=false;ci=null;med=0;betN=null;stubN=50;newCoin(0);setPrior(k==='stub'?'fair':'flat');
+  if(k==='bet'){xs=[1,0,1,1,0,1,0,1];nd=8}
+  if(S){S.clearSparks();shows(true)}coins();compute();if(S){E.crowd(0);rows();S.fly(EXPS[k].cam())}inset();ui(true);
+  if(k==='med'&&S&&!NV.RM)at_(()=>{med=1;compute();E.crowd(1);rows();ui(true)},1.8);
+  $('#stage').scrollIntoView({behavior:NV.RM?'auto':'smooth',block:'center'});
+}
+
+try{if(window.THREE&&THREE.OrbitControls&&window.NV&&window.MV&&window.PG){build();$('#load').remove()}}catch(e){S=null;console.error(e)}
+if(!S)$('#load').textContent='3D 视图加载失败，公式、代码和读数仍可使用。';
+const ctl=NV.steps({steps:STEPS,dots:$('#dots'),prev:$('#prev'),next:$('#next'),play:$('#play'),onGo:go,dwell:14});
+PG.route($('#route'),0);PG.copy($('#copy'),$('#code'));
+ctl.start();
+$('#ov').addEventListener('click',()=>{ctl.setPlay(false);ctl.go(0)});
+
+/* ---------- 控件 ---------- */
+$$('.ctrl [data-t]').forEach(b=>b.addEventListener('click',()=>{ctl.setPlay(false);toss(+b.dataset.t)}));
+$('#bReset').addEventListener('click',()=>{if(exp){goExp(exp);return}clearT();const p=pk,o=own,q=pri;newCoin(ck);pk=p;own=o;pri=q;coins();if(ci)moreCi(true);refresh(true)});
+$('#bCoin').addEventListener('click',()=>{if(exp||cur===7)ctl.go(cur===7?1:4);clearT();newCoin(ck+1);coins();if(ci)moreCi(true);refresh(true)});
+$('#bShow').addEventListener('click',()=>{show=!show;refresh(true)});
+const choose=k=>{if(exp)ctl.go(4);setPrior(k);refresh(true)};
+$$('.ctrl [data-p]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.p)));
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.do;
+  if(b.dataset.p)choose(b.dataset.p);else if(b.dataset.n){stubN=+b.dataset.n;refresh(true)}
+  else if(k==='toss100')toss(100);else if(k==='ci'){moreCi();ui(true)}
+  else if(k==='bet'){betN=bet(400000);ui(true)}else if(k==='med'){clearT();med=(med+1)%3;compute();if(S)E.crowd(med);rows();ui(true)}});
+$('#own').addEventListener('input',e=>{if(e.target.id==='sE'){eps=+e.target.value;drawFun();ui(true)}});
+$$('[data-try]').forEach(b=>b.addEventListener('click',()=>goExp(b.dataset.try)));
+window.ML0={TH,logL,prior,post,mean,band,coinOf,wilson,groups,hoef,outside,need,bet,get R(){return R},get xs(){return xs},get nd(){return nd},get ci(){return ci},get pri(){return pri},get code(){return $('#code').dataset.src},get S(){return S},E,TX,rowY:{YP,YL,YB,HH}};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

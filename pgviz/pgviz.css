@@ -1,0 +1,76 @@
+/* pgviz.css — 「从一枚硬币到概率图」各页共用的样式，加在 nnviz.css 后面 */
+
+/* 两行代码条：代码面板顶上 */
+.two{padding:10px 16px 11px;border-bottom:1px solid var(--bd);background:rgba(0,242,169,.03);display:grid;gap:3px}
+.two .l{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;color:#64748B}
+.two code{font:13px/1.75 "JetBrains Mono",ui-monospace,Menlo,Consolas,"Noto Sans SC",monospace;white-space:pre;overflow-x:auto;max-width:100%}
+.two span{font-size:13px}
+.two b{font-weight:600}
+.two .on{color:var(--mute)}
+.two .on code{color:#CBD5E1}
+.two .on b{color:var(--ink)}
+.two i{font-style:normal;color:var(--acc);font-weight:600}
+
+.code .ch button{font-size:14px;padding:0 12px}
+@media(max-width:600px){.code .ch{padding-bottom:10px}.code .ch span{order:3;flex-basis:100%}.code .ch button{margin-left:auto}}
+
+/* 窄屏：讲解紧跟在画面和步骤条下面，控制区和代码往后排 */
+@media(max-width:980px){
+  .main .viz{display:contents}
+  .main .stage{order:1}.main .bar{order:2;margin-top:-6px}.main .panel{order:3}.main .key{order:4}.main .ctrl{order:5;margin-top:0}.main .code{order:6;margin-top:0}
+}
+.panel h2{word-break:keep-all;overflow-wrap:anywhere}
+.stage{height:clamp(350px,56vh,560px)}
+@media(max-width:600px){.stage{height:clamp(320px,112vw,480px)}.stage .lb{font-size:11.5px}.stage .lb.op{font-size:20px}.stage .lb.num{font-size:10.5px}.inset p{font-size:12px}.two code{font-size:11.5px}}
+
+/* 控制区：几排按钮各占一行，左边是名字 */
+.ctrl .seg{min-height:44px}
+.ctrl .seg>span{min-width:4.4em}
+.ctrl .row{grid-template-columns:4.4em minmax(0,1fr) 76px}
+.ctrl .row>span:first-child{font-size:14px;color:var(--mute)}
+.ctrl .btns{margin-bottom:2px}
+.ctrl .status{margin-top:8px}
+@media(max-width:520px){.rd{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 左上角的小图 */
+.inset{width:min(264px,50%)}
+.inset svg text{font:10px "Instrument Sans","Noto Sans SC",system-ui,sans-serif}
+.inset p b{font-weight:600;color:var(--ink)}
+.fx math{font-size:15px}
+.fx .say{font-size:14px;color:var(--mute);padding:7px 0}
+.fx .say b{color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+.fx .eq{font:11.5px/1.8 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;color:#CBD5E1;white-space:pre;overflow-x:auto;padding:7px 0}
+.key i.dot{border-radius:50%}
+.panel .own{margin:0 0 14px}
+.panel .own .seg{margin-top:0}
+.panel .own .row{display:grid;grid-template-columns:auto minmax(0,1fr) 3.4em;gap:10px;align-items:center;min-height:44px}
+.panel .own .row>span:first-child{font-size:14px;color:var(--mute)}
+.lb.num{font-size:12px;color:#fff;font-weight:600;text-shadow:0 0 3px #04101F,0 0 2px #04101F,0 0 5px rgba(4,16,31,.8);font-variant-numeric:tabular-nums}
+.lb.big{font:800 24px/1 "Sofia Sans Condensed","Noto Sans SC",sans-serif;color:var(--ice)}
+.lb.up{color:var(--pos);font-weight:600}.lb.dn{color:var(--neg);font-weight:600}
+.tries p{margin:4px 0 0}
+
+/* 容易想错的地方 */
+.wrong{margin-top:clamp(28px,4vw,48px)}
+.wrong .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.wrong .g{grid-template-columns:minmax(0,1fr)}}
+.wrong .g div{border:1px solid var(--bd);border-left:3px solid var(--neg);border-radius:10px;background:var(--hud);padding:14px 16px;font-size:15px;color:var(--mute)}
+.wrong b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+
+/* 路线 */
+.route{margin-top:clamp(28px,4vw,48px)}
+.route>p{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.route .crs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.route .crs h3{grid-column:1/-1}
+@media(max-width:860px){.route .crs{grid-template-columns:minmax(0,1fr)}}
+.crs h3{margin:14px 0 0;font:600 13px/1.6 "Noto Sans SC",system-ui,sans-serif;letter-spacing:.06em;color:var(--mute)}
+.crs h3:first-child{margin-top:0}
+.crs a,.crs p{grid-template-columns:4.6em minmax(0,1fr)}
+.crs b{white-space:nowrap}
+.crs i{font-style:normal;color:var(--ink)}
+.crs em{display:block;font-style:normal;color:#64748B;font-size:14px}
+.crs .soon{background:none}
+.crs .soon b{color:#475569}
+.crs .soon i{color:var(--mute)}
+.crs .soon span{color:#64748B}
+@media(max-width:520px){.crs a,.crs p{grid-template-columns:3.9em minmax(0,1fr);gap:10px;padding:10px 12px}.crs b{font-size:18px}}
