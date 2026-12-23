@@ -24,7 +24,10 @@ const PAGE={
     o.g=M.giants();const q=M.land(6);o.land=q;o.pois=M.pfit(q);return o}],
   5:['layer5-bayes.html',()=>{const M=ML5,o={},A=[44.5,18.6],B=[49,18.5],W=M.direct();for(const k of ['qda','lda','nb']){const H=M.hills(M.X2,M.SP,k);o['H_'+k]=[H.mu,H.C,H.pi];o['h_'+k]=[...M.height(A,H),...M.height(B,H)];o['b_'+k]=M.posterior(M.height(A,H),H);o['w_'+k]=[M.wrong(M.X2,M.SP,H),M.wrong(M.X4,M.SP,M.hills(M.X4,M.SP,k))]}
     const H=M.hills(M.X2,M.SP),h=M.height(A,H),v=M.height(B,H);o.count=M.COUNT;o.isl=[0,1,2].map(j=>[0,1].map(q=>M.posterior(h,H,j,q)));o.veto=[0,1,10].map(q=>M.posterior(v,H,1,q));o.W=W.W;o.werr=W.err;o.one=[0,1].map(j=>[M.posterior(M.height([A[j]],M.flat(H,[j])),H)]);
-    o.loo=[null,0,1,2,3].map(m=>M.loo('lda',m));o.few=[3,10,50].map(m=>M.few(m,20,1));o.make=M.make(H,15,4);return o}]
+    o.loo=[null,0,1,2,3].map(m=>M.loo('lda',m));o.few=[3,10,50].map(m=>M.few(m,20,1));o.make=M.make(H,15,4);return o}],
+  6:['layer6-roc.html',()=>{const M=ML6,o={},Q=M.QS.both,U=['both','bm','bd','rand'],W=[.5,.3,.7].map(t=>M.at(Q,t));for(const u of U){const q=M.QS[u];o['p_'+u]=M.SC[u];o['i_'+u]=q.i;o['cut_'+u]=q.cut;o['t_'+u]=q.t;o['roc_'+u]=M.roc(q).map(v=>v.slice(0,2));o['auc_'+u]=M.auc(q)}
+    o.cells=W.map(k=>M.cells(Q,k));o.rates=W.map(k=>[1,20,100].map(r=>M.rates(Q,k,r)));o.cheap=[.1,1,2,5,10].map(c=>{const k=M.cheap(Q,c);return [k,M.bill(Q,k,c)]});o.allow=['bm','bd','both'].map(u=>[.05,.1,.2,.3,.4,.5].map(f=>M.allow(M.QS[u],f)[1]));
+    const L=M.pairs(NV.rng(M.PAIR),1000);o.pairs=L;o.hi=U.map(u=>L.filter(([a,b])=>M.SC[u][a]>M.SC[u][b]).length);o.sick=M.sick().map(Number);return o}]
 };
 (async()=>{let fail=0;for(const k in PAGE){if(process.argv[2]&&process.argv[2]!==k)continue;
   const P=JSON.parse(execFileSync('python3',[path.join(__dirname,'parity_ref.py'),k],{maxBuffer:1e9})),{b,p}=await open(PAGE[k][0],{rm:1}),o=await p.evaluate(PAGE[k][1]);await b.close();

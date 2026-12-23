@@ -65,4 +65,12 @@ def layer5():
     Z = one((X2 - X2.mean(0)) / X2.std(0)); W = softmax(Z, np.eye(3)[SP]); o['W'] = L(W); o['werr'] = int(((Z @ W.T).argmax(1) != SP).sum()); o['one'] = [[L(posterior([PROBE[j]], (H[0][:, [j]], H[1][:, [j]][:, :, [j]], H[2])))] for j in (0, 1)]
     o['loo'] = [loo(miss=m) for m in (None, 0, 1, 2, 3)]; o['few'] = [L(few(m, 20)) for m in (3, 10, 50)]; o['make'] = L(make(H, 15, MAKE)); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5}[sys.argv[1]]()))
+def layer6():
+    import numpy as np
+    from layer6 import scores, queue, at, cells, rates, roc, auc, allow, cheap, pairs, sick
+    o = {}; S = scores(); Q = {u: queue(p) for u, p in S.items()}; L = lambda a: np.asarray(a, float).tolist(); q = Q['both']; W = [at(q, t) for t in (.5, .3, .7)]
+    for u in S: o['p_' + u] = L(S[u]); o['i_' + u] = L(Q[u]['i']); o['cut_' + u] = Q[u]['cut']; o['t_' + u] = L(Q[u]['t']); o['roc_' + u] = L(roc(Q[u])); o['auc_' + u] = auc(Q[u])
+    o['cells'] = [cells(q, k) for k in W]; o['rates'] = [[rates(q, k, r) for r in (1, 20, 100)] for k in W]; o['cheap'] = [cheap(q, c) for c in (.1, 1, 2, 5, 10)]; o['allow'] = [[allow(Q[u], f) for f in (.05, .1, .2, .3, .4, .5)] for u in ('bm', 'bd', 'both')]
+    o['pairs'] = pairs(S['both'], 1000)[0]; o['hi'] = [int(pairs(p, 1000)[1]) for p in S.values()]; o['sick'] = [int(v) for v in sick()]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6}[sys.argv[1]]()))

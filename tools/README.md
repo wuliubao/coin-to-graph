@@ -19,4 +19,5 @@ cd ..
 node tools/shoot.js layer1-line.html out             # 每一步、每个小实验截一张图；手机尺寸在后面加 390 844 2
 node tools/parity.js                                 # 页面里的 JS 和 ref/ 逐个数比
 node tools/panel.js                                  # 把每个场景的代码面板抄出来真的跑，和注释里的数比
+node tools/panel.js 3                                # 后面加数字，只查那一层；parity.js 也一样
 ```

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第6层 判错分两种</title>
+<meta name="description" content="333 只企鹅按打的分排成一队，立一道能推的石门。漏掉和冤枉分开数，就是混淆矩阵；门从头推到尾，亮点走出 ROC 曲线；换个比例，查准率塌了，ROC 不动；最后看两种错各有多贵，门该放哪。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第6层：判错分两种</h1>
+<p>第4层给每只企鹅打了一个分：是雄的有几成机会。真要说它是雄是雌，还得立一道门，过了门的算雄的。门一立就会判错，错还分两种：漏掉雄的，冤枉雌的。门往左挪，漏得少，冤枉得多；往右挪，正好反过来。这一层不造新模型，造一把尺子：一个模型好不好，怎么量才公平；门，该放在哪。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i class="dot" style="background:#3FB6F2"></i>雄的，站里侧 <i class="dot" style="background:#F58A3C"></i>雌的，站外侧。地板偏蓝的那边判成雄，偏橙的那边判成雌。<i class="dot" style="background:#F43F5E"></i>头顶有红球的是判错的。<i style="background:var(--acc)"></i>石门和 ROC 上的亮点，都能拖。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span>准确率</span><output id="rA">—</output></div><div><span>查准率</span><output id="rP">—</output></div><div><span>查全率</span><output id="rR">—</output></div><div><span>冤枉率</span><output id="rF">—</output></div></div>
+    <div>
+      <label class="row" for="sT"><span>推门</span><input type="range" id="sT" min="0" max="333" step="1" value="165" aria-label="门左边站多少只"><output id="vT">50%</output></label>
+      <label class="row" for="sR"><span>雌的变成</span><input type="range" id="sR" min="0" max="2" step="0.01" value="0" aria-label="雌的变成几倍"><output id="vR">1 倍</output></label>
+      <label class="row" for="sC"><span>漏一个顶</span><input type="range" id="sC" min="-1" max="1" step="0.02" value="0" aria-label="漏掉一个顶几个冤枉"><output id="vC">1 个</output></label>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="按什么打分"><span style="min-width:2.2em">打分</span><button type="button" data-use="both">两个一起</button><button type="button" data-use="bm">只看体重</button><button type="button" data-use="bd">只看嘴厚</button><button type="button" data-use="rand">瞎打分</button></div>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="混淆矩阵、查准率查全率和 ROC 的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>永远说没病，准确率 99%</b>1000 只里 10 只有病。闭着眼全说没病，准确率 99%，一只都没找到。真的查一遍，找到 9 只，准确率反而掉到 95%。</span><button type="button" data-try="sick">设好这个场景</button></li>
+    <li><span><b>查准率 100%，一点不难</b>只挑分最高的 36 只，一只都没冤枉，查准率 100%，可是只抓到两成。全判成雄，查全率 100%。只报一个数，都能作弊。</span><button type="button" data-try="greedy">设好这个场景</button></li>
+    <li><span><b>面积大的，不一定好用</b>只看体重，面积 0.75；只看嘴厚，0.72。可是两条线是交叉的：只许冤枉两成的时候，嘴厚抓对 60%，体重只有 39%。</span><button type="button" data-try="cross">设好这个场景</button></li>
+  </ol>
+  <p class="note">用的是知道雌雄的 333 只，雄的 168 只，雌的 165 只，分是第4层算出来的。门只能插在两只中间，分一样的几只插不开，所以挪门的时候会一跳一跳的。抓对子、查病都用固定的随机数。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>门</b><span>第7层只盯着离门最近的几只，让门两边的空地越宽越好。</span></div>
+    <div><b>排队</b><span>第10层一群树来投票，票数就是分，也得挑一道门。</span></div>
+    <div><b>查准率</b><span>就是第0层的后验。第13层把一串线索连成图，算的还是它。</span></div>
+    <div><b>哪种错更贵</b><span>只要机会算得准，换了代价，挪门就行，模型不用重学。</span></div>
+    <div><b>挑两个比一比</b><span>另一门课《从多臂老虎机到 RLHF》：人只说两段回答哪段更好，就能学出打分的模型。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>先说门在哪，再报准确率</b>准确率、查准率、查全率，都跟着门走。门从 50% 挪到 70%，查准率 89% 变成 95%，查全率 89% 掉到 82%，模型一点没变。</div>
+    <div><b>ROC 好看，不等于好用</b>ROC 不看比例。雌的变成 20 倍，面积还是 0.96，可判成雄的十个里头，七个是冤枉的。要找的东西少见，就得看查准率。</div>
+    <div><b>面积 0.96，不是 96% 判对</b>这里的准确率最高也就 91%。面积说的是排队：挑一雄一雌，雄的排在前面的机会。</div>
+    <div><b>别拿考卷来挑门</b>37% 这道门，是在这 333 只身上试出来的，再拿它们打分，会偏好看。挑门也是学，得另外留一批企鹅，和第2层一个道理。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,dot=PG.dot,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer6.py 逐行对应） ---------- */
+const R=PG.data().filter(p=>p.sex>=0),N=R.length,ALL=[...R.keys()],MALE=R.map(p=>p.sex),P=MALE.reduce((a,b)=>a+b,0),F=N-P,PAIR=3,RAND=2,SICK=19;      // 知道雌雄的 333 只
+const sig=s=>1/(1+Math.exp(-s)),zs=a=>{const m=PG.mean(a),s=PG.sd(a);return a.map(v=>(v-m)/s)};
+function score(...c){const A=ALL.map(i=>[1,...c.map(q=>q[i])]);let w=A[0].map(()=>0);for(let t=0;t<12;t++){const s=A.map(r=>dot(r,w)),p=s.map(sig),K=p.map(v=>Math.max(v*(1-v),1e-12));w=PG.solve(A,s.map((v,i)=>v+(MALE[i]-p[i])/K[i]),K).w}return A.map(r=>sig(dot(r,w)))}      // 第4层那一行代码，解十二遍
+const BM=zs(R.map(p=>p.v[3])),BD=zs(R.map(p=>p.v[1])),SC={both:score(BM,BD),bm:score(BM),bd:score(BD),rand:(()=>{const r=NV.rng(RAND);return ALL.map(()=>r())})()};
+function queue(p){                                                 // 从低到高排队。门左边站 k 只；分一样的几只，门插不进去
+  const i=[...ALL].sort((a,b)=>p[a]-p[b]||a-b),q=i.map(k=>p[k]),e=[0,...q,1],cut=[],fn=[0],near=[],rank=[];i.forEach((k,r)=>{fn.push(fn[r]+MALE[k]);rank[k]=r});
+  for(let k=0;k<=N;k++)if(k===0||k===N||q[k]-q[k-1]>1e-12)cut.push(k);for(let k=0,j=0;k<=N;k++){while(j+1<cut.length&&Math.abs(cut[j+1]-k)<=Math.abs(cut[j]-k))j++;near.push(cut[j])}
+  return {i,q,cut,fn,near,rank,t:e.slice(1).map((v,k)=>(v+e[k])/2)};
+}
+const at=(Q,t)=>{let k=0;while(k<N&&Q.q[k]<=t)k++;return k},cells=(Q,k)=>[P-Q.fn[k],Q.fn[k],F-(k-Q.fn[k]),k-Q.fn[k]];                     // 门放在 t，左边几只；抓对、漏掉、冤枉、放对
+function rates(Q,k,r=1){const [a,b,c,d]=cells(Q,k),s=a+r*c,pr=s?a/s:NaN,rc=a/P;return [(a+r*d)/(P+r*F),pr,rc,c/F,a?2*pr*rc/(pr+rc):0]}   // 准确率、查准率、查全率、冤枉率、F1；r：雌的变成几倍
+const roc=Q=>[...Q.cut].reverse().map(k=>{const [a,,c]=cells(Q,k);return [c/F,a/P,k]}),auc=Q=>{const p=roc(Q);let s=0;for(let i=1;i<p.length;i++)s+=(p[i][1]+p[i-1][1])/2*(p[i][0]-p[i-1][0]);return s};
+const allow=(Q,f)=>roc(Q).filter(p=>p[0]<=f+1e-12).reduce((a,b)=>b[1]>a[1]?b:a),bill=(Q,k,c)=>c*Q.fn[k]+F-(k-Q.fn[k]);                      // 冤枉率不超过 f，最多抓对几成；漏一个顶 c 个冤枉，一共几份钱
+const cheap=(Q,c)=>Q.cut.reduce((a,k)=>bill(Q,k,c)<bill(Q,a,c)-1e-9?k:a);
+const BOY=ALL.filter(i=>MALE[i]),GIRL=ALL.filter(i=>!MALE[i]),pairs=(r,n)=>[...Array(n)].map(()=>{const a=BOY[Math.floor(r()*P)];return [a,GIRL[Math.floor(r()*F)]]});      // 闭着眼挑一雄一雌
+const sick=(seed=SICK)=>{const r=NV.rng(seed);return [...Array(1000)].map((_,i)=>r()<(i<10?.95:.05))};                                       // 1000 只，前 10 只有病，95% 准的检查
+const QS={};for(const k in SC)QS[k]=queue(SC[k]);
+
+/* ---------- 现在的场景 ---------- */
+const DEF={use:'both',t:.5,k:0,r:1,c:1,f:.2,test:false,best:false,swept:true},cfg={...DEF},UN={both:'两个一起',bm:'只看体重',bd:'只看嘴厚',rand:'瞎打分'},UC={both:0x00F2A9,bm:0xFBBF24,bd:0xA78BFA,rand:0x94A3B8};
+let Q=QS.both,G=null,run=null,PR={r:null,n:0,hi:0,eq:0,L:[],on:0},SK=null;const AREA={};for(const k in QS)AREA[k]=auc(QS[k]);
+const isSick=()=>X.is('sick'),isCross=()=>X.is('cross');
+function recalc(){
+  Q=QS[cfg.use];if(cfg.best){cfg.k=cheap(Q,cfg.c);cfg.t=null}else if(cfg.t!==null)cfg.k=at(Q,cfg.t);
+  if(isSick()){if(!SK)SK=sick();const x=cfg.test?SK:SK.map(()=>false),a=x.slice(0,10).filter(v=>v).length,c=x.slice(10).filter(v=>v).length;G={tp:a,fn:10-a,fp:c,tn:990-c,acc:(a+990-c)/1000,pr:a+c?a/(a+c):NaN,rc:a/10,fr:c/990,f1:0,x};return}
+  const [tp,fn,fp,tn]=cells(Q,cfg.k),[acc,pr,rc,fr,f1]=rates(Q,cfg.k,cfg.r);G={tp,fn,fp,tn,acc,pr,rc,fr,f1};
+}
+const T=()=>cfg.t!==null?cfg.t:Q.t[cfg.k],pc=(v,d=0)=>Number.isNaN(v)?'—':v>0&&v<.0005?'不到 0.1%':fmt(v*100,v>0&&v<.02||v>.98&&v<1?1:d)+'%',tick=v=>v>=.9995&&v<1?'99.9% 以上':v>.99&&v<1?fmt(v*100,1)+'%':pc(v),nm=v=>v>=1?fmt(v,v<9.95&&v%1?1:0):'1/'+fmt(1/v,0);
+
+/* ---------- 步骤 ---------- */
+const STEPS=[
+{t:'全程总览',on:['cor','peng','gate','bad','wall','roc'],cfg:{},code:['fit','cut','cell'],
+ cam:()=>PG.fit(X.S,[B.cor,B.wall,rocB()],D1),
+ d:'第4层给每只企鹅打了一个分：是雄的有几成机会。333 只按这个分从低到高排成一队，雄的站里侧，雌的站外侧，中间立一道石门：右边的全判成雄，左边的全判成雌。走廊就分成了四块，两块判对，两块判错，数一数，就是左上那面四格墙。推着门从右走到左，右上的亮点跟着走，画出来的线叫 ROC 曲线。门和亮点都能拖。',
+ f:()=>['\\text{准确率} = \\dfrac{\\text{判对的}}{\\text{一共}}',{say:`门在 ${tick(T())}：判对 <b>${G.tp+G.tn}</b> 只，准确率 <b>${pc(G.acc)}</b>`}],
+ fw:'前几层都在造模型，这一层造的是尺子。后面每一层造出新模型，都要拿回来量一量。'},
+{t:'打分，排队，立一道门',on:['cor','peng','gate','bad'],cfg:{},code:['fit','cut'],
+ cam:()=>PG.fit(X.S,[B.cor],D1),
+ d:'体重和嘴厚合起来，第4层给每只算了一个机会，越往右，越像雄的。蓝的是雄，站里侧；橙的是雌，站外侧。模型只管打分，真要说它是雄是雌，还得有一道门。先放在 50%：过了门的判成雄，没过的判成雌。错了 36 只，头顶有红球，准确率 89%。听着不错，可是这 36 只，错得一样吗？',
+ f:()=>[`\\text{准确率} = \\dfrac{${G.tp+G.tn}}{${N}} = ${fmt(G.acc*100,1)}\\%`,{say:`判错 <b>${G.fn+G.fp}</b> 只`}],
+ fw:'第4层的分界线，就是把门放在 50%。那条线能平着挪，挪的就是这道门。'},
+{t:'四个格子',on:['cor','peng','gate','bad','wall','rate'],cfg:{},code:['cut','cell','rate'],
+ cam:()=>PG.fit(X.S,[B.cor,B.wall,rateB()],D1),
+ d:'错的有两种，不能混在一起数。雄的当成了雌的，叫漏掉，18 只；雌的当成了雄的，叫冤枉，也是 18 只。连同两种判对的，正好四格，这面墙叫混淆矩阵。横着看第一行：168 只雄的，抓对 150 只，89%，这叫查全率。竖着看右边一列：判成雄的 168 只，真是雄的 150 只，也是 89%，这叫查准率。这回碰巧一样，挪一挪门，就不一样了。',
+ f:()=>['\\text{查全率} = \\dfrac{\\text{抓对}}{\\text{抓对}+\\text{漏掉}}',`= \\dfrac{${G.tp}}{${G.tp+G.fn}} = ${pc(G.rc).replace('%','\\%')}`,'\\text{查准率} = \\dfrac{\\text{抓对}}{\\text{抓对}+\\text{冤枉}}',`= \\dfrac{${G.tp}}{${G.tp+G.fp}} = ${pc(G.pr).replace('%','\\%')}`],
+ fw:'第0层见过这两个数：真是雄的，判成雄，这是似然；判成雄了，真是雄的，这是后验。把它们弄混，是最常见的错。'},
+{t:'推一推门',on:['cor','peng','gate','bad','wall','rate','curt'],cfg:{t:.3},code:['cut','cell','rate'],own:'push',
+ cam:()=>PG.fit(X.S,[B.cor,B.wall,rateB()],D1),
+ d:'门往左推到 30%，漏掉的只剩 7 只，冤枉的涨到 28 只。往右推到 70%，漏掉 30 只，冤枉的只有 8 只。准确率呢？一个 89.5%，一个 88.6%，几乎没动。所以光报一个准确率，看不出它是宁可漏掉，还是宁可冤枉。走廊里侧的帘子，画的是门放在每个地方会错多少：橙的是冤枉，蓝的是漏掉，一头压下去，另一头就翘起来。',
+ f:()=>[{say:`门在 <b>${tick(T())}</b>：漏掉 <b>${G.fn}</b> 只，冤枉 <b>${G.fp}</b> 只`},{say:`准确率 <b>${fmt(G.acc*100,1)}%</b>，查准率 <b>${pc(G.pr)}</b>，查全率 <b>${pc(G.rc)}</b>`}],
+ fw:'同一个模型，门放在不同的地方，脾气就不一样。要比两个模型，不能只比一道门。'},
+{t:'从头推到尾，走出一条线',on:['cor','peng','gate','bad','roc'],cfg:{},code:['roc','area'],own:'sweep',
+ cam:()=>PG.fit(X.S,[B.cor,rocB()],D1),
+ d:'干脆把门从最右推到最左。每放进来一只雄的，亮点往上走一格；放进来一只雌的，往右走一格。分打得好，雄的都先进来，亮点先贴着左边往上冲，快到顶了才往右拐。走出来的这条线，就叫 ROC 曲线。横着是冤枉率，雌的里头有几成被冤枉；竖着是查全率，雄的里头有几成被抓对。一个模型是一条线，门放在哪，只是线上的一个点。',
+ f:()=>[{say:`门在 <b>${tick(T())}</b>`},{say:`往右走了 <b>${G.fp}</b> 格，冤枉率 <b>${pc(G.fr)}</b>`},{say:`往上走了 <b>${G.tp}</b> 格，查全率 <b>${pc(G.rc)}</b>`}],
+ fw:'分是 0.6 还是 0.9 不要紧，要紧的是谁排在谁前面。把所有的分都乘 2、开个方，队没变，线也不变。'},
+{t:'线下面的面积，是什么意思',on:['cor','peng','pair','roc'],cfg:{},code:['roc','area','pair'],own:'pair',
+ cam:()=>PG.fit(X.S,[B.cor,rocB()],D1),
+ d:'线越往左上角靠越好，所以常拿线下面的面积当总分，叫 AUC，这里是 0.96。它有个很实在的意思：闭着眼挑一只雄的、一只雌的，雄的分更高的机会。挑 100 对看看，每对连一根线，96 对是雄的分高，4 对反了，是红线。只看体重，面积是 0.75；只看嘴厚，0.72；瞎打分，线就贴着对角线走，面积是一半。',
+ f:()=>[{say:`${UN[cfg.use]}：面积 <b>${fmt(AREA[cfg.use],3)}</b>`},{say:`挑了 <b>${PR.n}</b> 对，雄的分高 <b>${PR.hi}</b> 对${PR.eq?`，一样高 <b>${PR.eq}</b> 对`:''}`}],
+ fw:'挑两个，问哪个更好，就能学出一把尺子。大模型听人的话，也是这么开始学的：人只管说两段回答哪段更好。'},
+{t:'换个比例，谁变，谁不变',on:['cor','peng','gate','bad','rate','roc'],cfg:{r:20},code:['cell','ratio'],own:'ratio',
+ cam:()=>PG.fit(X.S,[B.cor,rateB(),rocB()],D1),
+ d:'这 333 只，雌雄差不多一半一半。要是换一群，雌的变成 20 倍呢？门不动，雄的还是抓对 89%，雌的还是冤枉 11%。ROC 一动不动，因为它的横竖两个数，都只在自己那一群里头算。可是冤枉进来的雌的，也变成了 20 倍，判成雄的那一堆里，真是雄的从 89% 掉到 29%。要找的东西越少见，查准率越难看。',
+ f:()=>[`\\text{查准率} = \\dfrac{${G.tp}}{${G.tp} + ${nm(cfg.r)}\\times ${G.fp}} = ${pc(G.pr).replace('%','\\%')}`,{say:`查全率 <b>${pc(G.rc)}</b>，冤枉率 <b>${pc(G.fr)}</b>，都没变`}],
+ fw:'第0层的体检就是这么回事：查得再准，病太少见，阳性里头多半是冤枉的。比例就是先验，换了先验，后验就变。'},
+{t:'门放哪，看哪种错更贵',on:['cor','peng','gate','bad','wall','curt'],cfg:{best:true},code:['cut','cost'],own:'price',
+ cam:()=>PG.fit(X.S,[B.cor,B.wall],D1),
+ d:'帘子的高低，换成一共要花多少钱。两种错一样贵，一个一个地方试过去，门放在 37% 最省：漏掉 8 只，冤枉 22 只，30 份钱。要是漏一个顶 10 个冤枉，比如漏掉的是一个病人，门就得往左挪到 13%：只漏 3 只，冤枉 49 只也认了。其实不用试，只要机会算得准，门直接放在 1 ÷ (1 + 漏一个顶几个)：一样贵是 50%，顶 10 个是 9%，和试出来的差得不太远，钱也多花不了多少。',
+ f:()=>[`\\text{门} = \\dfrac{1}{1+c} = ${pc(1/(1+cfg.c)).replace('%','\\%')}`,{say:cfg.c>=1?`漏一个顶 <b>${nm(cfg.c)}</b> 个冤枉`:`冤枉一个顶 <b>${nm(1/cfg.c)}</b> 个漏掉`},{say:`门在 <b>${tick(T())}</b>，一共 <b>${mo(bill(Q,cfg.k,cfg.c))}</b> 份钱；最少 <b>${mo(bill(Q,cheap(Q,cfg.c),cfg.c))}</b> 份`}],
+ fw:'先算机会，再问代价，最后才动手，三件事分得开。换了代价，模型不用重学，挪一下门就行。'}
+];
+const mo=v=>fmt(v,v%1>1e-9&&v<100?1:0);
+const EXPS={
+sick:{t:'永远说没病，准确率 99%',no:1,step:1,on:['sick','rate'],code:()=>['sick'],own:'sick',cfg:{},
+ cam:()=>PG.fit(X.S,[B.sick,rateB()],D1),
+ d:'1000 只企鹅，一只一根小柱子，10 根紫的生了病。闭着眼全说没病，准确率 99%，可是一只病的都没找到。换成第0层那个 95% 准的检查，查出来的柱子升起来：10 只病的找到 9 只，也冤枉了 50 只，准确率反倒掉到 95%。谁有用，一眼就看得出来。要找的东西越少见，越不能看准确率。',
+ f:()=>[{say:`准确率 <b>${fmt(G.acc*100,1)}%</b>`},{say:`10 只病的，找到 <b>${G.tp}</b> 只，查全率 <b>${pc(G.rc)}</b>`},{say:G.tp+G.fp?`说有病的 ${G.tp+G.fp} 只，真有病 ${G.tp} 只，查准率 <b>${pc(G.pr)}</b>`:'一只都没说有病，查准率算不出来'}],
+ fw:'抓坏账、认垃圾信、找故障，要找的都是少数，都有这个坑。'},
+greedy:{t:'查准率 100%，一点不难',no:2,step:2,on:['cor','peng','gate','bad','wall','rate'],code:()=>['cut','cell','rate','f1'],own:'greedy',cfg:{t:null,k:297},
+ cam:()=>PG.fit(X.S,[B.cor,B.wall,rateB()],D1),
+ d:'只挑分最高的 36 只判成雄，一只都没冤枉，查准率 100%。可是 168 只雄的，只抓到两成。反过来，333 只全判成雄，一只都没漏，查全率 100%，查准率只剩一半。只报一个数，两头都能作弊。常用的办法是把两个数合成一个，叫 F1，哪个低就往哪个靠：前一种 35%，后一种 67%，老老实实把门放在 37%，是 91%。',
+ f:()=>['F_1 = \\dfrac{2 \\times \\text{查准率} \\times \\text{查全率}}{\\text{查准率} + \\text{查全率}}',{say:`查准率 <b>${pc(G.pr)}</b>，查全率 <b>${pc(G.rc)}</b>，F1 <b>${pc(G.f1)}</b>`}],
+ fw:'一个数字一旦成了目标，就会有人钻它的空子。给大模型打分的时候，也常常栽在这上头。'},
+cross:{t:'面积大的，不一定好用',no:3,step:5,on:['roc'],code:()=>['roc','area','allow'],own:'cross',cfg:{use:'bm',f:.2},
+ cam:()=>PG.fit(X.S,[B.roc],PG.dir(.1,.3,1),{t:.1,k:1.06}),
+ d:'只看体重，面积 0.75，黄线；只看嘴厚，0.72，紫线。那就用体重？两条线是交叉的。要是只许冤枉两成的雌的，嘴厚能抓对 60% 的雄的，体重只有 39%；要是许冤枉四成，就倒过来，体重 79%，嘴厚 63%。面积是把所有的门平均了一遍，真用的时候，只有一道门。先想好能冤枉多少，再来比。',
+ f:()=>['bm','bd','both'].map(u=>({say:`许冤枉 ${pc(cfg.f)}，${UN[u]}抓对 <b>${pc(allow(QS[u],cfg.f)[1])}</b>`})),
+ fw:'两个一起看，那条绿线几乎处处都在上面，这才叫真的更好。第10层会看到，几条不怎么样的线索，怎么凑成一条好的。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+const door=k=>{const a=k?Q.q[k-1]:0,b=k<N?Q.q[k]:1,t=(a+b)/2;for(let d=2;d<12;d++){const v=+t.toFixed(d);if(v>a&&v<b)return v.toFixed(d)}return String(t)};      // 位数最少、又正好隔开左右两只的写法
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),f3=a=>a.map(v=>fmt(v,3)).join(', ');add('imp','import numpy as np');
+  if(isSick()){
+    add('sick','病 = np.arange(1000) < 10','# 1000 只，10 只有病');if(!cfg.test){add('sick','说 = np.zeros(1000, bool)','# 闭着眼，全说没病');add('sick','print((说 == 病).mean())','# 准确率 → 0.990',1);add('sick','print(说[病].mean())','# 查全率 → 0.000',1);return O}
+    add('sick','rng = np.random.default_rng(0)');add('sick','说 = rng.random(1000) < np.where(病, .95, .05)','# 95% 准的检查');add('sick','print((说 == 病).mean(), 说[病].mean(), 病[说].mean())','# 准确率、查全率、查准率；每回查出来的不一样');return O;
+  }
+  add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str)");add('load',"d = d[(d[:, 5] != 'NA') & (d[:, 6] != 'NA')]",'# 知道雌雄的 333 只');
+  add('load',"y = d[:, 6] == 'male'");add('load','嘴厚, 体重 = d[:, 3].astype(float), d[:, 5].astype(float)');add('sec','');
+  add('fit','def 打分(*列):','# 第4层那一行，解十二遍');add('fit','    Φ = np.column_stack([np.ones(len(y)), *[(c - c.mean()) / c.std() for c in 列]]); w = np.zeros(Φ.shape[1])');add('fit','    for _ in range(12):');add('fit','        p = 1 / (1 + np.exp(-Φ @ w)); K = p * (1 - p)');add('fit','        w = np.linalg.solve(Φ.T * K @ Φ, Φ.T @ (K * (Φ @ w) + y - p))');add('fit','    return 1 / (1 + np.exp(-Φ @ w))');
+  const ar={both:'体重, 嘴厚',bm:'体重',bd:'嘴厚'}[cfg.use];
+  if(cfg.use==='rand')add('fit','p = np.random.default_rng(0).random(333)','# 瞎打分；和页面上抓的不是同一批');else add('fit',`p = 打分(${ar})`,'# 每只是雄的机会');add('sec','');
+  const curve=()=>{add('roc','def roc(p):','# 门从最右推到最左');add('roc','    门 = np.r_[2, np.unique(p)[::-1]]');add('roc','    return np.array([[(p[~y] >= t).mean(), (p[y] >= t).mean()] for t in 门]).T','# 冤枉率、查全率')};
+  if(isCross()){
+    curve();add('area','def 面积(p):');add('area','    x, z = roc(p); return ((z[1:] + z[:-1]) / 2 * np.diff(x)).sum()');
+    for(const [u,a] of [['bm','体重'],['bd','嘴厚'],['both','体重, 嘴厚']]){add('allow',`x, z = roc(打分(${a})); print(面积(打分(${a})), z[x <= ${cfg.f} + 1e-9].max())`,`# 面积；许冤枉 ${pc(cfg.f)}，抓对几成 → ${f3([AREA[u],allow(QS[u],cfg.f)[1]])}`,1)}return O;
+  }
+  if(X.is(5)){
+    curve();add('area','x, z = roc(p)');const s=cfg.use==='rand';add('area','print(((z[1:] + z[:-1]) / 2 * np.diff(x)).sum())',s?'# 线下面的面积，差不多一半':`# 线下面的面积 → ${fmt(AREA[cfg.use],3)}`,s?0:1);
+    add('pair','A, B = p[y][:, None], p[~y]','# 168 只雄的，165 只雌的，两两都比一遍');add('pair','print((A > B).mean() + (A == B).mean() / 2)',s?'# 雄的分更高的机会，差不多一半':`# 雄的分更高的机会 → ${fmt(AREA[cfg.use],3)}`,s?0:1);return O;
+  }
+  const rd=cfg.use==='rand',tv=cfg.t!==null&&String(cfg.t).length<6?String(cfg.t):door(cfg.k),ok=(c,v)=>rd?['# '+c]:[`# ${c} → ${v}`,1];
+  if(X.is(4)){curve();add('area','x, z = roc(p)');add('area','print(((z[1:] + z[:-1]) / 2 * np.diff(x)).sum())',...ok('线下面的面积',fmt(AREA[cfg.use],3)))}
+  add('cut',`门 = ${tv}`);add('cut','判 = p > 门','# 过了门的，判成雄');add('cut','print((判 == y).mean())',...ok('准确率',fmt(rates(Q,cfg.k)[0],3)));
+  add('cell','抓对, 漏掉, 冤枉, 放对 = [int((判[y == a] == b).sum()) for a, b in ((1, 1), (1, 0), (0, 1), (0, 0))]');add('cell','print(抓对, 漏掉, 冤枉, 放对)',...ok('四个格子',[G.tp,G.fn,G.fp,G.tn].join(', ')));
+  if(X.is(7)){
+    add('sec','');add('cost',`c = ${cfg.c}`,'# 漏一个，顶几个冤枉');add('cost','print(c * 漏掉 + 冤枉)',...ok('这道门花几份钱',fmt(cfg.c*G.fn+G.fp,1)));
+    add('cost','门们 = np.r_[0, np.unique(p), 1]; 门们 = (门们[1:] + 门们[:-1]) / 2','# 每两只中间都试一试');add('cost','钱 = [c * (p[y] < t).sum() + (p[~y] > t).sum() for t in 门们]');
+    const j=cheap(Q,cfg.c);add('cost','print(min(钱), 门们[np.argmin(钱)])',...ok('最少几份钱，门在哪',f3([bill(Q,j,cfg.c),Q.t[j]])));add('cost','print(1 / (1 + c))',`# 不用试，直接算 → ${fmt(1/(1+cfg.c),3)}`,1);return O;
+  }
+  if(X.is(6)){add('sec','');add('ratio',`倍 = ${cfg.r}`,'# 雌的变成几倍');add('ratio','print(抓对 / (抓对 + 倍 * 冤枉))',...ok('查准率',fmt(G.tp/(G.tp+cfg.r*G.fp),3)));add('ratio','print(抓对 / (抓对 + 漏掉), 冤枉 / (冤枉 + 放对))',...ok('查全率、冤枉率，都没变',f3([G.rc,G.fr])));return O}
+  if(G.tp+G.fp)add('rate','查准 = 抓对 / (抓对 + 冤枉)');add('rate','查全 = 抓对 / (抓对 + 漏掉)');add('rate',G.tp+G.fp?'print(查准, 查全)':'print(查全)',...ok(G.tp+G.fp?'查准率、查全率':'查全率',f3(G.tp+G.fp?[G.pr,G.rc]:[G.rc])));
+  if(X.is('greedy')&&G.tp)add('f1','print(2 * 查准 * 查全 / (查准 + 查全))',...ok('F1',fmt(G.f1,3)));return O;
+}
+const two=()=>({line:X.is(6)||isSick()?2:1,on:X.is(6)||isSick()?['先验','似然','b.sum()']:[],note1:'两行都没换零件：这一层不造模型，造尺子',note2:'查准率就是后验：比例是先验，查全率和冤枉率是似然'});
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
+const own={
+  push:()=>seg('门放在',[[.3,'30%'],[.5,'50%'],[.7,'70%']],cfg.t,'t'),sweep:()=>`<div class="btns"><button type="button" class="pri" data-do="sweep">从头推一遍</button><button type="button" data-t="0.5">放回 50%</button></div>`,
+  pair:()=>`<div class="btns"><button type="button" class="pri" data-do="pair">再挑 100 对</button></div>`+seg('打分',Object.entries(UN),cfg.use,'use'),ratio:()=>seg('雌的变成',[[1,'1 倍'],[20,'20 倍'],[100,'100 倍']],cfg.r,'r'),
+  price:()=>seg('漏一个顶',[[.1,'1/10 个'],[1,'1 个'],[10,'10 个']],cfg.c,'c')+`<div class="btns"><button type="button" class="${cfg.best?'on':''}" data-do="best">放到最省的地方</button><button type="button" data-do="calc">直接算</button></div>`,
+  sick:()=>seg('怎么查',[[0,'闭着眼说没病'],[1,'真的查一遍']],+cfg.test,'test'),greedy:()=>seg('判成雄的',[[297,'只要 36 只'],[151,'门放 37%'],[0,'全部']],cfg.k,'k'),cross:()=>seg('许冤枉',[[.1,'一成'],[.2,'两成'],[.4,'四成']],cfg.f,'f')
+};
+function status(){
+  if(isSick())return `<b>1000 只，10 只生了病。</b> ${cfg.test?`说有病的 ${G.tp+G.fp} 只，真有病的只有 ${G.tp} 只。`:'全说没病，10 只都漏掉了。'}`;if(isCross())return `<b>两条线交叉了。</b> 哪个好用，要看能冤枉多少。`;
+  if(X.is(5))return `<b>${UN[cfg.use]}：面积 ${fmt(AREA[cfg.use],3)}。</b> 挑了 ${PR.n} 对，雄的分高 ${PR.hi} 对。`;
+  return `<b>门在 ${tick(T())}：右边 ${N-cfg.k} 只判成雄，对了 ${G.tp} 只；左边 ${cfg.k} 只判成雌，对了 ${G.tn} 只。</b>${cfg.use==='both'?'':` ${UN[cfg.use]}，一共错 ${G.fn+G.fp} 只。`}`;
+}
+function ui(){
+  const s=isSick(),c=isCross(),off=c||X.is(5),v=(id,t)=>$(id).textContent=off?'—':t;v('#rA',pc(G.acc,s?1:0));v('#rP',pc(G.pr));v('#rR',pc(G.rc));v('#rF',pc(G.fr));
+  $('#sT').value=cfg.k;$('#vT').textContent=off||s?'—':tick(T());$('#sR').value=Math.log10(cfg.r);$('#vR').textContent=nm(cfg.r)+' 倍';$('#sC').value=Math.log10(cfg.c);$('#vC').textContent=nm(cfg.c)+' 个';
+  $('#sT').disabled=s||off;$('#sR').disabled=!X.is(6);$('#sC').disabled=!X.is(7);$$('.ctrl [data-use]').forEach(b=>{b.classList.toggle('on',b.dataset.use===cfg.use&&!s&&!c);b.disabled=s||c});$('#status').innerHTML=status();
+}
+
+/* ---------- 3D ---------- */
+const TALL=PG.tall(),D1=PG.dir(.09,.74,1),L=TALL?8.8:14,CW=TALL?.8:1,ROWS=TALL?6:5,HD=CW*ROWS/2,LX=k=>(k/N-.5)*L,DX=TALL?.2:.24,DZ=TALL?.25:.31,Z0=TALL?.24:.3,KP=TALL?.62:.78,CH=1.6,CZ=-HD-.42,BZ=-HD-2.5,BY=TALL?1.75:1.55;
+const BQ=TALL?4.4:4.3,BX=TALL?-1.9:2.85,WC=TALL?2.1:1.75,WH=TALL?1.35:1.55,WX=TALL?-.35:-4.35,RA=TALL?0:-3.7,RB=TALL?0:4.7,RS=TALL?2.1:1.5,RW=.8,RH=TALL?2.4:3.3,RXF=f=>BX+f*BQ,RY=t=>BY+t*BQ,E={},B={};
+const oy=()=>!TALL?0:X.is(0)?4.35:X.is(6)?4.75:0,ry=()=>TALL&&(X.is(2)||X.is(3)||X.is('greedy'))?3.9:0,up1=(b,o)=>({...b,y0:b.y0+o,y1:b.y1+o}),rocB=()=>up1(B.roc,oy()),rateB=()=>up1(X.is(6)?B.rateA:isSick()?B.rateC:B.rateB,ry());      // 窄屏上两块板上下摞着
+const BLUE=0x38BDF8,ORG=0xF97316,RED=0xF43F5E,ICE=0xDCEBFA;
+const RT={acc:['准确率',ICE,0x5B2233],pr:['查准率',BLUE,ORG],rc:['查全率',BLUE,0x173A55],fr:['冤枉率',ORG,0x53301A],f1:['F1',ICE,0x2A3650]};
+const RL=()=>X.is(2)?['rc','pr']:X.is(3)?['acc','pr','rc']:X.is(6)?['pr','rc','fr']:isSick()?['acc','rc','pr']:['pr','rc','f1'];
+const up=g=>{const q=X.S.group(g);return q.vis&&NV.clock()>=q.at},lit=(c,o)=>new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.18,...(o===undefined?{}:{transparent:true,opacity:o,depthWrite:false})}),box=m=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m);
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-3:-2.4,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  // 走廊：里侧站雄的，外侧站雌的
+  MV.island(S,{group:'cor',x:0,y:-.08,z:0,w:L+.36,d:HD*2+.36,top:'body'});MV.grid(S,{group:'cor',rows:ROWS,cols:Math.round(L/CW),cell:CW,x:0,y:0,z:0});
+  E.fl=[box(new THREE.MeshBasicMaterial({color:ORG,transparent:true,opacity:.17,depthWrite:false})),box(new THREE.MeshBasicMaterial({color:BLUE,transparent:true,opacity:.2,depthWrite:false}))];E.fl.forEach(m=>{m.renderOrder=1;m.userData.nvManual=true;m.visible=false});S.add('gate',...E.fl);
+  E.tk=(TALL?[.1,.5,.9]:[.01,.1,.3,.5,.7,.9,.99]).map(p=>({p,l:S.label('',[0,-.05,HD+.5],{group:'cor',cls:'sm'})}));E.tt=S.label('',[0,-.1,HD+1.1],{group:'cor'});
+  S.label(`<b style="color:#7DD3FC">雄的</b>`,[-L/2-.62,.1,-HD/2],{group:'cor'});E.ll=S.label('',[-L/2-.62,.1,HD/2],{group:'cor'});
+  E.F=PG.flock(S,{group:'peng',data:R});ALL.forEach(i=>{E.F.color(i,MALE[i]?0x3FB6F2:0xF58A3C);E.F.look(i,{k:KP},true)});E.F.grow=KP;E.bad=PG.balls(S,{group:'bad',n:N,r:TALL?.075:.09,color:RED,glow:true});
+  // 石门
+  const g=E.gt=new THREE.Group(),st=MV.mat('body'),tp=MV.mat('top'),w=TALL?.2:.26,h=TALL?1.45:1.75;g.add(MV.boxMesh(w,h,w,st,0,h/2,-HD-.05),MV.boxMesh(w,h,w,st,0,h/2,HD+.05),MV.boxMesh(w+.06,.24,HD*2+.6,tp,0,h+.1,0));
+  const pl=box(new THREE.MeshBasicMaterial({color:0x00F2A9,transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide}));pl.scale.set(.02,h,HD*2-.1);pl.position.y=h/2;const ln=box(new THREE.MeshBasicMaterial({color:0x00F2A9}));ln.scale.set(.05,.03,HD*2+.1);ln.position.y=.03;
+  E.gh=box(new THREE.MeshBasicMaterial({visible:false}));E.gh.scale.set(TALL?.9:.7,h+.4,HD*2+.6);E.gh.position.y=h/2;const gm=new THREE.MeshBasicMaterial({color:0x00F2A9});g.add(pl,ln,E.gh,MV.boxMesh(.07,h+.22,.02,gm,0,(h+.22)/2,HD+.05+w/2+.012),MV.boxMesh(.07,.02,HD*2+.6,gm,0,h+.23,0));S.add('gate',g);E.gx=0;E.gv=0;E.gl=S.label('',[0,h+.62,-HD],{group:'gate',cls:'ac'});E.hh=h;
+  E.zl=[0,1,2,3].map(i=>S.label('',[0,0,0],{group:'gate',cls:'num',when:()=>(!TALL||!X.vis('wall')&&!X.vis('rate'))&&!(i<2&&X.vis('curt'))}));
+  // 四格墙：第一行真是雄的，第二行真是雌的；左边判成雌，右边判成雄
+  E.wl=[[1,0,BLUE],[0,0,BLUE],[1,1,ORG],[0,1,ORG]].map(([c,r,col],i)=>{const m=box(lit(col));S.add('wall',m);const x=WX+c*WC,y=BY+(1.5-r)*WH;return {m,x,y,d:0,n:S.label('',[x,y+(TALL?.2:.14),0],{group:'wall',cls:'big'}),t:S.label(['抓对','漏掉','冤枉','放对'][i],[x,y-WH*(TALL?.36:.3),0],{group:'wall',cls:'num'})}});
+  S.label('<b style="color:#7DD3FC">真是雄的</b>',[WX-WC*.5-(TALL?.72:.85),BY+1.5*WH,BZ],{group:'wall'});S.label('<b style="color:#FDBA74">真是雌的</b>',[WX-WC*.5-(TALL?.72:.85),BY+.5*WH,BZ],{group:'wall'});S.label('判成雌',[WX,BY+2*WH+.35,BZ],{group:'wall'});S.label('判成雄',[WX+WC,BY+2*WH+.35,BZ],{group:'wall'});
+  // 几成：一根玻璃柱里两种颜色
+  E.rt=[0,1,2].map(()=>{const a=box(lit(BLUE)),b=box(lit(ORG));a.userData.nvManual=b.userData.nvManual=true;a.visible=b.visible=false;S.add('rate',a,b);return {a,b,v:0,cur:0,x:0,n:S.label('',[0,0,0],{group:'rate',cls:'mid'}),t:S.label('',[0,0,0],{group:'rate'})}});
+  // ROC 板：一块立着的石板
+  const pb=box(new THREE.MeshLambertMaterial({color:0x17223B,emissive:0x0B1426,emissiveIntensity:.6}));pb.scale.set(BQ+.24,BQ+.24,.12);pb.position.set(BX+BQ/2,BY+BQ/2,BZ-.1);S.add('roc',pb,MV.boxMesh(BQ+.5,.16,.42,MV.mat('top'),BX+BQ/2,BY-.2,BZ-.05));E.pb=pb;
+  const gr=PG.bars(S,{group:'roc',n:60,size:.014,color:0x3B4A68}),z=BZ-.02;let k=0;for(let i=0;i<=4;i++){gr.set(k++,V3(RXF(i/4),BY,z),V3(RXF(i/4),BY+BQ,z));gr.set(k++,V3(BX,RY(i/4),z),V3(BX+BQ,RY(i/4),z))}for(let i=0;i<20;i++)gr.set(k++,V3(RXF((i+.2)/20),RY((i+.2)/20),z),V3(RXF((i+.7)/20),RY((i+.7)/20),z),0x94A3B8,.024);gr.end(k);
+  E.rl=[];[[0,'0'],[.5,'50%'],[1,'100%']].forEach(([v,t])=>{if(!TALL||v!==.5)E.rl.push(S.label(t,[RXF(v),BY-.42,BZ+.2],{group:'roc',cls:'sm'}));if(v)E.rl.push(S.label(t,[BX-(TALL?.6:.45),RY(v),BZ],{group:'roc',cls:'sm'}))});E.rl.push(S.label('<b>冤枉率 →</b>',[BX+BQ/2,BY-(TALL?.42:.86),BZ+.2],{group:'roc'}),S.label('<b>查全率</b>',[BX-(TALL?.35:.45),RY(1)+.5,BZ],{group:'roc'}));E.rl.forEach(l=>l.y0=l.p.y);
+  E.cv={};for(const u of ['rand','bd','bm','both'])E.cv[u]=PG.bars(S,{group:'roc',n:N+2,size:.05,color:UC[u]});E.dot=PG.balls(S,{group:'roc',n:3,r:TALL?.12:.14,color:0x00F2A9,glow:true});E.gd=PG.bars(S,{group:'roc',n:6,size:.022,color:0x00F2A9});E.ra=S.label('',[0,0,0],{group:'roc',cls:'ac'});E.cl=['bm','bd','rand'].map(u=>S.label('',[0,0,0],{group:'roc',cls:'num'}));
+  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(new Float32Array((N+2)*18),3));E.area=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:0x00F2A9,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide}));E.area.frustumCulled=false;S.add('roc',E.area);
+  E.rm=S.group('roc').objs.slice();E.rm.forEach(m=>m.userData.y0=m.position.y);E.oy=0;
+  // 帘子：门放在每个地方，会错多少（花多少）
+  E.cn=TALL?83:111;E.cu=PG.field(S,{group:'curt',nx:E.cn,nz:1,w:L,d:.2,x:0,y:.02,z:CZ,gap:.9,speed:9});E.cu2=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),new THREE.MeshLambertMaterial({color:ORG,emissive:ORG,emissiveIntensity:.16}),E.cn);E.cu2.frustumCulled=false;S.add('curt',E.cu2);E.ca=new Float64Array(E.cn);E.cb=new Float64Array(E.cn);E.ta=new Float64Array(E.cn);E.tb=new Float64Array(E.cn);
+  E.ck=PG.bars(S,{group:'curt',n:1,size:.06,color:0x00F2A9});E.ct=S.label('',[0,0,0],{group:'curt',cls:'ac'});E.cx=[S.label('<b style="color:#FDBA74">冤枉</b>',[0,0,0],{group:'curt'}),S.label('<b style="color:#7DD3FC">漏掉</b>',[0,0,0],{group:'curt'})];
+  E.pr=PG.bars(S,{group:'pair',n:100,size:.028});E.pt=S.label('',[0,TALL?1.05:1.5,-HD-.2],{group:'pair',cls:'ac'});
+  // 1000 只，10 只有病
+  MV.island(S,{group:'sick',x:0,y:-.03,z:0,w:L+.3,d:HD*2+.3});E.sk=PG.field(S,{group:'sick',nx:TALL?40:50,nz:TALL?25:20,w:L,d:HD*2,x:0,y:0,z:0,gap:.7,speed:5});E.sb=PG.balls(S,{group:'sick',n:80,r:.1,color:RED,glow:true});E.sp=PG.pick(NV.rng(5),1000,1000);
+  const rg=E.ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.022,8,32),new THREE.MeshBasicMaterial({color:0x00F2A9}));rg.rotation.x=Math.PI/2;rg.userData.nvManual=true;rg.visible=false;S.add('peng',rg);
+  const rb=(x,n)=>PG.b3(x-RS*(n-1)/2-RW*.8,x+RS*(n-1)/2+RW*.8,BY,BY+RH+1,BZ-.4,BZ+.4);
+  Object.assign(B,{cor:PG.b3(-L/2-1,L/2+.2,-.4,2.4,-HD-.2,HD+1.2),wall:PG.b3(WX-WC*.5-(TALL?1.4:1.6),WX+WC*1.5,BY,BY+WH*2+.6,BZ,BZ+1),roc:PG.b3(BX-.8,BX+BQ+.2,BY-.6,BY+BQ+.7,BZ-.2,BZ+.2),rateA:rb(RA,3),rateB:rb(RB,3),rateC:rb(0,3),sick:PG.b3(-L/2-.2,L/2+.2,-.4,1.3,-HD-.2,HD+.2)});
+  S.box('all',{x:0,y:2,w:L+3,h:9});MV.stars(S);S.hover(hover);
+  E.drag=PG.drag(S,{
+    pick:e=>{if(S.visible('gate')&&S.pick(e,[E.gh]))return {g:1};if(S.visible('roc')&&!isCross()&&!X.is(5)){const r=S.wrap.getBoundingClientRect(),v=V3(RXF(G.fr),RY(G.rc)+oy(),BZ+.1).project(S.camera);if(Math.hypot(r.left+(v.x+1)/2*r.width-e.clientX,r.top+(1-v.y)/2*r.height-e.clientY)<22)return {d:1}}return null},
+    start:(h,e)=>{X.clear();if(h.g){const p=PG.hit(S,e,E.hh/2);h.off=p?p.x-LX(cfg.k):0}},
+    move:(h,e)=>{if(h.g){const p=PG.hit(S,e,E.hh/2);if(p)gate(Math.round(((p.x-h.off)/L+.5)*N))}else{const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,BZ));if(p){const a=(p.x-BX)/BQ,b=(p.y-BY-oy())/BQ;gate(roc(Q).reduce((m,q)=>{const d=(q[0]-a)**2+(q[1]-b)**2;return d<m[0]?[d,q[2]]:m},[9,0])[1])}}}
+  });
+  S.onFrame(frame);return S;
+}
+const gate=k=>{cfg.t=null;cfg.best=false;cfg.swept=true;cfg.k=Q.near[clamp(k,0,N)];recalc();X.refresh()};
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0){E.hov=i;const p=R[i],r=Q.rank[i],m=r>=cfg.k,ok=m===!!MALE[i];return {html:`<b>${PG.SP[p.sp]}</b>，${MALE[i]?'雄':'雌'}<br>体重 ${PG.th(p.v[3])} 克，嘴厚 ${fmt(p.v[1],1)} 毫米<br>${UN[cfg.use]}，是雄的机会 <b>${tick(SC[cfg.use][i])}</b>${X.vis('gate')?`<br>判成${m?'雄':'雌'}，${ok?'对了':MALE[i]?'漏掉了':'冤枉了'}`:''}`}}}
+  if(S.visible('roc')&&S.pick(e,[E.pb])){const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,BZ)),a=(p.x-BX)/BQ,b=(p.y-BY-oy())/BQ,q=roc(Q).reduce((m,q)=>{const d=(q[0]-a)**2+(q[1]-b)**2;return d<m[0]?[d,q]:m},[9,null])[1];if(q)return {html:`${UN[cfg.use]}，门在 ${tick(Q.t[q[2]])}<br>冤枉率 ${pc(q[0])}，查全率 <b>${pc(q[1])}</b>`}}
+  if(S.visible('sick')){const h=S.pick(e,[E.sk.mesh]);if(h){const k=E.sp[h.instanceId];return {html:`${k<10?'<b>有病</b>':'没病'}，${G.x[k]?'说它有病':'说它没病'}`}}}return null;
+}
+function spots(Q){if(Q.pos)return Q.pos;const a=[[],[]],pos=[];Q.i.forEach((i,r)=>{const x=LX(r+.5),m=MALE[i],q=a[m];let j=0;while(q[j]!==undefined&&x-q[j]<DX)j++;q[j]=x;pos[i]=V3(x,0,(m?-1:1)*(Z0+j*DZ))});return Q.pos=pos}      // 挨着中线往外站，站不下就往外挪一排
+function seat(how){const p=spots(Q),F_=E.F;ALL.forEach(i=>{const r=Q.rank[i];if(how==='in'){F_.put(i,V3(-L/2-1.6,0,0));F_.walk(i,[V3(p[i].x,0,0),p[i]],{delay:.2+(N-r)*.006,v:TALL?5:7})}else if(how&&E.seat!==cfg.use)F_.walk(i,[p[i]],{dur:1.1,delay:r%7*.03});else if(E.seat!==cfg.use||!F_.s[i].path)F_.put(i,p[i])});E.seat=cfg.use}
+function drawCor(){let last=-9;E.ll.p.x=-L/2-(cfg.r>1.05?1:.62);E.ll.el.innerHTML=`<b style="color:#FDBA74">雌的${cfg.r>1.05?` ×${nm(cfg.r)}`:''}</b>`;E.tk.forEach(q=>{const k=at(Q,q.p),x=LX(k),ok=k>4&&k<N-4&&x-last>(TALL?.9:.8);if(ok)last=x;q.l.p.x=x;q.l.el.textContent=ok?fmt(q.p*100,0)+'%':''});E.tt.el.innerHTML=`<b>${cfg.use==='rand'?'瞎打的分':'是雄的机会'} →</b>`}
+function drawGate(){
+  E.gv=LX(cfg.k);E.gl.el.innerHTML=TALL?`门 ${tick(T())}`:`判成雌 ← 门 ${tick(T())} → 判成雄`;
+  [['抓对',G.tp],['漏掉',G.fn],['冤枉',G.fp],['放对',G.tn]].forEach(([t,v],i)=>{const m=i>1&&cfg.r>1.05?` ×${nm(cfg.r)}`:'';E.zl[i].el.innerHTML=i===1||i===2?`<b style="color:#FDA4AF">${t} ${v}${m}</b>`:`${t} ${v}${m}`});
+}
+function drawWall(){const v=[G.tp,G.fn,G.fp,G.tn];E.wl.forEach((q,i)=>{q.d=.08+(TALL?.35:.6)*Math.sqrt(v[i]/170);q.n.el.textContent=v[i];q.n.el.style.color=i===1||i===2?'#FDA4AF':'';q.m.material.color.set(q.m.material.emissive).multiplyScalar(.35+.65*Math.sqrt(v[i]/170))})}
+const rateX=()=>isSick()?0:X.is(6)?RA:RB;
+function drawRate(){const l=RL();E.rt.forEach((q,i)=>{const k=l[i],on=q.on=!!k;q.n.el.textContent=on?pc(G[k],isSick()&&k==='acc'?1:0):'';q.t.el.textContent=on?RT[k][0]:'';if(!on)return;q.v=Number.isNaN(G[k])?0:G[k];q.no=Number.isNaN(G[k]);q.x=rateX()+(i-(l.length-1)/2)*RS;const [,a,b]=isSick()&&k!=='acc'?[0,0xA78BFA,k==='pr'?0x64759A:0x3A2F63]:RT[k],w=q.no?0x24304A:b;q.a.material.color.set(a);q.a.material.emissive.set(a);q.b.material.color.set(w);q.b.material.emissive.set(w)});}
+function drawRoc(){
+  const o=oy();if(E.oy!==o){E.oy=o;E.rm.forEach(m=>m.position.y=m.userData.y0+o);E.rl.forEach(l=>l.p.y=l.y0+o)}
+  const all=X.is(5)||isCross(),p=roc(Q),now=p.findIndex(q=>q[2]===cfg.k),c=new THREE.Color(),z=BZ+.03,s=.025;
+  for(const u in E.cv){const on=u===cfg.use&&!isCross()||all&&(isCross()?u!=='rand':true),q=on?roc(QS[u]):[],me=u===cfg.use&&!isCross(),w=me||isCross()&&u!=='both'?.062:.034;let n=0;
+    for(let i=1;i<q.length;i++){const a=V3(RXF(q[i-1][0]),RY(q[i-1][1]),z+(me?.012:0)),b=V3(RXF(q[i][0]),RY(q[i][1]),a.z),d=b.clone().sub(a);if(d.lengthSq()>1e-10)d.setLength(w/2);a.sub(d);b.add(d);c.set(UC[u]).multiplyScalar(me?cfg.swept||i<=now?1:.22:isCross()?u==='both'?.45:1:.6);E.cv[u].set(n++,a,b,c.getHex(),w)}E.cv[u].end(n)}
+  const f=E.area.geometry.attributes.position;let n=0;if(!isCross())for(let i=1;i<=(cfg.swept?p.length-1:now);i++){const x0=RXF(p[i-1][0]),x1=RXF(p[i][0]);if(x1-x0<1e-6)continue;const y0=RY(p[i-1][1]),y1=RY(p[i][1]),q=[x0,BY,x1,BY,x1,y1,x0,BY,x1,y1,x0,y0];for(let j=0;j<6;j++)f.setXYZ(n++,q[j*2],q[j*2+1],BZ-.005)}E.area.geometry.setDrawRange(0,n);f.needsUpdate=true;
+  let d=0,g=0;if(isCross()){const x=RXF(cfg.f);E.gd.set(g++,V3(x,BY,z),V3(x,BY+BQ,z),0x00F2A9,.03);['bm','bd'].forEach(u=>{const q=allow(QS[u],cfg.f);E.dot.set(d++,V3(x,RY(q[1]),z+.08),UC[u]);E.gd.set(g++,V3(BX,RY(q[1]),z),V3(x,RY(q[1]),z),UC[u],.018)})}
+  else if(!all){const a=V3(RXF(G.fr),RY(G.rc),z+.05);E.dot.set(d++,a,0x00F2A9);E.gd.set(g++,V3(a.x,BY,z),a);E.gd.set(g++,V3(BX,a.y,z),a)}E.dot.end(d);E.gd.end(g);
+  if(all){E.ra.el.innerHTML=isCross()?'':`面积 ${fmt(AREA[cfg.use],2)}`;E.ra.p.set(BX+BQ*.66,RY(.36)+o,BZ+.1)}else{E.ra.el.innerHTML=`查全 ${pc(G.rc)}，冤枉 ${pc(G.fr)}`;const r=G.fr<.5;E.ra.p.set(RXF(G.fr)+(r?1.55:-1.5),RY(G.rc)-(G.rc>.25?.6:-.4)+o,BZ+.1)}
+  E.cl.forEach((l,i)=>{const u=['bm','bd','rand'][i],on=all&&u!==cfg.use&&!(isCross()&&u==='rand')||isCross()&&u!=='rand',q=isCross()?[[.6,.86],[.36,.5]][i]:[[.62,.86],[.3,.64],[.56,.48]][i];l.el.innerHTML=on?`<b style="color:#${UC[u].toString(16).padStart(6,'0')}">${UN[u]} ${fmt(AREA[u],2)}</b>`:'';if(q)l.p.set(RXF(q[0]),RY(q[1])+o,BZ+.12)});
+}
+function drawCurt(){
+  const c=cfg.c,sc=1.5*Math.min(F,c*P),K=j=>Q.near[Math.round((j+.5)/E.cn*N)];for(let j=0;j<E.cn;j++){const k=K(j),a=c*Q.fn[k]/sc,b=(F-(k-Q.fn[k]))/sc,m=1.12;E.ta[j]=Math.min(m,a)*CH;E.tb[j]=Math.min(m-Math.min(m,a),b)*CH}
+  E.cu.set(j=>[E.ta[j],BLUE]);const v=Math.min(1.12,bill(Q,cfg.k,c)/sc)*CH,x=LX(cfg.k);E.ck.set(0,V3(x,.02,CZ+.16),V3(x,v+.12,CZ+.16));E.ck.end(1);E.ct.p.set(x>L/2-2?x-.95:x+.95,v+.36,CZ);E.ct.el.innerHTML=X.is(7)?`${mo(bill(Q,cfg.k,c))} 份钱`:`错 ${G.fn+G.fp} 只`;E.cx[0].p.set(-L/2+.55,Math.min(1.12,F/sc)*CH+.25,CZ);E.cx[1].p.set(L/2-.55,Math.min(1.12,c*P/sc)*CH+.25,CZ);
+}
+function drawPair(){const L_=PR.L.slice(0,PR.on),p=SC[cfg.use];L_.forEach(([a,b],i)=>{const A=E.F.s[a].p,B_=E.F.s[b].p,h=.62*KP+.1;E.pr.set(i,V3(A.x,h,A.z),V3(B_.x,h,B_.z),p[a]>p[b]?0x5E9CCB:p[a]===p[b]?0x94A3B8:RED,p[a]>p[b]?.018:.05)});E.pr.end(L_.length);E.pt.el.textContent=PR.n?`挑了 ${PR.n} 对，${PR.hi} 对雄的分高`:''}
+function drawSick(){
+  const nx=E.sk.nx,c=new THREE.Color();let n=0;E.sk.set((i,j)=>{const k=E.sp[j*nx+i],ill=k<10,x=G.x[k];return [x?.95:.12,c.set(ill?0xA78BFA:x?0x7C8DB0:0x3A4766).getHex()]});
+  for(let j=0;j<1000;j++){const k=E.sp[j];if((k<10)===G.x[k])continue;if(n<80)E.sb.set(n++,V3(E.sk.px(j%nx),(G.x[k]?.95:.12)+.22,E.sk.pz(Math.floor(j/nx))))}E.sb.end(n);
+}
+function draw(){
+  const S=X.S;if(!S)return;const v=X.vis;if(v('sick')){drawSick();drawRate();return}if(v('roc'))drawRoc();if(v('cor'))drawCor();if(v('gate'))drawGate();if(v('wall'))drawWall();if(v('rate'))drawRate();if(v('curt'))drawCurt();if(v('pair'))drawPair();
+}
+function frame(now,dt){
+  const S=X.S,f=NV.RM?1:Math.min(1,dt*12);
+  if(run){const u=(now-run.t)/run.d;if(u>=1){run=null;cfg.swept=true;cfg.k=0;recalc();X.refresh(true);X.at(()=>{cfg.t=.5;recalc();X.refresh(true)},1.6)}else if(u>0){const k=Q.near[Math.round(N*(1-u))];if(k!==cfg.k){cfg.k=k;recalc();X.refresh()}}}
+  if(PR.on<PR.L.length&&X.vis('pair')&&!E.F.busy()){PR.w=(PR.w||0)+dt*(NV.RM?1e4:42);while(PR.w>=1&&PR.on<PR.L.length){PR.w--;tally(PR.L[PR.on++])}drawPair();if(PR.on===PR.L.length||now-(PR.s||0)>.15){PR.s=now;X.formulas();ui()}}
+  E.fl.forEach(m=>{if(!X.vis('gate'))m.visible=false});
+  if(X.vis('gate')){
+    const d=E.gv-E.gx;E.gx=run||Math.abs(d)<.004||E.drag&&E.drag.on?E.gv:E.gx+d*f;const x=E.gx,z=HD*2-.02;E.gt.position.x=x;E.gl.p.x=clamp(x,-L/2+(TALL?.6:1.9),L/2-(TALL?.6:1.9));
+    [[-L/2,x],[x,L/2]].forEach(([a,b],i)=>{E.fl[i].visible=b-a>.02;E.fl[i].scale.set(Math.max(.01,b-a),.02,z);E.fl[i].position.set((a+b)/2,.02,0)});
+    const a=(x-L/2)/2,b=(x+L/2)/2,wide=[x+L/2,L/2-x];[[b,-HD-.1,.75,1],[a,-HD-.1,.75,0],[b,HD+.02,.05,1],[a,HD+.02,.05,0]].forEach(([p,q,y,s],i)=>{const l=E.zl[i];l.p.set(p,y,q);l.el.style.visibility=wide[s]<1.3?'hidden':''});
+  }
+  if(X.vis('bad')){let k=0;const s=E.F.s;ALL.forEach(i=>{if((Q.rank[i]>=cfg.k)!==!!MALE[i]&&!s[i].path){const q=s[i];E.bad.set(k++,V3(q.p.x,q.p.y+.62*q.k+.1,q.p.z))}});E.bad.end(k)}
+  if(X.vis('wall'))E.wl.forEach(q=>{q.c=(q.c||.05)+(q.d-(q.c||.05))*f;q.m.scale.set(WC*.92,WH*.88,q.c);q.m.position.set(q.x,q.y,BZ+q.c/2);q.n.p.z=q.t.p.z=BZ+q.c+.05});
+  E.rt.forEach(q=>{q.a.visible=q.b.visible=up('rate')&&!!q.on;if(!q.a.visible)return;q.cur+=(q.v-q.cur)*f;const h=RH*q.cur,y=BY+ry();q.a.scale.set(RW,Math.max(.001,h),RW*.7);q.a.position.set(q.x,y+h/2,BZ);q.b.scale.set(RW,Math.max(.001,RH-h),RW*.7);q.b.position.set(q.x,y+h+(RH-h)/2,BZ);q.n.p.set(q.x,y+RH+(TALL?1.05:.9),BZ);q.t.p.set(q.x,y+RH+.36,BZ)});
+  if(X.vis('curt')){const m=new THREE.Matrix4();for(let j=0;j<E.cn;j++){E.ca[j]+=(E.ta[j]-E.ca[j])*f;E.cb[j]+=(E.tb[j]-E.cb[j])*f;m.makeScale(L/E.cn*.9,Math.max(.001,E.cb[j]),.18).setPosition(E.cu.px(j),E.cb[j]<.012?-60:.02+E.cu.cur[j],CZ);E.cu2.setMatrixAt(j,m)}E.cu2.instanceMatrix.needsUpdate=true}
+  const g=E.ring,i=E.hov;if(i>=0&&S.visible('peng')){const s=E.F.s[i];g.visible=true;g.position.set(s.p.x,s.p.y+.03,s.p.z)}else g.visible=false;
+}
+const tally=([a,b])=>{const p=SC[cfg.use];PR.n++;if(p[a]>p[b])PR.hi++;else if(p[a]===p[b])PR.eq++};
+function more(fresh){if(fresh)PR={r:NV.rng(PAIR),n:0,hi:0,eq:0,L:[],on:0};while(PR.on<PR.L.length)tally(PR.L[PR.on++]);PR.L=pairs(PR.r,100);PR.on=0;PR.w=0;if(NV.RM||!X.S)while(PR.on<100)tally(PR.L[PR.on++])}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  run=null;Object.assign(cfg,DEF,s.cfg);recalc();
+  if(X.is(4)&&anim&&!intro)sweep();if(X.is(5))more(true);if(X.S)seat(intro?'in':anim&&X.vis('peng')?'walk':'');
+}
+function sweep(){if(NV.RM||!X.S)return;cfg.t=null;cfg.swept=false;cfg.k=N;recalc();run={t:NV.clock()+1.1,d:7.5}}
+const X=PG.lesson({n:6,steps:STEPS,exps:EXPS,base:['cor','peng','gate'],delay:g=>({wall:.1,rate:.35,roc:.25,curt:.3})[g]||0,groups:['cor','peng','gate','bad','wall','rate','roc','curt','pair','sick'],build,enter,draw,ui,code,two,own,stop:()=>{run=null}});
+const change=f=>{X.clear();f();recalc();if(X.S)seat('walk');X.refresh(true)};
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+$('#sT').addEventListener('input',e=>{X.clear();gate(+e.target.value)});$('#sR').addEventListener('input',e=>{cfg.r=+(10**+e.target.value).toPrecision(2);recalc();X.refresh()});$('#sC').addEventListener('input',e=>{cfg.c=+(10**+e.target.value).toPrecision(2);cfg.best=true;recalc();X.refresh()});
+const setU=u=>change(()=>{const t=T();cfg.use=u;if(cfg.t===null&&!cfg.best)cfg.k=QS[u].near[at(QS[u],t)];cfg.swept=true;if(X.is(5))more(true)});
+$$('.ctrl [data-use]').forEach(b=>b.addEventListener('click',()=>setU(b.dataset.use)));
+$('#own').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.use)setU(d.use);else if(d.t!==undefined)change(()=>{cfg.t=+d.t;cfg.best=false;cfg.swept=true});else if(d.r!==undefined)change(()=>{cfg.r=+d.r});else if(d.c!==undefined)change(()=>{cfg.c=+d.c;cfg.best=true});else if(d.test!==undefined)change(()=>{cfg.test=!!+d.test});
+  else if(d.k!==undefined)change(()=>{cfg.t=null;cfg.k=+d.k});else if(d.f!==undefined)change(()=>{cfg.f=+d.f});
+  else if(d.do==='sweep'){X.clear();sweep();X.refresh(true)}else if(d.do==='pair')change(()=>more());else if(d.do==='best')change(()=>{cfg.best=true});else if(d.do==='calc')change(()=>{cfg.best=false;cfg.t=1/(1+cfg.c)});
+});
+window.ML6={cfg,R,SC,QS,MALE,P,F,N,queue,at,cells,rates,roc,auc,allow,bill,cheap,pairs,sick,PAIR,AREA,get Q(){return Q},get G(){return G},get PR(){return PR},get code(){return $('#code').dataset.src},get S(){return X.S},E,X};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
