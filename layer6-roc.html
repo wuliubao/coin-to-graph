@@ -36,7 +36,7 @@
       <label class="row" for="sC"><span>漏一个顶</span><input type="range" id="sC" min="-1" max="1" step="0.02" value="0" aria-label="漏掉一个顶几个冤枉"><output id="vC">1 个</output></label>
     </div>
     <div>
-      <div class="seg" role="group" aria-label="按什么打分"><span style="min-width:2.2em">打分</span><button type="button" data-use="both">两个一起</button><button type="button" data-use="bm">只看体重</button><button type="button" data-use="bd">只看嘴厚</button><button type="button" data-use="rand">瞎打分</button></div>
+      <div class="seg" role="group" aria-label="看哪个尺寸打分"><span>看哪个</span><button type="button" data-use="both">两个</button><button type="button" data-use="bm">体重</button><button type="button" data-use="bd">嘴厚</button><button type="button" data-use="rand">瞎猜</button></div>
       <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
       <p class="status" id="status"></p>
     </div>
@@ -128,7 +128,7 @@ const sick=(seed=SICK)=>{const r=NV.rng(seed);return [...Array(1000)].map((_,i)=
 const QS={};for(const k in SC)QS[k]=queue(SC[k]);
 
 /* ---------- 现在的场景 ---------- */
-const DEF={use:'both',t:.5,k:0,r:1,c:1,f:.2,test:false,best:false,swept:true},cfg={...DEF},UN={both:'两个一起',bm:'只看体重',bd:'只看嘴厚',rand:'瞎打分'},UC={both:0x00F2A9,bm:0xFBBF24,bd:0xA78BFA,rand:0x94A3B8};
+const DEF={use:'both',t:.5,k:0,r:1,c:1,f:.2,test:false,best:false,swept:true},cfg={...DEF},UN={both:'两个一起',bm:'只看体重',bd:'只看嘴厚',rand:'瞎打分'},UB={both:'两个',bm:'体重',bd:'嘴厚',rand:'瞎猜'},UC={both:0x00F2A9,bm:0xFBBF24,bd:0xA78BFA,rand:0x94A3B8};
 let Q=QS.both,G=null,run=null,PR={r:null,n:0,hi:0,eq:0,L:[],on:0},SK=null;const AREA={};for(const k in QS)AREA[k]=auc(QS[k]);
 const isSick=()=>X.is('sick'),isCross=()=>X.is('cross');
 function recalc(){
@@ -241,7 +241,7 @@ const two=()=>({line:X.is(6)||isSick()?2:1,on:X.is(6)||isSick()?['先验','似�
 const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
 const own={
   push:()=>seg('门放在',[[.3,'30%'],[.5,'50%'],[.7,'70%']],cfg.t,'t'),sweep:()=>`<div class="btns"><button type="button" class="pri" data-do="sweep">从头推一遍</button><button type="button" data-t="0.5">放回 50%</button></div>`,
-  pair:()=>`<div class="btns"><button type="button" class="pri" data-do="pair">再挑 100 对</button></div>`+seg('打分',Object.entries(UN),cfg.use,'use'),ratio:()=>seg('雌的变成',[[1,'1 倍'],[20,'20 倍'],[100,'100 倍']],cfg.r,'r'),
+  pair:()=>`<div class="btns"><button type="button" class="pri" data-do="pair">再挑 100 对</button></div>`+seg('看哪个',Object.entries(UB),cfg.use,'use'),ratio:()=>seg('雌的变成',[[1,'1 倍'],[20,'20 倍'],[100,'100 倍']],cfg.r,'r'),
   price:()=>seg('漏一个顶',[[.1,'1/10 个'],[1,'1 个'],[10,'10 个']],cfg.c,'c')+`<div class="btns"><button type="button" class="${cfg.best?'on':''}" data-do="best">放到最省的地方</button><button type="button" data-do="calc">直接算</button></div>`,
   sick:()=>seg('怎么查',[[0,'闭着眼说没病'],[1,'真的查一遍']],+cfg.test,'test'),greedy:()=>seg('判成雄的',[[297,'只要 36 只'],[151,'门放 37%'],[0,'全部']],cfg.k,'k'),cross:()=>seg('许冤枉',[[.1,'一成'],[.2,'两成'],[.4,'四成']],cfg.f,'f')
 };
