@@ -48,4 +48,12 @@ def layer3():
     o['Z'] = L(Z); o['tb'] = [round(v + gauss(r), 1) for v in V[i][:, 2]]; o['round'] = [L(ridge(Z, b, l)) for l in (0, .3, 1, 3, 10, 30)]; o['dia~'] = [L(lasso(Z, b, l)) for l in (200, 500, 1000, 3000, 6000)]
     o['twin~'] = [L(ridge(T, t, 0)), L(ridge(T, t, 3)), L(lasso(T, t, 1000))]; w, e = junk(JUNK); o['junk~'] = L(w); o['junkte~'] = L(e); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3}[sys.argv[1]]()))
+def layer4():
+    import numpy as np
+    from layer4 import fit, cost, wrong, A1, A2, A3, MALE, one, ruler, V, SP, bend, giants, land, pfit, LAND
+    o = {}; L = lambda a: np.asarray(a, float).tolist()
+    for k, A in (('bm', A1), ('bd', A2), ('both', A3)): h = fit(A, MALE); o['h_' + k] = L(h); o['c_' + k] = L([cost(A, MALE, w) for w in h]); o['e_' + k] = [wrong(A, MALE, w) for w in h]
+    m = SP != 1; A, t = one(ruler(V[m][:, 3]), ruler(V[m][:, 1])), (SP[m] == 0) * 1.; o['sep~'] = L(fit(A, t)); o['sep1'] = L(fit(A, t, 1.)); c = (SP == 1) * 1.; o['line'] = L(fit(bend('line'), c)[-1]); o['curve'] = L(fit(bend('curve'), c, it=25)[-1]); o['curveErr'] = wrong(bend('curve'), c, np.array(o['curve']))
+    o['g'] = L(giants()); q = land(LAND); o['land'] = L(q); o['pois'] = L(pfit(one(np.arange(20.)), q)); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4}[sys.argv[1]]()))

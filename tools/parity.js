@@ -17,7 +17,11 @@ const PAGE={
     o['learn~']=M.learn([12,40,100],[1,3,9],40,3);const m=M.many(NV.rng(1),60);o.many1=m.map(q=>q[0][0]);o['many9≈']=[.05,.5,.95].map(u=>PG.quant(m.map(q=>q[1][0]),u));return o}],
   3:['layer3-ridge.html',()=>{const M=ML3,o={},i=M.drawN(NV.rng(829),12),L=M.LAMS,C=L.map(l=>M.curve(i,l));o.i=i;o.w=C.slice(3).map(c=>[...c.w,c.m,c.tr,c.te]);o['w~']=C.slice(1,3).map(c=>[c.tr,c.te]);o.loo=L.slice(4).map(l=>M.loo(i,l));o['loo~']=L.slice(2,4).map(l=>M.loo(i,l));o.ev=L.slice(3).map(l=>M.evidence(i,l));
     o.post=M.bundle(i,1,1);o.spread=[175,200,225,235].map(x=>M.spread(i,1,x));const c=M.clues(i),t=M.clues(i,5);o.Z=c.Z;o.tb=t.b;o.round=[0,.3,1,3,10,30].map(l=>M.ridge(c.Z,c.y,l));o['dia~']=[200,500,1000,3000,6000].map(l=>M.lasso(c.Z,c.y,l));o['twin~']=[M.ridge(t.Z,t.y,0),M.ridge(t.Z,t.y,3),M.lasso(t.Z,t.y,1000)];
-    const j=M.junk(8);o['junk~']=j.ws;o['junkte~']=j.te;return o}]
+    const j=M.junk(8);o['junk~']=j.ws;o['junkte~']=j.te;return o}],
+  4:['layer4-logistic.html',()=>{const M=ML4,o={},D=M.D,R=D.filter(p=>p.sex>=0),z=a=>{const m=PG.mean(a),s=PG.sd(a);return a.map(v=>(v-m)/s)},one=(...c)=>c[0].map((_,i)=>[1,...c.map(q=>q[i])]),y=R.map(p=>p.sex),a=z(R.map(p=>p.v[3])),b=z(R.map(p=>p.v[1]));
+    for(const [k,A] of [['bm',one(a)],['bd',one(b)],['both',one(a,b)]]){const h=M.fit(A,y);o['h_'+k]=h;o['c_'+k]=h.map(w=>M.cost(A,y,w));o['e_'+k]=h.map(w=>M.wrong(A,y,w))}
+    const S=D.filter(p=>p.sp!==1),A=one(z(S.map(p=>p.v[3])),z(S.map(p=>p.v[1]))),t=S.map(p=>p.sp===0?1:0);o['sep~']=M.fit(A,t);o.sep1=M.fit(A,t,1);const u=z(D.map(p=>p.v[0])),v=z(D.map(p=>p.v[1])),c=D.map(p=>p.sp===1?1:0),C=u.map((q,i)=>[1,q,v[i],q*q,v[i]*v[i],q*v[i]]);o.line=M.fit(one(u,v),c)[12];o.curve=M.fit(C,c,0,25)[25];o.curveErr=M.wrong(C,c,o.curve);
+    o.g=M.giants();const q=M.land(6);o.land=q;o.pois=M.pfit(q);return o}]
 };
 (async()=>{let fail=0;for(const k in PAGE){if(process.argv[2]&&process.argv[2]!==k)continue;
   const P=JSON.parse(execFileSync('python3',[path.join(__dirname,'parity_ref.py'),k],{maxBuffer:1e9})),{b,p}=await open(PAGE[k][0],{rm:1}),o=await p.evaluate(PAGE[k][1]);await b.close();

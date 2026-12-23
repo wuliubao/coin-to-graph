@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第4层 画一条分界线</title>
+<meta name="description" content="333 只企鹅，看体重和嘴厚猜雌雄。雄的请到楼上，雌的留在楼下，中间一条 S 形的坡。还是第1层那一行代码，拿不准的说话响，反复解几遍。最后换成数个数，就是泊松回归。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第4层：画一条分界线</h1>
+<p>前几层猜的都是一个数，这一层猜的是“哪一种”：看体重和嘴厚，这只企鹅是雄还是雌？单看哪一个都不行，合起来能对九成。办法是修一条 S 形的坡，坡多高，机会就多大。它看上去和画直线是两回事，解起来还是第1层那一行代码，只是有的企鹅说话响，有的不出声。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i class="dot" style="background:#38BDF8"></i>雄 <i class="dot" style="background:#F58A3C"></i>雌；按品种上色时：<i class="dot" style="background:#3FB6F2"></i>阿德利 <i class="dot" style="background:#A78BFA"></i>帽带 <i class="dot" style="background:#F58A3C"></i>金图。<i style="background:var(--acc)"></i>分界线，机会正好一半的地方。<i class="dot" style="background:#F43F5E"></i>头顶有红球的是猜错的。第4步的绿球能拖动，拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="uA">猜对了</span><output id="rA">—</output></div><div><span>猜错</span><output id="rB">—</output></div><div><span>代价</span><output id="rC">—</output></div><div><span>坡有多陡</span><output id="rD">—</output></div></div>
+    <div>
+      <label class="row" for="sG"><span>坡有多陡</span><input type="range" id="sG" min="0" max="12" step="0.1" value="5.8" aria-label="坡有多陡"><output id="vG">5.8</output></label>
+      <div class="seg" role="group" aria-label="看哪个尺寸"><span>看哪个</span><button type="button" data-use="bm">体重</button><button type="button" data-use="bd">嘴厚</button><button type="button" data-use="both">两个</button></div>
+      <div class="btns"><button type="button" id="bOne">只解一遍</button><button type="button" class="pri" id="bAll">一直解到底</button><button type="button" id="bReset">放回原样</button></div>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="λ 多大"><span>λ</span><button type="button" data-lam="0">0</button><button type="button" data-lam="0.1">0.1</button><button type="button" data-lam="1">1</button><button type="button" data-lam="10">10</button></div>
+      <div class="seg" role="group" aria-label="怎么上色"><span>上色</span><button type="button" data-paint="sex">按雌雄</button><button type="button" data-paint="sp">按品种</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="逻辑回归和泊松回归的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>分得太开，反而停不下来</b>阿德利和金图一条线就分干净了，w 却一遍比一遍大，12 遍从 1.6 涨到 23，坡越来越像悬崖。拴上 λ = 1，停在 4.1。</span><button type="button" data-try="sep">设好这个场景</button></li>
+    <li><span><b>想要弯的边界，换 Φ</b>帽带企鹅夹在另外两种中间，一条直线怎么摆都要错 40 只。给 Φ 加上平方和乘积三列，边界弯过去，只错 12 只。</span><button type="button" data-try="bend">设好这个场景</button></li>
+    <li><span><b>直接拿直线去猜 0 和 1</b>平时也凑合。请来 30 只八公斤多的大个子，它们早就猜对了，直线却被拽过去，错的从 37 只变成 51 只；S 形的坡还是 36 只。</span><button type="button" data-try="line">设好这个场景</button></li>
+  </ol>
+  <p class="note">344 只里有 9 只没记雌雄、2 只没量全，这一层用剩下的 333 只。“猜对几成”是在学过的企鹅上算的；把每只轮流留出来再考，也对 89%。上岸几只的数是造的，抽数用固定的随机数。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>K</b><span>第7层只留路边几只的分量，别的归 0；第8层让附近的说话响；第10层让上一轮猜错的说话响。</span></div>
+    <div><b>几率取对数</b><span>第5层从“每种企鹅长什么样”出发，算出来的也是这个分数：两条路走到同一个地方。</span></div>
+    <div><b>除以总和的机会</b><span>三种以上就用 softmax。神经网络最后一层、大语言模型挑下一个字，都是它。</span></div>
+    <div><b>代价</b><span>第6层说清楚：代价低、猜对的多，还不等于够用，要看错在哪一边。</span></div>
+    <div><b>反复解同一行</b><span>第3层的菱形围栏、第12层的 EM 也是这么来的：算一遍分量，解一遍，再算一遍。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>弯的是坡，不是分界线</b>坡是 S 形的，可是半山腰那条线永远是直的。想要弯的边界，得给 Φ 多加几列。</div>
+    <div><b>两条没用的线索，合起来可能很有用</b>只看体重对 61%，只看嘴厚对 61%，一起看对 89%。一条一条试，看着没用就扔，会全扔光。</div>
+    <div><b>机会 80%，是说话算数的</b>它说“八成是雄的”那些企鹅，机会在 70% 到 90% 之间的一共 34 只，真有 82% 是雄的。它不是在打比方。</div>
+    <div><b>代价低了，错的不一定少</b>从第 1 遍到第 5 遍，代价从 114 降到 82，猜错的只从 37 只变成 36 只。变的是说话的把握，不是站哪一边。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,tx=NV.tx,live=NV.live,th=PG.th,dot=PG.dot,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer4.py 逐行对应） ---------- */
+const D=PG.data(),ALL=D.map(p=>p.i),LAND=6,GIANT=3;
+const sig=s=>1/(1+Math.exp(-s)),rul=a=>({m:PG.mean(a),s:PG.sd(a)});
+// 解一遍：第一行代码，K 换成 p(1 − p)，y 换成 z
+function step1(A,y,w,lam=0){const s=A.map(f=>dot(f,w)),p=s.map(sig),K=p.map(v=>Math.max(v*(1-v),1e-12)),z=s.map((v,i)=>v+(y[i]-p[i])/K[i]);return PG.solve(A,z,K,lam).w||w}
+function fit(A,y,lam=0,it=12){const h=[A[0].map(()=>0)];for(let k=0;k<it;k++)h.push(step1(A,y,h[k],lam));return h}        // 从全 0 开始反复解
+const pen1=s=>s>30?s:Math.log(1+Math.exp(s)),cost=(A,y,w)=>A.reduce((t,f,i)=>t+pen1(y[i]?-dot(f,w):dot(f,w)),0);          // 交叉熵
+const wrong=(A,y,w)=>A.reduce((t,f,i)=>t+((dot(f,w)>0)!==(y[i]===1)),0);
+function poisson(r,mu){let k=0,p=1;const L=Math.exp(-mu);for(;;){p*=r();if(p<=L)return k;k++}}                            // 数个数的随机数
+const TT=[...Array(20).keys()],land=seed=>{const r=NV.rng(seed);return TT.map(t=>poisson(r,Math.exp(.6+.15*t)))};
+function pfit(c,it=12){const A=TT.map(t=>[1,t]),h=[[Math.log(PG.mean(c)),0]];for(let k=0;k<it;k++){const e=A.map(f=>dot(f,h[k])),m=e.map(Math.exp);h.push(PG.solve(A,e.map((v,i)=>v+(c[i]-m[i])/m[i]),m).w)}return h}   // 泊松回归：K 换成平均数
+const even=(v,q=1)=>{const f=Math.floor(v*q),d=v*q-f;return (Math.abs(d-.5)<1e-9?(f%2?f+1:f):Math.round(v*q))/q};           // 和 Python 的 round 一样
+const giants=(seed=GIANT,n=30)=>{const r=NV.rng(seed);return [...Array(n)].map(()=>[even(8500+180*NV.gauss(r)),even(19+1.1*NV.gauss(r),10)])};
+
+/* ---------- 现在的场景 ---------- */
+const DEF={use:'both',lam:0,it:12,bend:false,big:false,paint:'sex'},cfg={...DEF};
+const isSep=()=>X.is('sep'),isBend=()=>X.is('bend'),isLine=()=>X.is('line'),isQ=()=>X.is(7),isHand=()=>X.is(4);
+let M=null,hand=null,Q=null,L1=null,lvl=0;const G30=giants(),itr={run:false,next:0,to:12,gap:1};
+function model(){                                                  // 现在这道题：哪些企鹅、y 是什么、Φ 有哪几列；一遍一遍的 w 都留着
+  const a=isBend()?0:3,b=1,ids=isSep()?ALL.filter(i=>D[i].sp!==1):isBend()?ALL:ALL.filter(i=>D[i].sex>=0),y=ids.map(i=>isSep()?+(D[i].sp===0):isBend()?+(D[i].sp===1):D[i].sex),ra=rul(ids.map(i=>D[i].v[a])),rb=rul(ids.map(i=>D[i].v[b]));
+  const row=(p,q)=>{const u=(p-ra.m)/ra.s,v=(q-rb.m)/rb.s;return cfg.bend?[1,u,v,u*u,v*v,u*v]:[1,u,v]},A=ids.map(i=>row(D[i].v[a],D[i].v[b])),on=cfg.use==='both'?null:cfg.use==='bm'?[0,1]:[0,2];
+  const H=on?fit(A.map(f=>on.map(k=>f[k])),y,cfg.lam).map(w=>[w[0],cfg.use==='bm'?w[1]:0,cfg.use==='bd'?w[1]:0]):fit(A,y,cfg.lam,cfg.bend?25:12);
+  return {a,b,ids,y,ra,rb,row,A,H,best:H[H.length-1]};
+}
+function recalc(){
+  if(isQ()){const c=land(LAND),h=pfit(c);Q={c,h,w:h[h.length-1],l:PG.solve(TT.map(t=>[1,t]),c).w};}
+  M=model();M.w=hand?wHand():M.H[Math.min(cfg.it,M.H.length-1)];M.p=M.A.map(f=>sig(dot(f,M.w)));M.err=wrong(M.A,M.y,M.w);M.cost=cost(M.A,M.y,M.w);M.min=cost(M.A,M.y,M.best);
+  if(isLine()){const Z=[...M.A,...(cfg.big?G30.map(q=>M.row(...q)):[])],y=[...M.y,...(cfg.big?G30.map(()=>1):[])],l=PG.solve(Z,y).w,g=fit(Z,y);L1={l,f:M.A.map(f=>dot(f,l))};M.w=g[12];M.p=M.A.map(f=>sig(dot(f,M.w)));M.err=wrong(M.A,M.y,M.w);L1.err=L1.f.reduce((t,v,i)=>t+((v>.5)!==(M.y[i]===1)),0)}
+}
+// 自己动手：分界线过两个点，g 是坡有多陡
+function wHand(){const {ra,rb}=M,P=[(hand.A[0]-ra.m)/ra.s,(hand.A[1]-rb.m)/rb.s],q=[(hand.B[0]-ra.m)/ra.s,(hand.B[1]-rb.m)/rb.s];let n=[q[1]-P[1],P[0]-q[0]];const d=Math.hypot(...n)||1;n=n.map(v=>v/d);if(n[0]*hand.n[0]+n[1]*hand.n[1]<0)n=n.map(v=>-v);hand.n=n;return [-hand.g*(n[0]*P[0]+n[1]*P[1]),hand.g*n[0],hand.g*n[1]].map(v=>+v.toFixed(4))}
+const steep=w=>Math.hypot(...w.slice(1)),who=()=>isBend()?['帽带','另外两种']:isSep()?['阿德利','金图']:['雄','雌'];
+const oddt=s=>{const o=Math.exp(Math.abs(s)),t=o<9.5?String(+o.toFixed(1)):th(o);return s>=0?`${t} 比 1`:`1 比 ${t}`};
+const num=(v,d=2)=>fmt(v,d);
+
+/* ---------- 步骤 ---------- */
+const TALL=PG.tall(),GX=-2.6,TW=9,TD=6.6,H=2,E={},W={},B={},AX=PG.AX,BLUE=0x38BDF8,ORG=0xF58A3C;
+const AXG={...AX[3],hi:9400},AQT={k:20,name:'第几个 10 分钟',unit:'次',lo:-.6,hi:19.6,step:5},AQN={k:21,name:'上岸几只',unit:'只',lo:0,hi:42,step:10};
+const WL=['Phi','K','z','w','lnk'];
+const STEPS=[
+{t:'全程总览',on:['tab','peng','cut','slope','glass',...WL],cfg:{},code:['step','w'],
+ cam:()=>PG.fit(X.S,[B.up,B.wall],PG.dir(.08,.7,1)),
+ d:'333 只企鹅，蓝的是雄，橙的是雌，横着按体重站，往里按嘴厚站。雄的请到楼上，雌的留在楼下，中间一条 S 形的坡：坡有多高，就是“它是雄的”机会有多大。半山腰那条绿线是分界线。右边是它怎么算出来的：还是第1层那一行代码，只是每只企鹅多了一个分量 K，拿不准的说话响，有把握的不出声，反复解几遍就定下来了。',
+ f:()=>['p = \\dfrac{1}{1+e^{-s}},\\quad s = w_0 + w_1 x_1 + w_2 x_2',{say:`333 只里猜错 <b>${M.err}</b> 只，对了 <b>${fmt(100-M.err/333*100,0)}%</b>`}],
+ fw:'第5层反过来：不画分界线，先弄清每一类长什么样。第6层再问一句，对了九成到底够不够。'},
+{t:'一个尺寸，猜不准',on:['tab','peng','cut','bad'],cfg:{use:'bm'},code:['load','phi','w','err'],own:'use',
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.05,1)),
+ d:()=>cfg.use==='bd'?'只看嘴厚，切在 17.1 毫米：还是错 130 只，和只看体重一样差。两条线索单拿出来，都比抛硬币强不了多少。':cfg.use==='bm'?'这回不猜体重，猜雌雄。答案只有两种，雄的记 1，雌的记 0。最省事的办法是只看一个尺寸，切一刀：体重过了 4,164 克就算雄的。333 只猜错 130 只，对了 61%，比抛硬币强不了多少。头顶有红球的，就是猜错的。换成只看嘴厚试试。':'两个尺寸一起看，线就斜过来了，只错 36 只。',
+ f:()=>[cfg.use==='both'?'s = w_0 + w_1 x_1 + w_2 x_2':`s = w_0 + w_1 \\times \\text{${cfg.use==='bm'?'体重':'嘴厚'}}`,cfg.use==='both'?null:{say:`切在 <b>${cfg.use==='bm'?th(M.ra.m-M.w[0]/M.w[1]*M.ra.s)+' 克':fmt(M.rb.m-M.w[0]/M.w[2]*M.rb.s,1)+' 毫米'}</b>`},{say:`猜错 <b>${M.err}</b> 只，对了 <b>${fmt(100-M.err/333*100,0)}%</b>`}],
+ fw:'一条线索一条线索地试，看着没用就扔，在这里会把两条都扔掉。第3层的菱形围栏是放在一起挑的，不会犯这个错。'},
+{t:'两个一起看',on:['tab','peng','cut','bad'],cfg:{},code:['phi','w','err'],own:'paint',
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.05,1)),
+ d:'两个尺寸一起看，一条斜线就分开了大半：只错 36 只，对了 89%。两个 61% 怎么凑出 89%？藏在后面的是品种。金图又重，嘴又薄，雌的有 4,680 克，比阿德利的雄的还重。只看体重，分不清是品种不同，还是雌雄不同；加上嘴厚一对照，就看出来了。点“按品种上色”看看。',
+ f:()=>[`s = ${live(M.w[0],2)} + ${live(M.w[1],2)}\\,x_1 + ${live(M.w[2],2)}\\,x_2`,{say:'x₁、x₂ 是换成同一把尺子的体重和嘴厚。s 大于 0 就算雄的'},{say:`猜错 <b>${M.err}</b> 只。把每只轮流留出来考，对了 89%`}],
+ fw:'品种没有告诉它，它也不知道自己绕过了品种。第12层让它自己把品种找出来，第13层画成图，看谁影响谁。'},
+{t:'从分数到机会',on:['tab','peng','cut','slope','glass','probe'],cfg:{},bendUp:1,code:['w','p'],own:'odds',
+ cam:()=>PG.fit(X.S,[B.up],PG.dir(.24,.62,1),{t:.05}),
+ d:'分数是一块斜板，能一直升到天上去；机会只能在 0 和 1 之间，所以要把斜板压成 S 形的坡。压法有讲究：分数每加 0.69，几率正好翻一倍。分数 0，一半一半，几率 1 比 1；加到 0.69，2 比 1，机会 67%；加到 1.39，4 比 1，80%。点按钮，看白线往坡上爬：越往上，同样加 0.69，机会涨得越少。',
+ f:()=>['\\ln\\dfrac{p}{1-p} = s,\\qquad p = \\dfrac{1}{1+e^{-s}}',{say:`分数 <b>${fmt(lvl,2)}</b>：几率 <b>${oddt(lvl)}</b>，机会 <b>${fmt(sig(lvl)*100,0)}%</b>`}],
+ fw:'要分三个品种怎么办？一个品种打一个分，都取 e 的几次方，再除以总和，就是三个机会，叫 softmax。你看，又是“除以总和”。'},
+{t:'怎么定这条坡',on:['tab','peng','cut','slope','glass','stk','hand','gau'],cfg:{},hand:1,code:['w','cost'],own:'hand',
+ cam:()=>PG.fit(X.S,[B.up,B.gau],PG.dir(.16,.72,1),{t:.05}),
+ d:'换你来。拖绿球转动分界线，拖滑块把坡变陡。每只企鹅到坡有一根竖棍子，棍子越长，猜得越不像话。罚款不看棍子的平方，看机会的负对数：说“九成九是雄的”，结果是雌的，罚 4.6；说“一半一半”，只罚 0.69。333 份罚款倒进右边的量杯，最浅能到 82.2。坡太平，谁也不敢肯定；坡太陡，猜错的那几只罚得狠。',
+ f:()=>['\\text{代价} = -\\textstyle\\sum_i \\ln\\big(\\text{给真实答案的机会}\\big)',`= -\\textstyle\\sum_i \\big[\\,y_i\\ln p_i + (1-y_i)\\ln(1-p_i)\\big] = ${live(M.cost,1)}`,{say:`最少 <b>${fmt(M.min,1)}</b>，一块平板是 <b>${fmt(333*Math.log(2),1)}</b>`}],
+ fw:'把 333 个机会乘起来，让它最大，取个负对数就是这份代价，又是第1层的最大似然。它还叫交叉熵，和第9层的熵是一家；大语言模型学说话，降的也是它。'},
+{t:'还是那一行代码',on:['tab','peng','cut','slope','glass',...WL],cfg:{it:7},iter:7,code:['step','it'],own:'iter',
+ cam:()=>PG.fit(X.S,[B.up,B.wall],PG.dir(.08,.7,1)),
+ d:'这条坡没法一步解出来，可是能一遍一遍地凑近，每一遍都是老代码。先从一块平板开始，每只都是一半一半。然后按现在的坡，给每只企鹅算一个分量 K，把 y 换成 z，解一遍，坡就陡一点；再算，再解。代价从 230.8 降到 114、90、83，第 5 遍以后就不动了。',
+ f:()=>['K_i = p_i(1-p_i),\\quad z_i = s_i + \\dfrac{y_i-p_i}{K_i}','w = (\\Phi^\\top K\\Phi)^{-1}\\,\\Phi^\\top K z',{say:`第 <b>${cfg.it}</b> 遍：w 是 <b>${M.w.map(v=>fmt(v,2)).join('</b>，<b>')}</b>，代价 <b>${fmt(M.cost,1)}</b>`}],
+ fw:'这就是牛顿法：每一遍拿一只碗贴住脚下的坡，直接跳到碗底。支线“下山的几种走法”里，它和梯度下降比谁快。'},
+{t:'谁说了算',on:['tab','peng','cut','lamp'],cfg:{},code:['who'],
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.0,1)),
+ d:'K 是 p × (1 − p)。一半一半的时候最大，0.25；越有把握，越接近 0。每只企鹅头顶点一盏灯，灯越亮，说话越响。亮的全挤在分界线两边：最响的 56 只，占了一半的分量；还有 95 只几乎不出声，挪一挪它们，线也不动。所以再抓一只一看就知道的企鹅，没什么用；要抓，就抓拿不准的。',
+ f:()=>{const K=M.p.map(p=>p*(1-p)),s=[...K].sort((a,b)=>b-a),t=s.reduce((a,b)=>a+b,0);let c=0,n=0;while(c<t/2)c+=s[n++];return ['K_i = p_i\\,(1-p_i)',{say:`最响的 <b>${n}</b> 只占一半；K 不到 0.01 的有 <b>${K.filter(k=>k<.01).length}</b> 只`}]},
+ fw:'第7层更绝：只留贴着路边的那几只，别的全扔掉，线一点不变。专挑拿不准的去问，叫主动学习。'},
+{t:'换一种 y：数个数',on:['tab','peng','rib','rib2'],cfg:{},code:['pois'],
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,.9,1)),
+ d:'y 也可以是数出来的个数。天快黑了，每 10 分钟数一次上岸几只，一只一只排好。黄线是第1层的直线：开头会猜出负 4 只，后面又追不上。换个想法，每过 10 分钟不是多几只，是乘几倍，把直线搬到指数上，就是绿线：每 10 分钟乘 1.18。代码还是那一行，K 换成平均数，解五遍就不动了。这叫泊松回归。',
+ f:()=>['\\text{平均几只} = e^{\\,w_0+w_1 t}',{say:`w 是 <b>${fmt(Q.w[0],2)}</b>，<b>${fmt(Q.w[1],3)}</b>：每 10 分钟乘 <b>${fmt(Math.exp(Q.w[1]),2)}</b>`},{say:`直线：第 0 次 <b>${fmt(Q.l[0],1)}</b> 只，每 10 分钟加 <b>${fmt(Q.l[1],1)}</b> 只`}],
+ fw:'猜体重，K 全是 1；猜是非，K 是 p(1 − p)；数个数，K 是平均数。换一种 y，换一个 K，代码不动，这一大家子叫广义线性模型。'}
+];
+const EXPS={
+sep:{t:'分得太开，反而停不下来',no:1,step:5,on:['tab','peng','cut','slope','glass'],code:()=>['step','it'],own:'lam',cfg:{paint:'sp'},iter:12,
+ cam:()=>PG.fit(X.S,[B.up],PG.dir(.24,.62,1),{t:.05}),
+ d:'换成分阿德利和金图，还是看体重和嘴厚，一条线分得干干净净。这该更好办吧？一遍一遍解下去，w 却停不下来，长度从 1.6 涨到 23，还在涨。因为已经全猜对了，坡越陡，机会说得越死，代价就越低；最好的坡是一道悬崖，永远到不了。拴上第3层的 λ，它就老老实实停在 4.1，一只也没多错。',
+ f:()=>[{say:`第 <b>${cfg.it}</b> 遍：w 的长度 <b>${fmt(steep(M.w),1)}</b>，代价 <b>${fmt(M.cost,3)}</b>，猜错 <b>${M.err}</b> 只`},{say:`每一遍的长度：${M.H.slice(1,cfg.it+1).map(w=>fmt(steep(w),1)).join('，')}`}],
+ fw:'分得开的线有无数条，哪条最好？这里 λ 随手挑了一条，第7层说清楚：选路最宽的那条。'},
+bend:{t:'想要弯的边界，换 Φ',no:2,step:2,on:['tab','peng','cut','bad','slope','glass'],code:()=>['phi','w','err'],own:'bend',cfg:{paint:'sp'},
+ cam:()=>PG.fit(X.S,[B.up],PG.dir(.24,.7,1),{t:.05}),
+ d:()=>cfg.bend?'给 Φ 加三列：嘴长的平方、嘴厚的平方、两个相乘。代码一个字不动，坡变成一道弯弯的山梁，边界跟着弯过去，只错 12 只。左前方那个角也翘了起来，可那里一只企鹅都没有，出了量过的范围，别信它。':'帽带企鹅，紫色的，嘴又长又厚，夹在另外两种中间。一条直线切下去，怎么摆都要错 40 只。逻辑回归的坡是弯的，可是半山腰那条线永远是直的。点一下“弯的”。',
+ f:()=>[cfg.bend?'s = w_0 + w_1x_1 + w_2x_2 + w_3x_1^2 + w_4x_2^2 + w_5x_1x_2':'s = w_0 + w_1x_1 + w_2x_2',{say:`342 只里猜错 <b>${M.err}</b> 只`}],
+ fw:'第5层从另一头也会得到弯的边界：每个品种一座山，山的形状各不相同，一样高的地方就弯了。'},
+line:{t:'直接拿直线去猜 0 和 1',no:3,step:4,on:()=>['tab','peng','cut','cut2',...(cfg.big?['gnt']:[])],code:()=>['line'],own:'big',cfg:{},big:1,
+ cam:()=>PG.fit(X.S,[B.tab],PG.dir(.05,1.05,1)),
+ d:'为什么不直接拿第1层的直线去猜 0 和 1？平时也凑合，黄线错 37 只，和绿线差不多，就是说话没谱，会说出“机会 145%”“负 36%”。来 30 只八公斤多的大个子就露馅了。它们明明早就猜对了，直线却嫌自己猜得不正好是 1，硬往那边靠，一下错到 51 只。S 形的坡，再往上也还是 1，绿线几乎不动。',
+ f:()=>[{say:`直线：错 <b>${L1.err}</b> 只，说的机会从 <b>${fmt(Math.min(...L1.f)*100,0)}%</b> 到 <b>${fmt(Math.max(...L1.f)*100,0)}%</b>`},{say:`S 形的坡：错 <b>${M.err}</b> 只`}],
+ fw:'毛病出在误差怎么算：平方不肯放过已经猜对的。第7层的合页损失更干脆，过了线就一分不罚。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const R=[],add=(k,c,m,v)=>R.push([c,m,v,k]),n=M.ids.length;add('imp','import numpy as np');
+  if(isQ()){
+    add('pois',`y = np.array([${Q.c.join(', ')}])`,'# 每 10 分钟上岸几只');add('pois','Φ = np.column_stack([np.ones(20), np.arange(20)])');add('pois','w = np.array([np.log(y.mean()), 0])','# 一开始：每次都一样多');
+    add('pois','for _ in range(12):');add('pois','    μ = np.exp(Φ @ w)','# 平均几只');add('pois','    K, z = μ, Φ @ w + (y - μ) / μ');add('pois','    w = np.linalg.solve(Φ.T * K @ Φ, Φ.T @ (K * z))');
+    add('pois','print(w)',`# → ${num(Q.w[0],3)}, ${num(Q.w[1],3)}`,1);add('pois','print(np.exp(w[1]))',`# 每 10 分钟乘几倍 → ${num(Math.exp(Q.w[1]),3)}`,1);add('sec','# 第1层的直线');add('pois','print(np.linalg.solve(Φ.T @ Φ, Φ.T @ y))',`# 起点、每 10 分钟加几只 → ${num(Q.l[0],2)}, ${num(Q.l[1],2)}`,1);return R;
+  }
+  add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str)");
+  if(isSep()||isBend()){
+    add('load',`d = d[${isSep()?"(d[:, 5] != 'NA') & (d[:, 0] != 'Chinstrap')":"d[:, 5] != 'NA'"}]`,`# ${n} 只`);add('load',`X = d[:, ${isBend()?'2:4':'[5, 3]'}].astype(float)`,isBend()?'# 嘴长、嘴厚':'# 体重、嘴厚');add('load',`y = (d[:, 0] == '${isSep()?'Adelie':'Chinstrap'}') * 1.0`,isSep()?'# 阿德利是 1':'# 帽带是 1');
+  }else{add('load',"d = d[(d[:, 5] != 'NA') & (d[:, 6] != 'NA')]",'# 知道雌雄的 333 只');add('load',`X = d[:, ${cfg.use==='bm'?'[5]':cfg.use==='bd'?'[3]':'[5, 3]'}].astype(float)`,cfg.use==='bm'?'# 体重':cfg.use==='bd'?'# 嘴厚':'# 体重、嘴厚');add('load',"y = (d[:, 6] == 'male') * 1.0",'# 雄的是 1')}
+  if(isLine()){
+    add('line','m, s = X.mean(0), X.std(0)');
+    if(cfg.big){add('line',`G = np.array([${G30.slice(0,10).map(q=>`[${q}]`).join(', ')},`);add('line',`              ${G30.slice(10,20).map(q=>`[${q}]`).join(', ')},`);add('line',`              ${G30.slice(20).map(q=>`[${q}]`).join(', ')}])`,'# 30 只大个子')}
+    add('line','Φ = lambda X: np.column_stack([np.ones(len(X)), (X - m) / s])');add('line',cfg.big?'A, t = Φ(np.vstack([X, G])), np.append(y, np.ones(30))':'A, t = Φ(X), y');add('line','w = np.linalg.solve(A.T @ A, A.T @ t)','# 第1层的直线，猜 0 和 1');
+    add('line','f = Φ(X) @ w');add('line','print(((f > .5) != y).sum(), f.min(), f.max())',`# 错几只，说的机会从多少到多少 → ${L1.err}, ${num(Math.min(...L1.f))}, ${num(Math.max(...L1.f))}`,1);
+    add('line','w = np.zeros(3)','# S 形的坡');add('line','for _ in range(12):');add('line','    p = 1 / (1 + np.exp(-A @ w)); K = p * (1 - p)');add('line','    w = np.linalg.solve(A.T * K @ A, A.T @ (K * (A @ w) + t - p))');add('line','print(((Φ(X) @ w > 0) != y).sum())',`# 错几只 → ${M.err}`,1);return R;
+  }
+  add('phi','Z = (X - X.mean(0)) / X.std(0)','# 换成同一把尺子');
+  if(cfg.bend)add('phi','Z = np.column_stack([Z, Z ** 2, Z[:, 0] * Z[:, 1]])','# 加平方和乘积三列');add('phi',`Φ = np.column_stack([np.ones(${n}), Z])`);
+  const it=M.H.length-1,lam=cfg.lam,wc=cfg.use==='both'?M.w:[M.w[0],M.w[cfg.use==='bm'?1:2]];
+  if(hand)add('w',`w = np.array([${wc.map(v=>v.toFixed(4)).join(', ')}])`,'# 你摆的这条坡',1);
+  else{
+    add('w',`w = np.zeros(${wc.length})`,'# 一块平板，每只都是一半一半');add('step',`for _ in range(${cfg.it<it?cfg.it:it}):`);add('step','    p = 1 / (1 + np.exp(-Φ @ w))','# 现在的坡给每只多大机会');add('step','    K = np.maximum(p * (1 - p), 1e-12)','# 分量：拿不准的说话响');
+    add('step','    z = Φ @ w + (y - p) / K');add('step',`    w = np.linalg.solve(Φ.T * K @ Φ${lam?` + ${lam} * np.eye(${wc.length})`:''}, Φ.T @ (K * z))`,'# 还是第一行代码');add('w','print(w)',`# → ${wc.map(v=>num(v)).join(', ')}`,1);
+  }
+  add('p','p = 1 / (1 + np.exp(-Φ @ w))');add('err','print(((p > .5) != y).sum())',`# 猜错几只 → ${M.err}`,1);
+  if(isHand()||X.is(5)||isSep()){add('cost','s = Φ @ w');add('cost','print(np.log(1 + np.exp(np.where(y == 1, -s, s))).sum())',`# 代价：真实答案的机会，取负对数加起来 → ${num(M.cost,isSep()?3:1)}`,1)}
+  if(X.is(5)||isSep())add('it','print(np.linalg.norm(w[1:]))',`# 坡有多陡 → ${num(steep(M.w),1)}`,1);
+  if(X.is(3))add('p','print(1 / (1 + np.exp(-np.array([0, .69, 1.39, 2.08]))))','# 分数每加 0.69，几率翻倍 → 0.50, 0.67, 0.80, 0.89',1);
+  if(X.is(6)){const K=M.p.map(p=>p*(1-p)),s=[...K].sort((a,b)=>b-a),t=s.reduce((a,b)=>a+b,0);let c=0,q=0;while(c<t/2)c+=s[q++];add('sec','# 谁说了算');add('who','K = np.sort(p * (1 - p))[::-1]');add('who','print((K.cumsum() < K.sum() / 2).sum() + 1)',`# 最响的几只就占了一半 → ${q}`,1);add('who','print((K < .01).sum())',`# 几乎不出声的 → ${K.filter(k=>k<.01).length}`,1)}
+  return R;
+}
+const two=()=>isQ()?{line:1,on:['K','y'],note1:'K 是平均数 μ，y 换成 z；反复解；λ 是 0'}:isLine()?{line:1,on:['y'],note1:'y 换成 0 和 1；K 全是 1'}:{line:1,on:['K','y',...(cfg.lam?['λ']:[]),...(cfg.bend?['Φ']:[])],note1:`K 是 p(1 − p)，y 换成 z，反复解；${cfg.bend?'Φ 六列；':''}λ 是 ${cfg.lam}`};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
+const own={
+  use:()=>seg('只看',[['bm','体重'],['bd','嘴厚'],['both','两个']],cfg.use,'use'),paint:()=>seg('上色',[['sex','按雌雄'],['sp','按品种']],cfg.paint,'paint'),bend:()=>seg('边界',[['0','直的'],['1','弯的']],+cfg.bend,'bend'),
+  odds:()=>'<div class="btns"><button type="button" class="pri" data-do="up">分数加 0.69</button><button type="button" data-do="dn">减 0.69</button><button type="button" data-do="mid">回到 0</button></div>',
+  hand:()=>'<div class="btns"><button type="button" class="pri" data-do="solve">帮我找最浅的</button><button type="button" data-do="flat">放平重来</button></div>',
+  iter:()=>'<div class="btns"><button type="button" class="pri" data-do="iter">从头再来</button><button type="button" data-do="one">只解一遍</button></div>',
+  lam:()=>seg('λ',[[0,'0'],[.1,'0.1'],[1,'1'],[10,'10']],cfg.lam,'lam'),big:()=>`<div class="btns"><button type="button" class="pri" data-do="big">${cfg.big?'请大个子回去':'请来 30 只大个子'}</button></div>`
+};
+function status(){
+  if(isQ())return `<b>一共数了 20 次，${Q.c.reduce((a,b)=>a+b,0)} 只。</b> 这一步是造的数据：真的规律是每 10 分钟乘 1.16。`;if(isLine())return `<b>黄线是直线，绿线是 S 形的坡。</b> ${cfg.big?'多了 30 只大个子，错几只只数原来的 333 只。':''}`;
+  const [a,b]=who();let s=`<b>${M.ids.length} 只，猜是不是${a}，${isBend()?(cfg.bend?'Φ 六列':'Φ 三列'):cfg.use==='both'?'看体重和嘴厚':cfg.use==='bm'?'只看体重':'只看嘴厚'}。</b>`;if(hand)s+=` 这是你摆的坡，代价 ${fmt(M.cost,1)}，最少 ${fmt(M.min,1)}。`;else if(cfg.lam)s+=` λ 是 ${cfg.lam}。`;else if(cfg.it<M.H.length-1)s+=` 解了 ${cfg.it} 遍。`;return s;
+}
+function ui(){
+  const q=isQ(),l=isLine(),ex=isSep()||isBend()||l;$('#uA').textContent=q?'每 10 分钟乘':'猜对了';$('#rA').textContent=q?fmt(Math.exp(Q.w[1]),2):fmt(100-M.err/M.ids.length*100,0)+'%';
+  $('#rB').textContent=q?'—':`${M.err} 只`;$('#rC').textContent=q||l?'—':fmt(M.cost,M.cost<9?2:1);$('#rD').textContent=q||l?'—':cfg.bend?'—':fmt(steep(M.w),1);
+  const s=$('#sG');s.disabled=!isHand();s.value=hand?hand.g:Math.min(12,steep(M.w));$('#vG').textContent=q?'—':fmt(hand?hand.g:steep(M.w),1);
+  $$('.ctrl [data-use]').forEach(b=>{b.classList.toggle('on',b.dataset.use===cfg.use);b.disabled=q||ex||isHand()||X.is(5)});$$('.ctrl [data-lam]').forEach(b=>{b.classList.toggle('on',+b.dataset.lam===cfg.lam);b.disabled=q||l||isHand()});$$('.ctrl [data-paint]').forEach(b=>{b.classList.toggle('on',b.dataset.paint===cfg.paint);b.disabled=q||isSep()||isBend()});
+  $('#bOne').disabled=q||l||isHand()||cfg.bend;$('#bAll').disabled=q||l||isHand()&&!hand;$('#status').innerHTML=status();
+}
+
+/* ---------- 3D ---------- */
+const WD=TALL?-9.6:0,WY=TALL?-8:1.7,CL=.74,WX={Phi:4.75+WD,K:6.65+WD,z:7.85+WD,w:10+WD};
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-11.5:-2.6,maxParticles:300});X.S=S;MV.view(S,'raised',{fov:30});
+  const T=E.T=PG.table(S,{group:'tab',x:GX,w:TW,d:TD,ax:AX[3],az:AX[1]}),F=E.F=PG.flock(S,{group:'peng',data:D});E.G=PG.flock(S,{group:'gnt',data:G30.map((q,i)=>({i,sp:2,isl:0,sex:1,v:[50,q[1],240,q[0]]})),st:F.st,seed:9});G30.forEach((_,i)=>{E.G.color(i,BLUE);E.G.look(i,{k:1.05},true)});
+  E.slope=PG.terrain(S,{group:'slope',table:T,nx:60,nz:46,top:H,low:0x8A4A1E,color:0x7DD3FC,opacity:.6});E.cut=PG.bars(S,{group:'cut',n:500,size:.08,color:0x00F2A9});E.mid=PG.bars(S,{group:'slope',n:500,size:.05,color:0x00F2A9});E.cut2=PG.bars(S,{group:'cut2',n:4,size:.08,color:0xFBBF24});E.probe=PG.bars(S,{group:'probe',n:300,size:.075,color:0xF0F9FF});E.pl=S.label('',[0,0,0],{group:'probe'});
+  const gl=new THREE.Mesh(new THREE.BoxGeometry(TW+.1,.03,TD+.1),new THREE.MeshBasicMaterial({color:0x7DD3FC,transparent:true,opacity:.07,depthWrite:false}));gl.position.set(GX,H,0);const ge=new THREE.LineSegments(new THREE.EdgesGeometry(gl.geometry),new THREE.LineBasicMaterial({color:0x3E5B86}));ge.position.copy(gl.position);S.add('glass',gl,ge);E.up=S.label('',[GX-TW/2-.8,H+.1,-TD/2+.3],{group:'glass'});
+  E.stk=PG.bars(S,{group:'stk',n:342,size:.035});E.bad=PG.balls(S,{group:'bad',n:342,r:.075,color:0xF43F5E,glow:true});E.lamp=PG.balls(S,{group:'lamp',n:342,r:.105,color:0xFFE9B0,glow:true});
+  const hm=new THREE.MeshLambertMaterial({color:0x00F2A9,emissive:0x00F2A9,emissiveIntensity:.45,depthTest:false,transparent:true});E.hd=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.2,20,14),hm);m.renderOrder=9;S.add('hand',m);return m});E.gau=PG.gauge(S,{group:'gau',at:V3(3.3,0,.4),h:3,w:.8});E.gau.scale=300;
+  // 右边：Φ、K、z → w。行挑八只，从最像雌的到最像雄的
+  const mk=(id,cols,o)=>NV.wall(S,Object.assign({id,x:WX[id],y:WY,rows:8,cols,cell:CL,depth:[.1,.42],cascade:.01},o));W.Phi=mk('Phi',3,{label:'Φ',sub:'1、体重、嘴厚',scale:2});W.K=mk('K',1,{label:'K',kind:'mag',scale:.25});W.z=mk('z',1,{label:'z',scale:9});W.w=NV.wall(S,{id:'w',x:WX.w,y:WY,rows:3,cols:1,cell:.95,label:'w',scale:4.5,depth:[.15,.5]});
+  const lab=(w,r,c,p)=>S.label('',[w.px(c),w.py(r),.5],{group:w.id,cls:'num',minPPU:p||(TALL?36:28)});W.tP=[...Array(8)].map((_,r)=>[0,1,2].map(c=>lab(W.Phi,r,c)));W.tK=[...Array(8)].map((_,r)=>lab(W.K,r,0));W.tz=[...Array(8)].map((_,r)=>lab(W.z,r,0));W.tw=[0,1,2].map(r=>lab(W.w,r,0,20));
+  const pr=[];for(let r=0;r<8;r++)for(let c=0;c<3;c++)pr.push([r,0,c,0]);W.l=NV.links(S,{from:W.z,to:W.w,pairs:pr,group:'lnk',seed:5});S.label('一共 333 行，画了 8 行',[WX.Phi+.4,WY-4*CL-.45,.4],{group:'Phi',cls:'sm'});
+  E.rib=PG.ribbon(S,{group:'rib',m:120,size:.09,y:.3,ext:0});E.rib2=PG.ribbon(S,{group:'rib2',m:4,size:.07,y:.3,color:0xFBBF24,ext:.08});E.bd=[0,1].map(()=>PG.ribbon(S,{group:'rib',m:120,size:.025,y:.3,color:0x34D399,opacity:.8,ext:0}));E.ql=[S.label('<b style="color:#00F2A9">乘几倍</b>',[0,0,0],{group:'rib'}),S.label('<b style="color:#FBBF24">加几只</b>',[0,0,0],{group:'rib2'})];
+  Object.assign(B,{tab:T.box,up:PG.b3(T.box.x0-.4,T.box.x1,-.4,H+.7,T.box.z0,T.box.z1),gau:PG.b3(2.8,4.8,0,3.6,-.2,.9),wall:PG.b3(WX.Phi-1.1,WX.w+.7,WY-4*CL-.6,WY+4*CL+.6,-.1,.5)});
+  S.box('all',{x:TALL?GX:0,y:TALL?-2:1.4,w:20.4,h:TALL?14:8});MV.stars(S);S.hover(hover);
+  E.drag=PG.drag(S,{pick:e=>{if(!S.visible('hand'))return null;const h=S.pick(e,E.hd);return h?{s:E.hd.indexOf(h.object)}:null},
+    move:(h,e)=>{const p=PG.hit(S,e,.1);if(!p)return;const v=E.T.inv(p),en=ends(),o=en[1-h.s];if(!hand)toHand();hand.A=h.s?o:v;hand.B=h.s?v:o;recalc();snap();X.refresh()}});
+  S.onFrame(frame);return S;
+}
+const scorer=w=>(a,b)=>dot(M.row(a,b),w),kF=()=>isLine()?AXG:isBend()?AX[0]:AX[3];
+function ends(){                                                   // 分界线和石板四条边碰到的两点，两个绿球放在这里
+  const T=E.T,f=scorer(M.w),lo=[T.ax.lo,T.az.lo],hi=[T.ax.hi,T.az.hi],P=[],add=(a,b,c,d)=>{const u=f(a,b),v=f(c,d);if((u>0)!==(v>0)){const t=u/(u-v);P.push([a+(c-a)*t,b+(d-b)*t])}};
+  add(lo[0],lo[1],hi[0],lo[1]);add(hi[0],lo[1],hi[0],hi[1]);add(hi[0],hi[1],lo[0],hi[1]);add(lo[0],hi[1],lo[0],lo[1]);if(P.length<2)return hand?[hand.A,hand.B]:[[M.ra.m,T.az.lo],[M.ra.m,T.az.hi]];return P[0][1]>P[1][1]||P[0][1]===P[1][1]&&P[0][0]>P[1][0]?[P[1],P[0]]:[P[0],P[1]];
+}
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;
+  if(S.visible('peng')&&!E.F.busy()){const i=E.F.pick(e);if(i>=0){if(isQ()){const t=slot[i]&&slot[i][0];return t===undefined?null:{html:`第 ${t} 次数，上岸 <b>${Q.c[t]}</b> 只<br>绿线说平均 ${fmt(Math.exp(Q.w[0]+Q.w[1]*t),1)} 只`}}
+    const k=M.ids.indexOf(i);if(k<0)return null;const p=D[i],q=M.p[k],[a]=who();return {html:`<b>${PG.SP[p.sp]}</b>${p.sex<0?'':p.sex?'，雄':'，雌'}<br>${isBend()?`嘴长 ${fmt(p.v[0],1)} 毫米`:`体重 ${th(p.v[3])} 克`}，嘴厚 ${fmt(p.v[1],1)} 毫米<br>分数 ${fmt(dot(M.A[k],M.w),2)}，是${a}的机会 ${fmt(q*100,0)}%<br>说话的分量 K ${fmt(q*(1-q),3)}`}}}
+  const ms=['Phi','K','z','w'].filter(g=>S.visible(g)).map(g=>W[g].mesh),h=ms.length&&S.pick(e,ms);if(!h)return null;const w=h.object.userData.wall,q=h.instanceId;if(w.id==='w')return {html:['起点','体重的 w','嘴厚的 w'][q]+` ${fmt(M.w[q],3)}`};
+  const k=W.row[Math.floor(q/w.cols)],p=D[M.ids[k]];return {html:`${PG.SP[p.sp]}，${p.sex?'雄':'雌'}<br>体重 ${th(p.v[3])} 克，嘴厚 ${fmt(p.v[1],1)} 毫米<br>机会 ${fmt(M.p[k]*100,0)}%，K ${fmt(M.p[k]*(1-M.p[k]),3)}`};
+}
+// 画出来的坡跟着 w 慢慢变：cur 是正在画的 w；mix 0 是没压的斜板，1 是 S 形
+const G={cur:null,tgt:null,live:false,mix:1,mixT:1};let slot=[];
+const colOf=i=>isQ()?0x5DAEE0:cfg.paint==='sp'?PG.COL[D[i].sp]:D[i].sex===1?BLUE:ORG;
+function snap(){G.cur=[...M.w];G.tgt=[...M.w];G.live=false;G.mix=G.mixT=1;paint()}
+function paint(){
+  const S=X.S;if(!S||!G.cur)return;const T=E.T,w=G.cur,f=scorer(w),cl=w.some(v=>v)?1:0,hgt=s=>H*(G.mix*sig(s)+(1-G.mix)*clamp(.5+s/9,-.25,1.25)),seg=(B,L,y,n)=>{let k=0;for(const q of L){if(k>=n)break;B.set(k++,V3(T.X(q[0]),y,T.Z(q[1])),V3(T.X(q[2]),y,T.Z(q[3])))}B.end(k)};
+  if(X.vis('slope'))E.slope.set((a,b)=>hgt(f(a,b)));
+  if(X.vis('cut')){const L=cl?PG.contour(T,f):[];seg(E.cut,L,X.vis('peng')&&!X.vis('slope')?.1:.09,500);seg(E.mid,L,H/2+.02,500)}
+  if(X.vis('probe')){seg(E.probe,PG.contour(T,f,lvl),hgt(lvl)+.04,300);const L=PG.contour(T,f,lvl),q=L.reduce((a,b)=>Math.min(b[1],b[3])<Math.min(a[1],a[3])?b:a,L[0]||[T.ax.hi,T.az.lo,T.ax.hi,T.az.lo]);E.pl.p.set(T.X(Math.max(q[0],q[2]))-(TALL?.9:.1),hgt(lvl)+.3,T.Z(Math.min(q[1],q[3]))+.55);E.pl.el.innerHTML=`<b>分数 ${fmt(lvl,2)}，机会 ${fmt(sig(lvl)*100,0)}%</b>`}
+  if(X.vis('stk')){let k=0;M.ids.forEach((i,j)=>{const s=dot(M.A[j],w),y=H*sig(s),b=M.y[j]*H,d=Math.abs(y-b);if(d<.02)return;const x=T.X(D[i].v[M.a]),z=T.Z(D[i].v[M.b]);E.stk.set(k++,V3(x,b,z),V3(x,y,z),d>H/2?0xF43F5E:0xCBD5E1,d>H/2?.05:.028)});E.stk.end(k)}
+  if(X.vis('bad')){let k=0;M.ids.forEach((i,j)=>{if((dot(M.A[j],w)>0)===(M.y[j]===1))return;const q=E.F.s[i];E.bad.set(k++,V3(q.p.x,q.p.y+q.lift+.72*q.k,q.p.z))});E.bad.end(k)}
+  if(X.vis('lamp')){M.ids.forEach((i,j)=>{const p=sig(dot(M.A[j],w)),K=p*(1-p)/.25,q=E.F.s[i];E.lamp.set(j,V3(q.p.x,q.p.y+.62*q.k+.1,q.p.z),new THREE.Color(0x4A3A1E).lerp(new THREE.Color(0xFFF1C9),Math.sqrt(K)).getHex(),.2+.8*Math.sqrt(K))});E.lamp.end(M.ids.length)}
+  if(X.vis('hand')){const e=ends();E.hd.forEach((m,k)=>m.position.set(T.X(e[k][0]),.12,T.Z(e[k][1])))}
+}
+function walls(){
+  const s=M.A.map(f=>dot(f,M.best)),o=s.map((_,i)=>i).sort((a,b)=>s[a]-s[b]);W.row=[.03,.2,.38,.46,.53,.62,.8,.97].map(q=>o[Math.floor(q*o.length)]);const R=W.row;
+  const p=R.map(i=>M.p[i]),K=p.map(v=>Math.max(1e-12,v*(1-v))),z=R.map((i,r)=>dot(M.A[i],M.w)+(M.y[i]-p[r])/K[r]);W.Phi.set(R.map(i=>[M.A[i][0],M.A[i][1]||.02,M.A[i][2]||.02]));W.K.set(K.map(v=>[Math.max(.002,v)]));W.z.set(z.map(v=>[v]));W.w.set(M.w.slice(0,3).map(v=>[v||.02]));
+  R.forEach((i,r)=>{M.A[i].slice(0,3).forEach((v,c)=>W.tP[r][c].el.textContent=c?fmt(v,1):'1');W.tK[r].el.textContent=fmt(K[r],2);W.tz[r].el.textContent=fmt(z[r],1)});M.w.slice(0,3).forEach((v,c)=>W.tw[c].el.textContent=fmt(v,2));W.l.weights(R.flatMap((_,r)=>[K[r],K[r],K[r]]));
+}
+function drawQ(){
+  const T=E.T,w=Q.w,l=Q.l;E.rib.set(T,t=>Math.exp(w[0]+w[1]*t),true);E.rib2.set(T,t=>l[0]+l[1]*t,true);[-1,1].forEach((s,k)=>E.bd[k].set(T,t=>{const m=Math.exp(w[0]+w[1]*t);return Math.max(0,m+s*Math.sqrt(m))},true));E.ql[0].p.copy(T.at(18.4,41,.5));E.ql[1].p.copy(T.at(2.6,3.4,.6)).add(V3(0,.3,-.9));
+}
+function draw(){
+  if(!X.S)return;if(isQ()){drawQ();return}
+  G.tgt=[...M.w];if(!G.cur||G.cur.length!==G.tgt.length||NV.RM)G.cur=[...G.tgt];G.live=true;if(X.vis('w'))walls();
+  if(X.vis('gau')){E.gau.set(M.cost).min(M.min);E.gau.tag.el.innerHTML=`<b>代价</b> <em>${fmt(M.cost,1)}</em>`;E.gau.low.el.textContent=`最少 ${fmt(M.min,1)}`}
+  if(isLine()){const T=E.T,f=(a,b)=>dot(M.row(a,b),L1.l)-.5,L=PG.contour(T,f,0,2,2);let k=0;L.forEach(q=>E.cut2.set(k++,V3(T.X(q[0]),.11,T.Z(q[1])),V3(T.X(q[2]),.11,T.Z(q[3]))));E.cut2.end(k)}
+  if(NV.RM){G.live=false;paint()}
+}
+function colors(){ALL.forEach(i=>E.F.color(i,colOf(i)))}
+function place(anim){                                               // 企鹅走到自己的位置：图上一个点，或者排队排好
+  E.up.el.innerHTML=`<b>楼上：${who()[0]}</b>`;const T=E.T,F=E.F,on=new Set(isQ()?[]:M.ids),at={};M.ids.forEach((i,k)=>at[i]=k);slot=[];
+  if(isQ()){let k=0;TT.forEach(t=>{for(let j=0;j<Q.c[t];j++)slot[k++]=[t,j+.55]})}
+  ALL.forEach(i=>{const s=slot[i],vis=isQ()?!!s:on.has(i),p=isQ()?(s?T.at(s[0],s[1]):null):T.at(D[i].v[M.a],D[i].v[M.b]),was=F.s[i].kT>0&&E.placed;
+    if(p){if(anim&&was)F.walk(i,[p],{dur:1.2+((i*29)%13)*.03,delay:((i*53)%17)*.02});else if(anim&&isQ()){F.put(i,V3(p.x,0,TD/2+1.6));F.walk(i,[p],{v:3.6,delay:.3+s[0]*.07+s[1]*.02})}else F.put(i,p)}
+    F.look(i,{k:vis?(isQ()?.86:1):0,dim:X.is(6)&&vis?.82*(1-Math.min(1,M.p[at[i]]*(1-M.p[at[i]])/.1)):0,lift:X.S.group('glass').vis&&vis&&!isQ()?M.y[at[i]]*H:0},!anim||!was)});
+  G30.forEach((q,i)=>{const p=T.at(q[0],q[1]);if(isLine()&&cfg.big&&anim){E.G.put(i,V3(T.X(9400)+1.2,0,p.z));E.G.walk(i,[p],{dur:1.6,delay:.1+i*.02})}else E.G.put(i,p)});E.placed=true;
+}
+function frame(t,dt){
+  if(itr.run&&t>=itr.next){cfg.it++;itr.next=t+itr.gap;if(cfg.it>=itr.to)itr.run=false;recalc();X.refresh(true);if(X.vis('lnk'))W.l.spark(0,1)}
+  let mv=false;if(G.mix!==G.mixT){G.mix+=(G.mixT-G.mix)*Math.min(1,dt*3);if(Math.abs(G.mixT-G.mix)<.004)G.mix=G.mixT;mv=true}
+  if(G.live&&G.cur){const k=Math.min(1,dt*5);let d=0;G.tgt.forEach((v,i)=>{const e=v-G.cur[i];G.cur[i]+=e*k;d=Math.max(d,Math.abs(e))});if(d<.003){G.cur=[...G.tgt];G.live=false}mv=true}
+  if(!mv&&(X.vis('bad')||X.vis('lamp'))&&E.F.busy())mv=true;if(mv&&!isQ())paint();
+}
+
+/* ---------- 换场景 ---------- */
+function toHand(){const e=ends();hand={g:Math.max(.2,Math.min(12,steep(M.w))),A:e[0],B:e[1],n:[M.w[1]||1e-6,M.w[2]||1e-6]}}
+function enter(s,{anim,intro}){
+  const old=E.T&&E.T.ax,paint0=cfg.paint;Object.assign(cfg,DEF,s.cfg);hand=null;itr.run=false;lvl=0;recalc();if(s.big)cfg.big=false;
+  if(s.hand){hand={g:1.2,A:[4312,AX[1].lo],B:[4312,AX[1].hi],n:[1,.001]};recalc()}
+  const go=anim&&!NV.RM&&!!X.S;if(s.iter&&go){cfg.it=0;recalc();itr.run=true;itr.to=s.iter;itr.gap=isSep()?.75:1.15;itr.next=NV.clock()+1.6}else if(s.iter){cfg.it=s.iter;recalc()}
+  if(!X.S)return;const ax=isQ()?AQT:isLine()?AXG:isBend()?AX[0]:AX[3],az=isQ()?AQN:AX[1],chg=E.T.ax!==ax||E.T.az!==az;if(chg)E.T.set(ax,az);colors();G.cur=itr.run?[...M.w]:G.cur&&!chg&&G.cur.length===M.w.length&&anim?G.cur:[...M.w];G.mix=G.mixT=1;if(s.bendUp&&go)G.mix=0;
+  if(s.big&&go)X.at(()=>{cfg.big=true;recalc();X.shows(true);place(true);X.refresh(true)},2.2);else if(s.big){cfg.big=true;recalc()}
+}
+const X=PG.lesson({n:4,steps:STEPS,exps:EXPS,base:['tab','peng','cut','glass'],delay:g=>({K:.25,z:.4,lnk:.7,w:.9})[g]||0,groups:['tab','peng','cut','cut2','bad','slope','glass','probe','stk','hand','gau',...WL,'lamp','rib','rib2','gnt'],build,enter,draw,ui,code,two,own,after:(s,{anim})=>place(anim),stop:()=>{itr.run=false}});
+function change(f){const r=itr.run;X.clear();f();recalc();if(X.S){colors();X.shows(true)}X.refresh(true)}
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+$('#sG').addEventListener('input',e=>{if(!hand)toHand();hand.g=+e.target.value;recalc();if(X.S)snap();X.refresh()});
+const setLam=v=>change(()=>{cfg.lam=v;cfg.it=12;if(isSep()&&X.S&&!NV.RM){cfg.it=0;itr.run=true;itr.to=12;itr.gap=.6;itr.next=NV.clock()+.7}});
+const again=to=>change(()=>{hand=null;cfg.it=0;if(X.S&&!NV.RM){itr.run=true;itr.to=to;itr.gap=isSep()?.75:1.1;itr.next=NV.clock()+.9}else cfg.it=to});
+$$('.ctrl [data-use]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.use=b.dataset.use})));
+$$('.ctrl [data-lam]').forEach(b=>b.addEventListener('click',()=>setLam(+b.dataset.lam)));
+$$('.ctrl [data-paint]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.paint=b.dataset.paint})));
+$('#bOne').addEventListener('click',()=>change(()=>{hand=null;cfg.it=cfg.it>=M.H.length-1?1:cfg.it+1}));
+$('#bAll').addEventListener('click',()=>change(()=>{hand=null;cfg.it=12}));
+$('#own').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=b.dataset.do,d=b.dataset;
+  if(d.use)change(()=>{cfg.use=d.use});else if(d.paint)change(()=>{cfg.paint=d.paint});else if(d.bend)change(()=>{cfg.bend=d.bend==='1';if(X.S)G.cur=null});else if(d.lam!==undefined)setLam(+d.lam);
+  else if(k==='up'||k==='dn'||k==='mid'){lvl=k==='mid'?0:clamp(lvl+(k==='up'?1:-1)*Math.log(2),-6*Math.log(2),6*Math.log(2));if(Math.abs(lvl)<1e-9)lvl=0;if(X.S)paint();X.refresh(true)}
+  else if(k==='solve')change(()=>{hand=null;cfg.it=12});else if(k==='flat')change(()=>{hand={g:1.2,A:[4312,AX[1].lo],B:[4312,AX[1].hi],n:[1,.001]}});
+  else if(k==='iter')again(7);else if(k==='one')change(()=>{cfg.it=cfg.it>=7?1:cfg.it+1});
+  else if(k==='big')change(()=>{cfg.big=!cfg.big;if(X.S)X.at(()=>place(true),0)});
+});
+window.ML4={cfg,D,fit,cost,wrong,land,pfit,giants,model,get M(){return M},get Q(){return Q},get L1(){return L1},get hand(){return hand},get code(){return $('#code').dataset.src},get S(){return X.S},E,W,X,G,itr,recalc,sig,step1};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

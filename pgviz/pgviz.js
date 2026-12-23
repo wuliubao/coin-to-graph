@@ -112,7 +112,7 @@ function join(gs){
   const pos=[],nor=[];gs.forEach(g=>{const q=g.index?g.toNonIndexed():g;pos.push(...q.attributes.position.array);nor.push(...q.attributes.normal.array)});
   const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));b.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));return b;
 }
-// o：group、data（PG.data() 的一部分）、size（一单位高的企鹅缩成多大，.38）、seed
+// o：group、data（PG.data() 的一部分）、size（一单位高的企鹅缩成多大，.38）、seed、st（按哪群企鹅的平均和标准差定胖瘦，默认自己这群）
 PG.flock=(S,o)=>{
   const D=o.data,n=D.length,id=o.group,H=o.size||.38,rr=NV.rng(o.seed||7),C=NV.colors();
   const ball=new THREE.SphereGeometry(.5,12,8),mid=new THREE.SphereGeometry(.5,10,7),thin=new THREE.SphereGeometry(.5,8,5),cone=new THREE.ConeGeometry(.5,1,7);cone.rotateX(Math.PI/2);cone.translate(0,0,.5);
@@ -123,8 +123,8 @@ PG.flock=(S,o)=>{
   // 点得到的外框：看不见，只给鼠标用
   const hit=new THREE.InstancedMesh(new THREE.BoxGeometry(.75,1.45,.7).translate(0,.72,0),new THREE.MeshBasicMaterial({visible:false}),n);hit.frustumCulled=false;hit.userData.flock=1;S.add(id,hit);
   // 四个尺寸的平均和标准差：长在身上时按“比平均大几个标准差”
-  const st=[0,1,2,3].map(k=>{const m=D.reduce((s,p)=>s+p.v[k],0)/n;return [m,Math.sqrt(D.reduce((s,p)=>s+(p.v[k]-m)**2,0)/n)||1]});
-  const F={n,D,H,ms,hit,meshes:[hit],s:[],grow:1},o3=new THREE.Object3D(),M=new THREE.Matrix4(),R=new THREE.Matrix4(),tc=new THREE.Color();
+  const st=o.st||[0,1,2,3].map(k=>{const m=D.reduce((s,p)=>s+p.v[k],0)/n;return [m,Math.sqrt(D.reduce((s,p)=>s+(p.v[k]-m)**2,0)/n)||1]});
+  const F={n,D,H,st,ms,hit,meshes:[hit],s:[],grow:1},o3=new THREE.Object3D(),M=new THREE.Matrix4(),R=new THREE.Matrix4(),tc=new THREE.Color();
   const loc=K.map(()=>[...Array(n)].map(()=>new THREE.Matrix4()));
   const base=K.map(()=>[...Array(n)].map(()=>new THREE.Color()));
   // 按四个尺寸定身材
@@ -289,12 +289,12 @@ PG.arrow=(S,o)=>{
 };
 
 /* ---------- 地形：台面上的一片山，高低由 f(横, 竖) 决定 ---------- */
-// o：group、table、nx nz（格子数）、opacity。G.set(f)：f(a, b) 返回高度；颜色从石头色到冰白，看高度 / top
+// o：group、table、nx nz（格子数）、opacity、low color（最低和最高处的颜色，默认石头色和冰白）。G.set(f)：f(a, b) 返回高度，颜色看高度 / top
 PG.terrain=(S,o)=>{
   const T=o.table,nx=o.nx||48,nz=o.nz||48,g=new THREE.PlaneGeometry(1,1,nx,nz),p=g.attributes.position,c=new Float32Array(p.count*3),top=o.top||1.4;
   g.setAttribute('color',new THREE.BufferAttribute(c,3));
   const ms=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:o.opacity||.62,emissive:0x0B1A33,emissiveIntensity:.6}));ms.frustumCulled=false;ms.renderOrder=1;S.add(o.group,ms);
-  const A=new THREE.Color(0x2A3A5C),B=new THREE.Color(o.color===undefined?0xBFE3FF:o.color),tc=new THREE.Color();
+  const A=new THREE.Color(o.low===undefined?0x2A3A5C:o.low),B=new THREE.Color(o.color===undefined?0xBFE3FF:o.color),tc=new THREE.Color();
   return {mesh:ms,set(f){
     for(let j=0,k=0;j<=nz;j++)for(let i=0;i<=nx;i++,k++){
       const a=T.ax.lo+(T.ax.hi-T.ax.lo)*i/nx,b=T.az.lo+(T.az.hi-T.az.lo)*(1-j/nz),h=f(a,b);
@@ -302,6 +302,14 @@ PG.terrain=(S,o)=>{
     }
     p.needsUpdate=true;g.attributes.color.needsUpdate=true;g.computeVertexNormals();
   }};
+};
+
+// 等高线：台面上 f(a, b) = lv 的地方，一小格一小格找，返回一段段 [a0, b0, a1, b1]
+PG.contour=(T,f,lv=0,nx=64,nz=48)=>{
+  const X=i=>T.ax.lo+(T.ax.hi-T.ax.lo)*i/nx,Z=j=>T.az.lo+(T.az.hi-T.az.lo)*j/nz,v=[...Array(nz+1)].map((_,j)=>[...Array(nx+1)].map((_,i)=>f(X(i),Z(j))-lv)),R=[];
+  const tri=(p,q,r)=>{const c=[];[[p,q],[q,r],[r,p]].forEach(([u,w])=>{if(u[2]>0!==w[2]>0){const t=u[2]/(u[2]-w[2]);c.push(u[0]+(w[0]-u[0])*t,u[1]+(w[1]-u[1])*t)}});if(c.length===4)R.push(c)};
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=[X(i),Z(j),v[j][i]],b=[X(i+1),Z(j),v[j][i+1]],c=[X(i),Z(j+1),v[j+1][i]],d=[X(i+1),Z(j+1),v[j+1][i+1]],s=(a[2]>0)+(b[2]>0)+(c[2]>0)+(d[2]>0);if(s===0||s===4)continue;tri(a,b,d);tri(a,d,c)}
+  return R;
 };
 
 /* ---------- 量杯：一根玻璃柱，装着“误差平方的总和”；绿圈是最少能到哪 ---------- */

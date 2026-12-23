@@ -31,7 +31,13 @@ const PAGES={
     for(const l of ['0','0.0001','0.1','100']){await step(2);await p.click(`#own [data-lam="${l}"]`);await g('第2步 λ '+l)}await slide('#sL',-1.3);await g('第2步 λ 0.05');for(const n of [20,40]){await p.click(`.ctrl [data-n="${n}"]`);await g(`第2步 ${n} 只`)}
     for(const l of ['0.3','30']){await step(3);await p.click(`#own [data-lam="${l}"]`);await g('第3步 λ '+l)}await p.click('#bAgain');await g('第3步 换一批');for(const l of ['200','500','6000']){await step(4);await p.click(`#own [data-lam="${l}"]`);await g('第4步 λ '+l)}
     await step(5);await p.click('#own [data-kind=diamond]');await g('第5步 尖顶');await slide('#sL',3.5);await g('第5步 尖顶 λ 3200');await step(6);await slide('#sL',-1);await g('第6步 λ 0.1');await step(7);await p.click('#bAgain');await g('第7步 换一批');await p.click('.ctrl [data-n="20"]');await g('第7步 20 只');
-    for(const k of ['twin','junk','med']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('[data-try=twin]');await p.click('#own [data-kind=diamond]');await g('实验 twin 菱形')}]
+    for(const k of ['twin','junk','med']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('[data-try=twin]');await p.click('#own [data-kind=diamond]');await g('实验 twin 菱形')}],
+  4:['layer4-logistic.html',async({p,step,g,w,slide,drag,see})=>{
+    for(let i=0;i<8;i++){await step(i);await g('第'+i+'步')}
+    for(const u of ['bd','both']){await step(1);await p.click(`#own [data-use=${u}]`);await g('第1步 '+u)}await step(2);await p.click('.ctrl [data-lam="1"]');await g('第2步 λ 1');await p.click('.ctrl [data-use=bm]');await g('第2步 λ 1 只看体重');
+    await step(4);await slide('#sG',4);await g('第4步 陡 4');await see();const [x,y]=await p.evaluate(()=>{const v=ML4.E.hd[1].position.clone().project(ML4.S.camera),r=document.querySelector('#stage').getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]});await drag([x,y],[x-70,y+20]);await g('第4步 拖绿球');await p.click('#own [data-do=solve]');await g('第4步 找最浅');
+    await step(5);for(let i=0;i<3;i++){await p.click('#own [data-do=one]');await g(`第5步 只解一遍 ${i+1}`)}
+    for(const k of ['sep','bend','line']){await p.click(`[data-try=${k}]`);await g('实验 '+k)}await p.click('#own [data-do=big]');await g('实验 line 没有大个子');await p.click('[data-try=bend]');await p.click('#own [data-bend="1"]');await g('实验 bend 弯的');await p.click('[data-try=sep]');for(const l of ['0.1','1','10']){await p.click(`#own [data-lam="${l}"]`);await g('实验 sep λ '+l)}}]
 };
 (async()=>{
   const out=[],E=[];
