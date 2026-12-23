@@ -286,7 +286,7 @@ function build(){
 }
 const scorer=w=>(a,b)=>dot(M.row(a,b),w),kF=()=>isLine()?AXG:isBend()?AX[0]:AX[3];
 function ends(){                                                   // 分界线和石板四条边碰到的两点，两个绿球放在这里
-  const T=E.T,f=scorer(M.w),lo=[T.ax.lo,T.az.lo],hi=[T.ax.hi,T.az.hi],P=[],add=(a,b,c,d)=>{const u=f(a,b),v=f(c,d);if((u>0)!==(v>0)){const t=u/(u-v);P.push([a+(c-a)*t,b+(d-b)*t])}};
+  const T=E.T||{ax:kF(),az:AX[1]},f=scorer(M.w),lo=[T.ax.lo,T.az.lo],hi=[T.ax.hi,T.az.hi],P=[],add=(a,b,c,d)=>{const u=f(a,b),v=f(c,d);if((u>0)!==(v>0)){const t=u/(u-v);P.push([a+(c-a)*t,b+(d-b)*t])}};
   add(lo[0],lo[1],hi[0],lo[1]);add(hi[0],lo[1],hi[0],hi[1]);add(hi[0],hi[1],lo[0],hi[1]);add(lo[0],hi[1],lo[0],lo[1]);if(P.length<2)return hand?[hand.A,hand.B]:[[M.ra.m,T.az.lo],[M.ra.m,T.az.hi]];return P[0][1]>P[1][1]||P[0][1]===P[1][1]&&P[0][0]>P[1][0]?[P[1],P[0]]:[P[0],P[1]];
 }
 function hover(e){
