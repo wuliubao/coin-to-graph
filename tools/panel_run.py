@@ -2,14 +2,14 @@
 import json, os, re, sys, warnings
 import numpy as np
 warnings.simplefilter('ignore')
-CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'penguins.csv').replace('\\', '/')
-URL = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'       # 检查时不用联网，换成本地这一份
+DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', '').replace('\\', '/')
+URL = 'https://wuliubao.github.io/coin-to-graph/data/'                   # 检查时不用联网，换成本地这一份
 NUM = r'[−-]?\d+(?:\.\d+)?(?:e[-−+]?\d+)?'
 total = bad = 0; L = json.load(sys.stdin)
 for q in L:
     out = {}
     def show(*a): out.setdefault(sys._getframe(1).f_lineno, []).extend(np.concatenate([np.ravel(np.asarray(v, float)) for v in a]).tolist())
-    try: exec(compile(q['c'].replace(URL, CSV), q['n'], 'exec'), {'print': show})
+    try: exec(compile(q['c'].replace(URL, DIR), q['n'], 'exec'), {'print': show})
     except Exception as e: bad += 1; print('✗ 跑不了', q['n'], type(e).__name__, e); continue
     for k, line in enumerate(q['c'].split('\n'), 1):
         m = re.search(r'#.*?(→|大约)(.*)$', line)

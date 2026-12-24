@@ -116,4 +116,23 @@ def layer10():
     T, E, _ = M.boost(1000, .3); o['thousand'] = M.rms(E[1000]); o['first'] = [S(T[r]) for r in (0, 1, 14)]; o['shrub'] = list(M.legs(*M.tri(M.shrubs()), 100)); a, K = M.ada(50); o['ada'] = [list(b) for b in a]; o['K'] = [K[r].tolist() for r in (1, 5, 20, 50)]; o['total'] = M.total(a, V)[19].tolist()
     o['jury'] = [[[M.jury(n, p, c) for c in (0, .2, .5)] for p in (.4, .51, .6, .8)] for n in (1, 3, 11, 101)]; o['line'] = [M.lines(b)[0].tolist() for b in (0, 1, 2, 99)]; L, G = M.fans(); o['fans'] = [list(M.legs(*M.tri(g), 100)) for g in (L, G)]; o['cur≈'] = [[M.voters(h, n) for n in M.NS] for h in H]; o['lob≈'] = [M.D[k] for k in ('1', '0.3', '0.1', 'stump')]; o['loa'] = M.loo_ada(50); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10}[sys.argv[1]]()))
+def layer11():
+    import math, numpy as np, layer11 as M
+    o = {}; L = lambda a: np.asarray(a, float).tolist(); Z = M.Z; X3 = Z[:, M.TRI]; S2 = M.cov(Z[:, M.TWO]); S3 = M.cov(X3); A = [M.axes(S) for S in (S3, M.cov(Z), M.cov(M.V))]; r = math.radians(-38)
+    o['z'] = L(Z); o['s'] = [L(S2), L(S3)]; o['axes'] = [[L(w), L(U.T)] for w, U in A]; o['keep2'] = [M.keep2(math.radians(a)) for a in range(0, 181, 15)]; o['pull'] = L(M.pull(S2, [math.cos(r), math.sin(r)], 5))
+    P = [M.lamp(p, q) for p, q in ((65.6, 124.4), (59.2, -129.9), (50, 55), (10, 20), (170, -170), (90, 0))]; o['lamp'] = L(P); o['lit'] = [1 - l @ S3 @ l / 3 for l in P]; o['dark'] = [M.near(X3 @ M.shade(l)) for l in P]
+    T = [Z @ A[1][1], (M.V - M.V.mean(0)) @ A[2][1]]; o['four'] = [[M.near(t[:, k]) for k in ([0], [0, 1], [0, 2], [0, 3], [0, 1, 2], [0, 1, 2, 3])] for t in T]
+    X, y = M.digits(); w, U = M.axes(M.cov(X)); C = (X - X.mean(0)) @ U; o['ink'] = [L(w[:30]), L(U.T[:20]), L(C[:50, :20])]; o['de'] = [M.first(C[:, :k], y) for k in (1, 2, 3, 5, 8, 10, 15, 20, 30, 64)]
+    R, s, h = M.roll(); o['road'] = [L(R), L(s), L(h)]; o['go'] = []; o['lay~'] = []
+    for k in (5, 6, 8, 10, 12, 15, 20, 30):
+        D, W = M.hold(R, k); G = M.walk(W); i, j = np.nonzero(np.triu(np.isfinite(W), 1)); q = M.lay(G); o['go'].append([len(i), int((np.abs(s[i] - s[j]) > 2.5 * D[i, j]).sum()), L(G[M.PA]), L(G[7]), M.same(q[:, 0], s)])
+        if k in (10, 15): o['lay~'].append(L(np.abs(q.T)))
+    o['walks≈'] = [g[2][M.PB] for g in o['go']]; X, y = X[:500], y[:500]; o['pals'] = []; o['shove~'] = []
+    for perp in (5, 30, 100): F = M.friends(X, perp); o['pals'].append(L(F[[0, 9, 499]])); o['shove~'].append([M.first(M.tsne(F, M.start(X, sd), 200), y) for sd in (0, 1)])
+    F = M.friends(X, 30); o['start'] = [L(M.start(X, sd)) for sd in (0, 1)]; o['ten'] = L(M.tsne(F, M.start(X), 10)); o['all~'] = L(M.tsne(F, M.start(X), 200)); o['seed~'] = L(M.tsne(F, M.start(X, 1), 200))
+    XS = Z[:, [M.FL, M.BL]]; o['net'] = []
+    for on in (True, False):
+        for t in (100, 1000, 3000): W = M.net(XS, t, on); o['net'].append([L(W), M.gap(XS, W), int(M.cross(W)), M.idle(XS, W)])
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11}[sys.argv[1]]()))

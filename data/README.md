@@ -5,3 +5,9 @@
 
 - 数据集：Horst AM, Hill AP, Gorman KB (2020). palmerpenguins: Palmer Archipelago (Antarctica) penguin data. doi:10.5281/zenodo.3960218
 - 原始研究：Gorman KB, Williams TD, Fraser WR (2014). Ecological sexual dimorphism and environmental variability within a community of Antarctic penguins (genus *Pygoscelis*). PLoS ONE 9(3): e90081. doi:10.1371/journal.pone.0090081
+
+`digits.txt` 是手写数字，1,797 张，一行一张：第一个字是写的几，后面 64 个字是 8 × 8 格从左到右、从上到下每格多黑，0 到 g 是十七进制的 0 到 16。
+`digits.js` 是同一份，给页面用 `<script>` 加载。第11层用。
+
+- 数据集：Alpaydin E, Kaynak C (1998). Optical Recognition of Handwritten Digits. UCI Machine Learning Repository. doi:10.24432/C50P49 ，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- 这里是其中的测试集，和 scikit-learn 的 `load_digits` 一样，只换了写法，数没有改
