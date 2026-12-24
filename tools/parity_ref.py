@@ -85,4 +85,17 @@ def layer7():
     for q, c in ((np.zeros((0, 2)), 1.), (G[0], FAR[2]), (G[1], ODD[2])): w = lines(np.vstack([A, (q - MID2) / UNIT2]), np.append(t, np.full(len(q), c))); o['lines~'].append([[*L(w[k]), miss(w[k], A, t)] for k in K])
     o['study'] = [[*e, *n] for e, n in (study(m) for m in (5, 10, 20))]; o['ways~'] = [[v if v < 1e9 else -1 for v in ways(q)] for q in (FOUR, FOUR[:3])]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7}[sys.argv[1]]()))
+def layer8():
+    import numpy as np, layer8 as M
+    o = {}; K = (1, 3, 5, 9, 15, 31, 51, 101, 151, 201, 251); L = lambda a: np.asarray(a, float).tolist(); o['ruler'] = [*L(M.MU), *L(M.SD)]
+    for k, A in (('two', M.TWO), ('raw', M.RAW), ('all', M.Z)): R = M.orders(A); o['near_' + k] = [r[:15].tolist() for r in R]; o['wrong_' + k] = [M.wrong(R, v) for v in K]; o['left_' + k] = [M.left(R, v) for v in (5, 151)]
+    W = M.orders(M.TWO, True); o['own'] = [M.wrong(W, v) for v in K]; J = [M.BL, M.BM]; q = (M.NEW - M.MU[J]) / M.SD[J]; o['new'] = [[*r[:60].tolist(), *(M.vote(r, k)[0] for k in (1, 5, 15, 51, 151))] for r in (M.near(M.far(M.TWO, q)), M.near(M.far(M.RAW, M.NEW)))]
+    o['local'] = [[L(M.local(x, h)) for x in (180, 192, 205, 216, 228)] for h in (1, 3, 10, 100)]; o['loo'] = [M.loo_h(h) for h in M.HS]; I = M.TWELVE; o['twelve'] = [int(i) for i in I]; o['dual'], o['primal'] = [], []; x = np.array([.2])
+    for k in ('dot', 'nine', 'bell'): a, m = M.dual(I, k); o['dual'].append([*L(a), m, float((m + M.like(x, M.U[I], k) @ a)[0]), *M.score(I, k)])
+    for k in (1, 9): w, m = M.primal(I, k); o['primal'].append([*L(w), float(m + (.2 ** np.arange(k + 1)) @ w)])
+    H = [M.road(h) for h in (None, .1, .3, .5, 1, 2, 5)]; o['road~'] = [[*L(r['f']), r['b']] for r in H]; o['count'] = [[r['sv'], r['bad']] for r in H]; o['fit'] = [M.road(h)['bad'] for h in (None, *M.WS)]; o['left1'] = [M.loo_road(h) if h is None or h >= .5 else M.LOO[h] for h in (None, *M.WS)]
+    J = M.crowd(M.junk()); i = 308; o['crowd'] = []
+    for b, q, D in J: r = M.near(D[i]); r = r[r != i]; o['crowd'].append([b, q, *r[:20].tolist(), M.vote(r, 5)[0]])
+    o['side'] = [M.side(.1, d) for d in (1, 2, 3, 10, 100)]; Q = M.dots(2); o['dots'] = [L(d) for d in Q]; o['inside'] = [[M.inside(d, p) for d in Q] for p in (.01, .1, .5)]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8}[sys.argv[1]]()))
