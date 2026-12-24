@@ -165,4 +165,16 @@ def layer13():
     for od in itertools.permutations(range(5)): P = M.draw(od); o['order'].append([list(M.size(P)), [[i, list(s)] for i, s in P.items()]])
     o['ring'] = [list(M.ring(i)) for i in range(5)]; o['know'] = [L(M.know(k)) for k in range(3)]; o['split'] = M.split(); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13}[sys.argv[1]]()))
+def layer14():
+    import layer14 as M
+    r = M.rng(5); Ts = [M.T0] + [[[1 + int(r() * 200) for _ in range(4)] for _ in range(4)] for _ in range(12)]; o = {'joint': [], 'ask': []}; fl = lambda T: [v for t in T for v in t]
+    for T in Ts:
+        p, Z = M.joint(T); o['joint'].append([Z, *p, *fl(M.pairs(p))])
+        for n in range(81): o['ask'].append(M.ask(T, {i: n // 3 ** i % 3 - 1 for i in range(4) if n // 3 ** i % 3}))
+    o['turn'] = [[list(s), [list(a) for a in M.arrows(s)], M.sinks(s)] for s in M.TURN]; o['nights'] = [M.nights(m) for m in (1, 100, 1000)]; o['seen'] = M.SEEN; o['fit'] = [[*fl(T), M.gap(T), *M.joint(T)[0]] for T in M.fit(40)]
+    o['same'] = M.SAME.tolist(); o['pic'] = []; ys = [M.TRUE ^ M.bit(d) for d in range(16)] + [M.TRUE, 0] + [int(r() * 65536) for _ in range(6)]
+    for W in (1, 2, 3, 4, 9, 12, 27, 30, 50):
+        for y in ys: P = M.pic(y, W); o['pic'].append([P['top'], P['p'], P['one'], P['logz'], M.rank(P, y), M.rank(P, M.TRUE)])
+    o['votes'] = [[M.votes(y, d) for d in range(16)] for y in ys]; o['fixed'] = [[int(v) for v in M.fixed(W)] for W in M.WS]; o['fixn'] = [sum(v) for v in o['fixed']]; o['big'] = [M.BIG.ravel().tolist(), M.dirty().ravel().tolist()]; o['cost'] = [[float(v) for v in M.cost(n)] for n in range(2, 25)]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14}[sys.argv[1]]()))
