@@ -73,4 +73,16 @@ def layer6():
     o['cells'] = [cells(q, k) for k in W]; o['rates'] = [[rates(q, k, r) for r in (1, 20, 100)] for k in W]; o['cheap'] = [cheap(q, c) for c in (.1, 1, 2, 5, 10)]; o['allow'] = [[allow(Q[u], f) for f in (.05, .1, .2, .3, .4, .5)] for u in ('bm', 'bd', 'both')]
     o['pairs'] = pairs(S['both'], 1000)[0]; o['hi'] = [int(pairs(p, 1000)[1]) for p in S.values()]; o['sick'] = [int(v) for v in sick()]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6}[sys.argv[1]]()))
+def layer7():
+    import math, numpy as np
+    from layer7 import AG, CG, AC, MID1, UNIT1, MID2, UNIT2, STRAY, FAR, ODD, FOUR, LOSS, smo, hard, report, width, perceptron, gap, lines, miss, guests, study, ways, rng
+    o = {}; L = lambda a: np.asarray(a, float).tolist(); (X, y, _), (A, t, _) = AG, AC; K = ('sq', 'ce', 'hinge', 'exp'); f = lambda X, y, r: L([*r['w'], r['b'], *report(X, y, r)]); g = rng(1)
+    o['X'] = [L(P[0]) for P in (AG, CG, AC)]
+    for k, P in (('ag', AG), ('cg', CG)): r = hard(P[0], P[1]); o[f'hard_{k}~'] = L([*r['w'], r['b'], *r['a']])
+    o['soft~'] = [f(A, t, smo(A, t, C)) for C in (.01, .1, 1, 10, 100, 1000)]; Q, s = np.vstack([X, (np.array(STRAY) - MID1) / UNIT1]), np.append(y, -1.); o['stray~'] = [f(Q, s, hard(Q, s)), f(Q, s, smo(Q, s, 1.))]
+    o['dir'] = [width(X, y, math.radians(a + 90)) for a in (5, 12, 20, 28, 40, 48, 60)]; o['perc'] = [[len(H) - 1, *L(H[-1][0]), gap(H[-1][0], X, y)] for H in (perceptron(X, y, g) for _ in range(12))]; o['loss'] = [[float(LOSS[k](m)) for k in K] for m in (-1, 0, .5, 1, 2, 3)]
+    G = [guests(*q[:2]) for q in (FAR, ODD)]; o['guest'] = [L(q) for q in G]; o['lines~'] = []
+    for q, c in ((np.zeros((0, 2)), 1.), (G[0], FAR[2]), (G[1], ODD[2])): w = lines(np.vstack([A, (q - MID2) / UNIT2]), np.append(t, np.full(len(q), c))); o['lines~'].append([[*L(w[k]), miss(w[k], A, t)] for k in K])
+    o['study'] = [[*e, *n] for e, n in (study(m) for m in (5, 10, 20))]; o['ways~'] = [[v if v < 1e9 else -1 for v in ways(q)] for q in (FOUR, FOUR[:3])]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7}[sys.argv[1]]()))

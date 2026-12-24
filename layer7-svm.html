@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第7层 最宽的路</title>
+<meta name="description" content="能把两群企鹅分开的线有无数条，条条全对，选哪条？在中间修一条直路，越宽越好。修到最宽，只有 3 只企鹅撑着路；分不干净就许踩一脚，按深浅罚款；四种罚法对着看；最后看路宽为什么靠得住。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第7层：最宽的路</h1>
+<p>第4层直接画分界线，第5层先看每一类长什么样，都画出了一条线。可要是两群企鹅本来就分得开，能分开的线有无数条，条条全对，选哪条？这一层的办法是修路：在两群企鹅中间修一条直路，谁都不许踩，越宽越好。修到最宽，路只靠路边的几只撑着，别的只要不踩上路，怎么站都不要紧。这就是支持向量机。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i class="dot" style="background:#3FB6F2"></i>阿德利 <i class="dot" style="background:#A78BFA"></i>帽带 <i class="dot" style="background:#F58A3C"></i>金图。浅色的是路，<i style="background:var(--acc)"></i>路沿，脚下有绿圈的是撑着路的。<i style="background:#F43F5E"></i>头顶的红柱子是罚款，顶上有红球的，站到了对面。能拖的：第2步的路，第3步的企鹅，第6步新来的那只。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span>路宽</span><output id="rW">—</output></div><div><span>撑着路的</span><output id="rS">—</output></div><div><span>交罚款的</span><output id="rX">—</output></div><div><span>判错</span><output id="rB">—</output></div></div>
+    <div>
+      <label class="row" for="sA"><span>路朝哪</span><input type="range" id="sA" min="5" max="60" step="0.5" value="33" aria-label="路朝几度"><output id="vA">—</output></label>
+      <label class="row" for="sC"><span>踩一脚罚</span><input type="range" id="sC" min="-2" max="3" step="0.05" value="0" aria-label="踩到路上罚几份，就是 C"><output id="vC">1</output></label>
+      <label class="row" for="sM"><span>站得多对</span><input type="range" id="sM" min="-1.5" max="5" step="0.1" value="0.5" aria-label="一只企鹅站得有多对"><output id="vM">0.5</output></label>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="哪两种企鹅"><span>哪两种</span><button type="button" data-pair="ag">阿德利 金图</button><button type="button" data-pair="cg">帽带 金图</button><button type="button" data-pair="ac">阿德利 帽带</button></div>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="感知器和支持向量机的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>一只站错了地方</b>一只金图挤在阿德利堆边上。一只都不许踩，路从 0.72 格挤成 0.04 格；许踩一脚，路几乎没动，只判错它一只。</span><button type="button" data-try="stray">设好这个场景</button></li>
+    <li><span><b>两种怪企鹅，各克一种罚法</b>30 只站得太对的，把平方的线拽歪，从错 6 只变成 25 只；3 只错得离谱的，把指数的线吓歪，错到 22 只。合页的线都没怎么动。</span><button type="button" data-try="guest">设好这个场景</button></li>
+    <li><span><b>四只企鹅，十六种涂法</b>3 只的 8 种涂法，直路都分得开；4 只的 16 种，总有 2 种分不开。再要求路宽一点，花样就更少。</span><button type="button" data-try="four">设好这个场景</button></li>
+  </ol>
+  <p class="note">一格是体重 500 克、嘴厚 2 毫米；换成嘴长的时候，一格是 5 毫米。路宽要先把单位定下来才有意义，换个单位，最宽的路可能就不是这一条。抓企鹅、挪线用的都是固定的随机数。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>点积</b><span>第8层把它换成“离得有多近”，直路就变成弯路，这叫核。</span></div>
+    <div><b>只靠几只</b><span>第8层用上核以后，新来的一只只要和这几只比。第17层反过来，每一只都得说话。</span></div>
+    <div><b>合页</b><span>第10层，指数那条曲线会自己冒出来：盯着错的补。</span></div>
+    <div><b>感知器</b><span>一层一层叠起来，就是神经网络，另一门课《从 y = kx + b 到 Transformer》。</span></div>
+    <div><b>花样有多少</b><span>汇总层挑模型的时候再用：花样越多，越要多给样本。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>分对了，也可能要罚</b>站在自己那边，可是踩在路上，离得太近，照样交罚款。过了路沿，才一分不罚。</div>
+    <div><b>撑着路的，不是最典型的</b>正好相反，是最难分的几只。最典型的那些站在后头，一声不吭。</div>
+    <div><b>C 大，是拴得松</b>和第3层的 λ 反着来。C 大，罚得狠，路变窄，线跟着企鹅跑；C 小，路宽，拴得紧。</div>
+    <div><b>它给的是分，不是机会</b>得 2.40 分，不等于有几成把握。它只管站在路的哪边、离得多远。要问有几成把握，用第4层，或者另外换算。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,dot=PG.dot,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp,DEG=Math.PI/180;
+
+/* ---------- 算（和 ref/layer7.py 逐行对应） ---------- */
+const D=PG.data(),SP=D.map(p=>p.sp),ALL=D.map(p=>p.i);
+// 三对企鹅。都从石板正中间量，按格算：体重 500 克一格，嘴长 5 毫米一格，嘴厚 2 毫米一格。前一种是 +1
+const PAIR={ag:{a:0,b:2,f:[3,1],mid:[4500,17.5],unit:[500,2],T:1},cg:{a:1,b:2,f:[3,1],mid:[4500,17.5],unit:[500,2],T:1},ac:{a:0,b:1,f:[0,1],mid:[45,18.5],unit:[5,2],T:2}};
+for(const k in PAIR){const q=PAIR[k];q.i=ALL.filter(i=>SP[i]===q.a||SP[i]===q.b);q.y=q.i.map(i=>SP[i]===q.a?1:-1);q.z=v=>q.f.map((f,j)=>(v[f]-q.mid[j])/q.unit[j]);q.X=q.i.map(i=>q.z(D[i].v))}
+const sc=(w,b,x)=>w[0]*x[0]+w[1]*x[1]+b,len=w=>Math.hypot(w[0],w[1]);
+function smo(X,y,C,tol=1e-9,it=1e6){                               // 每次挑两只吵得最凶的，重新分一分力气 a
+  const n=y.length,a=new Float64Array(n),g=new Float64Array(n).fill(-1),p=X.map(x=>x[0]),q=X.map(x=>x[1]);let k=0,vi,vj;
+  for(;k<it;k++){
+    let i=-1,j=-1;vi=-Infinity;vj=Infinity;for(let r=0;r<n;r++){const v=-y[r]*g[r],P=y[r]>0;if((P?a[r]<C:a[r]>0)&&v>vi){vi=v;i=r}if((P?a[r]>0:a[r]<C)&&v<vj){vj=v;j=r}}
+    if(vi-vj<tol)break;const d0=p[i]-p[j],d1=q[i]-q[j],ri=y[i]>0?C-a[i]:a[i],rj=y[j]>0?a[j]:C-a[j],t=Math.min((vi-vj)/Math.max(d0*d0+d1*d1,1e-12),ri,rj);
+    a[i]+=y[i]*t;a[j]-=y[j]*t;for(let r=0;r<n;r++)g[r]+=t*y[r]*(p[r]*d0+q[r]*d1);for(const r of [i,j])a[r]=a[r]<1e-12*C?0:a[r]>C*(1-1e-12)?C:a[r];      // 差一点点到头的，算到头
+  }
+  const w=[0,0];for(let r=0;r<n;r++){w[0]+=a[r]*y[r]*p[r];w[1]+=a[r]*y[r]*q[r]}return {w,b:(vi+vj)/2,a:[...a],it:k};
+}
+const width=(X,y,t)=>{const c=Math.cos(t),s=Math.sin(t);let lo=Infinity,hi=-Infinity;X.forEach((x,i)=>{const v=x[0]*c+x[1]*s;if(y[i]>0)lo=Math.min(lo,v);else hi=Math.max(hi,v)});return [lo-hi,(lo+hi)/2]};      // 路朝这个方向修：能修多宽，正中间在哪
+function hull(X,I){                                                // 用绳子圈起来，逆时针一圈，返回编号
+  const q=[...I].sort((a,b)=>X[a][0]-X[b][0]||X[a][1]-X[b][1]).filter((a,k,s)=>!k||X[a][0]!==X[s[k-1]][0]||X[a][1]!==X[s[k-1]][1]),c=(o,a,b)=>(X[a][0]-X[o][0])*(X[b][1]-X[o][1])-(X[a][1]-X[o][1])*(X[b][0]-X[o][0]),H=[];
+  for(const s of [q,[...q].reverse()]){const h=[];for(const p of s){while(h.length>1&&c(h[h.length-2],h[h.length-1],p)<=0)h.pop();h.push(p)}H.push(...h.slice(0,-1))}return H.length?H:q;
+}
+function stick(X,A,B){                                             // 两圈绳子之间最短的那根棍子：两头在哪，各由哪几只撑着
+  const HA=hull(X,A),HB=hull(X,B);let m={r:Infinity};
+  [[HA,HB,0],[HB,HA,1]].forEach(([P,Q,s])=>P.forEach(i=>Q.forEach((u,k)=>{const v=Q[(k+1)%Q.length],p=X[i],a=X[u],d=[X[v][0]-a[0],X[v][1]-a[1]],t=clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/Math.max(d[0]*d[0]+d[1]*d[1],1e-12),0,1),q=[a[0]+d[0]*t,a[1]+d[1]*t],r=Math.hypot(p[0]-q[0],p[1]-q[1]);if(r<m.r-1e-12){const one=[p,[[i,1]]],two=[q,[[u,1-t],[v,t]]];m={r,s:s?[two,one]:[one,two]}}})));
+  return {...m,HA,HB};
+}
+function hard(X,y,I=[...X.keys()]){                                // 一只都不许踩：从棍子正中间垂直穿过去；分不开就没有路。I 是算进来的几只
+  const K=stick(X,I.filter(i=>y[i]>0),I.filter(i=>y[i]<0));if(!K.s||K.r<1e-9)return {ok:false,K,a:y.map(()=>0)};const [[p,a],[q,c]]=K.s,r2=K.r*K.r,w=[2*(p[0]-q[0])/r2,2*(p[1]-q[1])/r2],b=-(w[0]*(p[0]+q[0])+w[1]*(p[1]+q[1]))/2;
+  if(I.some(i=>y[i]*sc(w,b,X[i])<1-1e-6))return {ok:false,K,a:y.map(()=>0)};const f=y.map(()=>0);[...a,...c].forEach(([i,t])=>{if(t>1e-12)f[i]+=2*t/r2});return {ok:true,w,b,a:f,K,it:0};
+}
+function perceptron(X,y,r){                                        // 谁站错边就朝谁挪一点，直到没有站错的
+  const n=y.length;let w=[0,1,2].map(()=>3*NV.gauss(r));const H=[{w,i:-1}];
+  for(;;){let bad=0;for(const i of PG.pick(r,n,n))if(y[i]*(w[0]+w[1]*X[i][0]+w[2]*X[i][1])<=0){w=[w[0]+y[i],w[1]+y[i]*X[i][0],w[2]+y[i]*X[i][1]];H.push({w,i});bad++}if(!bad)return H}
+}
+const gap=(w,X,y)=>2*X.reduce((m,x,i)=>Math.min(m,y[i]*(w[0]+w[1]*x[0]+w[2]*x[1])),Infinity)/Math.hypot(w[1],w[2]);                       // 这条线两边最多能铺多宽
+function turn(X,y,n=720){let lo=0,hi=2*Math.PI,best=0,at=0;for(let q=0;q<6;q++){best=-Infinity;const h=(hi-lo)/n;for(let k=0;k<=n;k++){const t=lo+(hi-lo)*k/n,v=width(X,y,t)[0];if(v>best){best=v;at=t}}lo=at-h;hi=at+h}return [best,at]}      // 转一圈找最宽，再在最好的附近细分
+function study(m,runs=100,per=20,seed=2){                          // 每种给 m 只，学出 per 条全分对的线，按路宽分五组，看没见过的错几成；最后是最宽的那条
+  const {X,y}=PAIR.ag,r=NV.rng(seed),I=[...y.keys()],A=I.filter(i=>y[i]>0),B=I.filter(i=>y[i]<0),S=[0,0,0,0,0],N=[0,0,0,0,0];let E=0;
+  for(let q=0;q<runs;q++){
+    const i=[...PG.pick(r,A.length,m).map(k=>A[k]),...PG.pick(r,B.length,m).map(k=>B[k])],on=new Set(i),o=I.filter(k=>!on.has(k)),Z=i.map(k=>X[k]),t=i.map(k=>y[k]),h=hard(Z,t),er=f=>o.reduce((s,k)=>s+(f(X[k])>0!==(y[k]>0)),0)/o.length;E+=er(x=>sc(h.w,h.b,x));const d=2/len(h.w);
+    for(let p=0;p<per;p++){const H=perceptron(Z,t,r),w=H[H.length-1].w,k=Math.min(4,Math.floor(gap(w,Z,t)/d*5));S[k]+=er(x=>w[0]+w[1]*x[0]+w[2]*x[1]);N[k]++}
+  }return {e:[...S.map((s,k)=>s/Math.max(1,N[k])),E/runs],n:N};
+}
+const LOSS={sq:m=>(1-m)**2,ce:m=>Math.log(1+Math.exp(-m))/Math.LN2,hinge:m=>Math.max(0,1-m),exp:m=>Math.exp(-m)},LN={sq:'平方',ce:'交叉熵',hinge:'合页',exp:'指数'},LC={sq:0xFBBF24,ce:0xF0F9FF,hinge:0x00F2A9,exp:0xF43F5E},LK=['sq','ce','hinge','exp'];
+function lines(X,y){                                               // 四种罚法各学一条线：[起点, 斜的两个数]
+  const A=X.map(x=>[1,...x]),s=smo(X,y,1),t=y.map(v=>v>0?1:0);let c=[0,0,0],e=[0,0,0];
+  for(let k=0;k<30;k++){const f=A.map(a=>dot(a,c)),p=f.map(v=>1/(1+Math.exp(-v))),K=p.map(v=>Math.max(v*(1-v),1e-12));c=PG.solve(A,f.map((v,i)=>v+(t[i]-p[i])/K[i]),K).w}
+  for(let k=0;k<200;k++){const h=A.map((a,i)=>Math.exp(-y[i]*dot(a,e))),H=[0,1,2].map(u=>[0,1,2].map(v=>A.reduce((q,a,i)=>q+h[i]*a[u]*a[v],0))),g=[0,1,2].map(u=>A.reduce((q,a,i)=>q+y[i]*h[i]*a[u],0)),d=PG.lin(H,g);e=e.map((v,u)=>v+d[u]);if(Math.max(...d.map(Math.abs))<1e-10)break}
+  return {sq:PG.solve(A,y).w,ce:c,hinge:[s.b,...s.w],exp:e};
+}
+const miss=(w,X,y)=>X.reduce((s,x,i)=>s+(y[i]*(w[0]+w[1]*x[0]+w[2]*x[1])<0),0),guests=(n,at,seed=3)=>{const r=NV.rng(seed),f=v=>Math.round(v*10)/10;return [...Array(n)].map(()=>[f(at[0]+.8*NV.gauss(r)),f(at[1]+.4*NV.gauss(r))])};
+const FAR=guests(30,[66,17]),ODD=guests(3,[57,17]),STRAY=[4300,17],NEW=[4000,17],FOUR=[[-1.9,1.1],[1.6,1.3],[2.1,-1.2],[-1.4,-1]];
+const ways=Q=>[...Array(2**Q.length)].map((_,k)=>{const y=Q.map((_,i)=>k>>i&1?1:-1);if(y.every(v=>v===y[0]))return {y,d:Infinity};const h=hard(Q,y);return {y,d:h.ok?2/len(h.w):0,h}});      // 每一种涂法，路最宽能修多少
+
+/* ---------- 现在的场景 ---------- */
+const DEF={pair:'ag',C:0,ang:null,m:.5,only:'all',n:4,min:0,few:10,who:'',lay:'',step:0},cfg={...DEF};       // C 是 0 表示一只都不许踩
+const move=new Map(),PN={ag:'阿德利和金图',cg:'帽带和金图',ac:'阿德利和帽带'},SN=PG.SP,HC=PG.COL.map(c=>'#'+c.toString(16).padStart(6,'0'));
+let Q=PAIR.ag,R=null,RUN={L:[],k:0,on:false,r:null},NWX=[...NEW],STX=[...STRAY],P4=FOUR.map(p=>[...p]),W4=null,LL=null,ST={},KEEP=[];
+const isStray=()=>X.is('stray'),isGuest=()=>X.is('guest'),isFour=()=>X.is('four'),zNew=()=>PAIR.ag.z([0,NWX[1],0,NWX[0]]),zStray=()=>PAIR.ag.z([0,STX[1],0,STX[0]]);
+function recalc(){
+  Q=PAIR[cfg.pair];const X0=Q.X.map((x,k)=>move.get(Q.i[k])||x);let Z=X0,y=Q.y;if(isStray()){Z=[...X0,zStray()];y=[...y,-1]}
+  R=cfg.C?smo(Z,y,cfg.C,1e-9,60000):hard(Z,y,cfg.only==='three'?KEEP:undefined);if(cfg.C)R.ok=true;R.X=Z;R.y=y;
+  if(cfg.ang!==null){const t=(cfg.ang+90)*DEG,[d,c]=width(Z,y,t),k=2/Math.max(d,1e-9);R={...R,ok:d>1e-6,ask:1,u:[Math.cos(t),Math.sin(t)],c,d,w:[Math.cos(t)*k,Math.sin(t)*k],b:-c*k,a:y.map(()=>0)}}
+  if(R.ok){R.d=2/len(R.w);R.s=Z.map((x,i)=>y[i]*sc(R.w,R.b,x));R.on=R.s.filter(v=>v<1-1e-6).length;R.bad=R.s.filter(v=>v<0).length;R.xi=R.s.reduce((s,v)=>s+Math.max(0,1-v),0);R.dir=Math.atan2(R.w[1],R.w[0])/DEG-90}else R.s=Z.map(()=>9);
+  R.sv=R.a.map((v,i)=>v>1e-7?i:-1).filter(i=>i>=0);
+  if(isFour())W4=ways(P4.slice(0,cfg.n));
+  if(isGuest()){const g=cfg.who==='far'?FAR:cfg.who==='odd'?ODD:[],s=cfg.who==='far'?-1:1,T=[...Q.X,...g.map(p=>[(p[0]-45)/5,(p[1]-18.5)/2])];LL=lines(T,[...Q.y,...g.map(()=>s)]);LL.err={};LK.forEach(k=>LL.err[k]=miss(LL[k],Q.X,Q.y))}
+}
+const g3=v=>v>=99?'—':v<.0995?fmt(v,3):fmt(v,2),pct=(v,d=1)=>fmt(v*100,d)+'%',sd=()=>ST[cfg.few]||(ST[cfg.few]=study(cfg.few)),cn=v=>v>=1?String(+v.toPrecision(2)):fmt(v,v<.1?2:1);
+
+/* ---------- 步骤 ---------- */
+const tab=()=>Q.T===1?'t1':'t2';
+const STEPS=[
+{t:'全程总览',on:()=>[tab(),'peng','tint','road','sv'],cfg:{},code:['load','hull'],cam:()=>PG.fit(X.S,[B.t],D1),
+ d:'阿德利和金图，按体重和嘴厚站好，一条线就能分开。可是能分开的线有无数条，选哪条？这一层的办法是别画线，修路：在两群企鹅中间修一条直路，谁都不许踩，越宽越好。修到最宽，路沿正好顶住 3 只企鹅，路就是被它们撑住的，别的 271 只，只要不踩上来，怎么走动都不要紧。这叫支持向量机，那 3 只就是支持向量。',
+ f:()=>['\\text{路宽} = \\dfrac{2}{\\lVert w\\rVert}',{say:`现在的路宽 <b>${g3(R.d)}</b> 格，一格是 500 克、2 毫米`}],
+ fw:'第8层还是修路，只换掉其中一个零件，路就能拐弯。'},
+{t:'能分开的线，有无数条',on:()=>[tab(),'peng','fan'],cfg:{},code:['load','perc'],own:'perc',cam:()=>PG.fit(X.S,[B.t],D1),
+ d:'最老的办法叫感知器：随便画一条线，看见一只站错边的，就朝它挪一点，挪到没有站错的，马上收工。从 12 个地方开始，停在 12 条不同的线上，条条全对。可是有的线几乎贴着企鹅走，两边加起来只空出 0.002 格，明天来一只稍微胖一点的，就判错了。空得最宽的那条有 0.56 格，稳当得多。都是全对，该信哪条？',
+ f:()=>[{say:`停下来的线 <b>${RUN.L.length}</b> 条，都一只没错`},RUN.L.length>1&&{say:`两边空出来的：最窄 <b>${fmt(Math.min(...RUN.L.map(l=>l.g)),3)}</b> 格，最宽 <b>${fmt(Math.max(...RUN.L.map(l=>l.g)),3)}</b> 格`}],
+ fw:'把感知器一层一层叠起来，再换一种挪法，就是神经网络，另一门课《从 y = kx + b 到 Transformer》专门讲它。'},
+{t:'不画线，修路',on:()=>[tab(),'peng','tint','road','rope'],cfg:{ang:20},code:['load','turn'],own:'dir',inset:'dir',cam:()=>PG.fit(X.S,[B.t],D1,TALL?{t:.3}:{t:.28,b:.02}),
+ d:'那就挑两边最空的。换个说法：在两群企鹅中间修一条直路，看能修多宽。先转转方向：路朝 20 度，只修得出 0.52 格；转到 33 度，0.72 格；再转，又窄了。其实不用一度一度试。拿绳子把两群企鹅各圈起来，两圈之间最短的那根棍子有多长，路就能修多宽，路从棍子正中间垂直穿过去。',
+ f:()=>['\\max_{\\theta}\\ \\Bigl(\\min_{\\text{阿德利}} u_\\theta^\\top x - \\max_{\\text{金图}} u_\\theta^\\top x\\Bigr)',{say:R.ok?`路朝 <b>${fmt(cfg.ang===null?R.dir:cfg.ang,0)}</b> 度，能修 <b>${g3(R.d)}</b> 格`:'这个方向两群企鹅挡在一起，修不了路'},{say:`最宽 <b>${g3(hd().d)}</b> 格，正好是那根棍子的长`}],
+ fw:'第1层找的是离企鹅最近的影子，这里找的是两团影子之间最短的距离，都是量一根棍子。'},
+{t:'只有 3 只说了算',on:()=>[tab(),'peng','tint','road','sv','push'],cfg:{},code:['load','smo','sv'],own:'keep',cam:()=>PG.fit(X.S,[B.t],D1),
+ d:'修到最宽，只有 3 只贴着路沿：1 只 4700 克的阿德利，2 只金图。路就是被它们从两边顶住的，阿德利使 3.85 份力气，金图两只合起来也是 3.85 份，正好顶平。别的 271 只，使的力气是 0：只要不踩上路，随便它们走走，干脆请走，路都一动不动。再拖一下这 3 只试试，路马上跟着变。这 3 只叫支持向量。',
+ f:()=>['w = \\sum_i a_i\\,y_i\\,x_i',{say:R.ok?R.sv.map(i=>`${SN[SP[Q.i[i]]]} <b>${fmt(R.a[i],2)}</b>`).join('，'):'拖到一起了，分不开，修不成路'},R.ok&&{say:`路宽 <b>${g3(R.d)}</b> 格，靠 <b>${R.sv.length}</b> 只撑着`}],
+ fw:'第4层每只企鹅都说话，只是有响有不响；这里大多数一声不吭。学完以后，只要记住这几只就够用。'},
+{t:'分不干净，就许踩一脚',on:()=>[tab(),'peng','tint','road','sv','fine'],cfg:{pair:'ac',C:1},code:['load','smo','soft'],own:'C',cam:()=>PG.fit(X.S,[B.t],D2),
+ d:'换成阿德利和帽带，横着换成嘴长。两群搅在一起，怎么修都有企鹅挡着。那就许它们踩到路上，踩进来多深，就罚多少，头顶的红柱子就是罚款。总账是两笔加起来：路窄要亏，罚款也要亏，C 管罚得多狠。C 是 0.01，路宽 2.45 格，120 只踩着路也不心疼；C 是 1，路宽 0.68 格，21 只交罚款；C 是 100，路只剩 0.31 格。',
+ f:()=>['\\min\\ \\tfrac12\\lVert w\\rVert^2 + C\\sum_i \\max(0,\\ 1 - m_i)',{say:`½‖w‖² = <b>${fmt(2/R.d**2,2)}</b>，罚款 ${cn(cfg.C)} × ${fmt(R.xi,2)} = <b>${fmt(cfg.C*R.xi,2)}</b>`},{say:`<b>${R.on}</b> 只交罚款，其中 <b>${R.bad}</b> 只站到对面去了`}],
+ fw:'C 和第3层的 λ 是一回事，只是反着：C 越小，等于 λ 越大，拴得越紧。'},
+{t:'四种罚法，四个模型',on:['lane','board','peng','cut'],cfg:{pair:'ac',C:1,m:.5},code:['loss'],own:'m',cam:()=>PG.fit(X.S,[B.lane],PG.dir(.05,.5,1)),
+ d:'把每只企鹅换成一个数：站得有多对。站在自己那边的路沿上是 1，站在分界线上是 0，站错边是负的。同一个数，四种罚法。平方，站得太对也罚，那是第1层的直线。交叉熵，站得再对，也要罚一点点，那是第4层。合页，过了路沿一分不罚，所以只有少数几只说了算。指数，错得离谱的罚得吓人，第10层会碰上它。',
+ f:()=>[{say:`站得有多对：<b>${fmt(cfg.m,1)}</b>`},...LK.map(k=>({say:`<b style="color:#${LC[k].toString(16).padStart(6,'0')}">${LN[k]}</b>罚 <b>${fmt(LOSS[k](cfg.m),2)}</b>`}))],
+ fw:'罚法里有拐角、有平地，就没法像第1层那样一次解出来，只能一点一点调。'},
+{t:'只看两两的点积',on:['t1','peng','tint','road','sv','new','calc'],cfg:{},code:['load','smo','dual'],cam:()=>PG.fit(X.S,[B.t,B.calc],PG.dir(.06,TALL?1:.85,1)),
+ d:'新来一只，怎么判？路的方向 w，就是那 3 只按力气加起来的。所以只要拿新来的和这 3 只各算一个点积，就是两个位置对应相乘，再加起来；乘上力气，加总，加上 b，是正的，就判成阿德利。从头到尾，企鹅的位置只出现在两两的点积里，学的时候也是这样。这就留了一道后门：把点积换成别的算法，路就能拐弯。',
+ f:()=>['\\text{分} = \\sum_i a_i\\,y_i\\,(x_i^\\top x) + b',{say:(()=>{const v=sc(R.w,R.b,zNew());return `得 <b>${fmt(v,2)}</b> 分，判成<b>${v>0?'阿德利':'金图'}</b>`})()}],
+ fw:'第8层就走这道后门：点积换成“离得有多近”，直路变弯路，别的一个字不改。'},
+{t:'路宽，凭什么靠得住',on:['grp'],cfg:{few:10},code:['study'],own:'few',cam:()=>PG.fit(X.S,[B.grp],PG.dir(.1,.62,1)),
+ d:'每种只给 10 只来学，剩下的 254 只来考。重来 100 遍，每遍让感知器学出 20 条全对的线，按空出来的路有多宽，分成五组。最窄的那组，没见过的错 3.8%；越宽，错得越少；最宽的那组只错 0.3%，修到最宽的那条，错 0.15%。为什么？路越宽，摆得出来的花样越少，碰巧全对就越难，所以全对才更可信。',
+ f:()=>{const e=sd().e;return [{say:`最窄的一组错 <b>${pct(e[0])}</b>，最宽的一组错 <b>${pct(e[4])}</b>`},{say:`修到最宽的那条，错 <b>${pct(e[5],2)}</b>`}]},
+ fw:'第2层说，零件太多才会弯过头。这里零件一个没少，是路宽把花样管住了，所以第8层敢加无穷多个零件。'}
+];
+const hd=()=>{const h=cfg.ang===null&&!cfg.C?R:hard(R.X,R.y);return h.ok?{...h,d:2/len(h.w)}:{d:0,ok:false}};
+const EXPS={
+stray:{t:'一只站错了地方',no:1,step:4,on:()=>['t1','peng','tint','road','sv','stray','fine'],code:()=>cfg.C?['load','smo','soft']:['load','turn'],own:'stray',cfg:{},cam:()=>PG.fit(X.S,[B.t],D1),
+ d:'来了一只站错地方的金图，体重 4300 克，嘴厚 17 毫米，挤在阿德利堆边上。硬要一只都不许踩，路还是修得出来，可是从 0.72 格挤成 0.04 格，只剩一条缝，方向也歪了 15 度。换成踩一脚罚 1 份，路宽 1.20 格，来不来它都一样，只是判错了它一只。为一只怪企鹅毁掉一整条路，不值得。拖着它换个地方试试。',
+ f:()=>[{say:R.ok?`路宽 <b>${g3(R.d)}</b> 格，朝 <b>${fmt(R.dir,0)}</b> 度，判错 <b>${R.bad}</b> 只`:'挤到一起了，一只都不许踩，就修不成路'}],
+ fw:'真数据里总有几只记错的、站错的。所以平时用的都是许踩一脚的那种，C 用轮流留一只来挑，和第3层挑 λ 一样。'},
+guest:{t:'两种怪企鹅，各克一种罚法',no:2,step:5,on:()=>['t2','peng','four4','errs',...(cfg.who?['gst']:[]),...(cfg.who==='far'?['ext']:[])],code:()=>['load','lines'],own:'who',cfg:{pair:'ac',C:1,who:'far'},cam:()=>PG.fit(X.S,[B.t,B.errs,...(cfg.who==='far'?[B.ext]:[])],D2),
+ d:'四种罚法，四条线，原来各错 6、6、7、6 只。来 30 只站得特别对的帽带，嘴长 66 毫米，平方的那条线被它们拽过去，错到 25 只，合页的线一动没动。换成 3 只错得离谱的阿德利，站在帽带堆里，指数的那条线慌了，错到 22 只，别的都还好。用哪种罚法，要看你怕哪种怪企鹅。',
+ f:()=>LK.map(k=>({say:`<b style="color:#${LC[k].toString(16).padStart(6,'0')}">${LN[k]}</b>：219 只错 <b>${LL.err[k]}</b> 只`})),
+ fw:'第4层最后那个小实验，拿直线去猜 0 和 1，被大个子带偏，就是平方的毛病。'},
+four:{t:'四只企鹅，十六种涂法',no:3,step:7,on:['t1','p4','way'],code:()=>['way'],own:'way',cfg:{n:4},cam:()=>PG.fit(X.S,[B.t,B.way],PG.dir(.05,.8,1)),
+ d:'每只涂成蓝的或橙的。3 只有 8 种涂法，一条直路都分得开。4 只有 16 种，总有 2 种分不开：站成四角的，对角同色就不行；一只被围在中间的，它自己一种颜色就不行。拖着它们随便站，也逃不掉。这个 3，就叫直线的 VC 维。再要求路至少 2 格宽，16 种只剩 8 种；3 格宽，只剩 4 种。路越宽，花样越少。',
+ f:()=>{const n=W4.filter(w=>w.d>0).length,k=W4.filter(w=>w.d>=Math.max(cfg.min,1e-9)).length;return [{say:`${cfg.n} 只，${W4.length} 种涂法，直路分得开 <b>${n}</b> 种`},cfg.min>0&&{say:`路至少 ${cfg.min} 格宽，还剩 <b>${k}</b> 种`}]},
+ fw:'能摆的花样越多，越容易碰巧全对。第2层的九次曲线就是花样太多，这里给出了数花样的办法。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),f3=(a,d=3)=>a.map(v=>fmt(v,d)).join(', '),P=n=>'['+n.map(v=>+(+v).toFixed(6)).join(', ')+']';add('imp','import numpy as np');
+  if(X.is(5)){
+    add('loss',`m = ${fmt(cfg.m,1).replace('−','-')}`,'# 站得有多对：路沿上是 1，分界线上是 0，站错边是负的');add('loss','print((1 - m) ** 2)',`# 平方（第1层） → ${fmt(LOSS.sq(cfg.m),3)}`,1);add('loss','print(np.log2(1 + np.exp(-m)))',`# 交叉熵（第4层），以 2 为底，好和别的比 → ${fmt(LOSS.ce(cfg.m),3)}`,1);add('loss','print(max(0, 1 - m))',`# 合页（这一层） → ${fmt(LOSS.hinge(cfg.m),3)}`,1);add('loss','print(np.exp(-m))',`# 指数（第10层） → ${fmt(LOSS.exp(cfg.m),3)}`,1);return O;
+  }
+  if(isFour()){
+    add('way',`站 = np.array([${P4.slice(0,cfg.n).map(P).join(', ')}])`,'# 从石板正中间量，按格算');add('way',"角 = np.radians(np.arange(0, 360, .01)); U = np.array([np.cos(角), np.sin(角)])",'# 转一圈');add('way','宽 = []');add('way',`for k in range(${2**cfg.n}):`,'# 每一种涂法');add('way',`    蓝 = np.array([k >> i & 1 for i in range(${cfg.n})]) == 1`);
+    add('way','    宽.append(np.inf if 蓝.all() or not 蓝.any() else ((站[蓝] @ U).min(0) - (站[~蓝] @ U).max(0)).max())');add('way','宽 = np.array(宽)');add('way','print((宽 > 1e-6).sum())',`# 直路分得开几种 → ${W4.filter(w=>w.d>1e-6).length}`,1);if(cfg.min>0)add('way',`print((宽 >= ${cfg.min}).sum())`,`# 路至少 ${cfg.min} 格宽，还剩几种 → ${W4.filter(w=>w.d>=cfg.min).length}`,1);return O;
+  }
+  const ac=cfg.pair==='ac',nm=Q.a===0?'Adelie':'Chinstrap',nb=Q.b===2?'Gentoo':'Chinstrap',u=ac?'嘴长':'体重';
+  add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str)");add('load',`d = d[(d[:, 5] != 'NA') & np.isin(d[:, 0], ['${nm}', '${nb}'])]`,`# ${PN[cfg.pair]}，${Q.i.length} 只`);
+  add('load',`y = np.where(d[:, 0] == '${nm}', 1, -1)`);add('load',`X = d[:, [${ac?2:5}, 3]].astype(float)`,`# ${u}、嘴厚`);add('load',`X = (X - [${Q.mid.join(', ')}]) / [${Q.unit.join(', ')}]`,`# 从石板正中间量，一格是 ${ac?'5 毫米':'500 克'}、2 毫米`);
+  if(X.is(3)&&move.size&&cfg.only!=='walk')for(const [i,z] of move){const k=Q.i.indexOf(i);if(k>=0)add('load',`X[${k}] = ${P(z)}`,'# 你拖动的那只')}
+  if(X.is(3)&&cfg.only==='three'){add('load',`留 = [${KEEP.join(', ')}]; X, y = X[留], y[留]`,'# 只留撑着路的几只')}
+  if(isStray())add('load',`X = np.vstack([X, ${P(zStray())}]); y = np.append(y, -1)`,'# 站错地方的那只金图');add('sec','');
+  if(X.is(1)){
+    add('perc','A = np.column_stack([np.ones(len(y)), X]); rng = np.random.default_rng(0)');add('perc','for _ in range(12):','# 从 12 个地方开始');add('perc','    w = 3 * rng.normal(size=3); 错 = 1');add('perc','    while 错:','# 一直到没有站错边的');add('perc','        错 = 0');add('perc','        for i in rng.permutation(len(y)):');add('perc','            if y[i] * (A[i] @ w) <= 0: w += y[i] * A[i]; 错 += 1','# 站错边了，朝它挪一点');add('perc','    print(2 * (y * (A @ w)).min() / np.hypot(w[1], w[2]))','# 两边一共空出几格；起点不一样，停的地方也不一样');return O;
+  }
+  if(X.is(7)){
+    add('study','rng = np.random.default_rng(0); 组 = [[] for _ in range(5)]');add('study','for _ in range(30):',`# 每种给 ${cfg.few} 只来学，剩下的来考`);add('study',`    i = np.concatenate([rng.choice(np.flatnonzero(y == s), ${cfg.few}, replace=False) for s in (1, -1)])`);add('study','    o = np.delete(np.arange(len(y)), i)');add('study','    角 = np.radians(np.arange(0, 360, .1)); U = np.array([np.cos(角), np.sin(角)])');add('study',`    最宽 = ((X[i][:${cfg.few}] @ U).min(0) - (X[i][${cfg.few}:] @ U).max(0)).max()`);
+    add('study','    for _ in range(20):','# 感知器学 20 条全对的线');add('study','        w = 3 * rng.normal(size=3); A = np.column_stack([np.ones(len(i)), X[i]]); 错 = 1');add('study','        while 错:');add('study','            错 = 0');add('study','            for k in rng.permutation(len(i)):');add('study','                if y[i[k]] * (A[k] @ w) <= 0: w += y[i[k]] * A[k]; 错 += 1');
+    add('study','        宽 = 2 * (y[i] * (A @ w)).min() / np.hypot(w[1], w[2])');add('study','        组[min(4, int(宽 / 最宽 * 5))].append((np.sign(w[0] + X[o] @ w[1:]) != y[o]).mean())');add('study','for g in 组: print(np.mean(g))','# 从最窄到最宽，没见过的错几成；抓的不是同一批，会差一点');return O;
+  }
+  const spin=ang=>{                                                // 朝一个方向量一量，再转过去找最宽的
+    if(ang!==null){const t=+(ang+90).toFixed(2);add('turn',`角 = np.radians(${t}); u = np.array([np.cos(角), np.sin(角)])`,`# 路朝 ${+ang.toFixed(1)} 度`);add('turn','print((X[y > 0] @ u).min() - (X[y < 0] @ u).max())',`# 能修几格宽，负的就是修不了 → ${fmt(width(R.X,R.y,t*DEG)[0],3)}`,1);add('sec','')}
+    add('turn','角 = np.radians(np.arange(90, 180, .005)); U = np.array([np.cos(角), np.sin(角)])','# 一点一点转过去');add('turn','宽 = (X[y > 0] @ U).min(0) - (X[y < 0] @ U).max(0)');const h=hard(R.X,R.y);
+    if(h.ok)add('turn','print(宽.max(), np.degrees(角[宽.argmax()]) - 90)',`# 最宽几格，路朝几度 → ${fmt(2/len(h.w),3)}, ${fmt(Math.atan2(h.w[1],h.w[0])/DEG-90,0)}`,1);else add('turn','print(宽.max())','# 是负的：哪个方向都修不了')};
+  if(X.is(2)){spin(cfg.ang);return O}if(isStray()&&!cfg.C){spin(null);return O}
+  if(isGuest()){
+    const g=cfg.who==='far'?FAR:cfg.who==='odd'?ODD:[];if(g.length){for(let k=0;k<g.length;k+=6)add('lines',`${k?'      ':'客 = ['}${g.slice(k,k+6).map(q=>`[${q}]`).join(', ')}${k+6>=g.length?']':','}`,k+6>=g.length?(cfg.who==='far'?'# 30 只站得太对的帽带':'# 3 只错得离谱的阿德利'):undefined);add('lines',`Z = np.vstack([X, (np.array(客) - [45, 18.5]) / [5, 2]]); t = np.append(y, [${cfg.who==='far'?-1:1}] * ${g.length})`)}else add('lines','Z, t = X, y');
+    add('lines','A = np.column_stack([np.ones(len(t)), Z]); F = np.column_stack([np.ones(len(y)), X])');add('lines','print((y * (F @ np.linalg.solve(A.T @ A, A.T @ t)) < 0).sum())',`# 平方：219 只错几只 → ${LL.err.sq}`,1);add('lines','w = np.zeros(3)');add('lines','for _ in range(30):');add('lines','    p = 1 / (1 + np.exp(-A @ w)); w += np.linalg.solve((A.T * (p * (1 - p))) @ A, A.T @ ((t > 0) - p))');add('lines','print((y * (F @ w) < 0).sum())',`# 交叉熵 → ${LL.err.ce}`,1);add('lines','w = np.zeros(3)');add('lines','for _ in range(200):');add('lines','    e = np.exp(-t * (A @ w)); w += np.linalg.solve((A.T * e) @ A, A.T @ (t * e))');add('lines','print((y * (F @ w) < 0).sum())',`# 指数 → ${LL.err.exp}`,1);add('sec','');
+  }
+  const C=X.is(6)||!cfg.C?(R.ok&&Math.max(...R.a)>500?1e6:1000):cfg.C;add('smo','def 修路(X, y, C):','# 每次挑两只吵得最凶的，重新分一分力气 a');add('smo','    a = np.zeros(len(y)); g = -np.ones(len(y)); K = X @ X.T; e = C * 1e-9','# K 是两两的点积');add('smo','    while True:');add('smo','        v = -y * g; 能加 = np.where(y > 0, a < C - e, a > e); 能减 = np.where(y > 0, a > e, a < C - e)');add('smo','        i = np.where(能加, v, -np.inf).argmax(); j = np.where(能减, v, np.inf).argmin()');add('smo','        if v[i] - v[j] < 1e-7: return (a * y) @ X, (v[i] + v[j]) / 2, a');
+  add('smo','        t = (v[i] - v[j]) / (K[i, i] + K[j, j] - 2 * K[i, j])');add('smo','        t = min(t, C - a[i] if y[i] > 0 else a[i], a[j] if y[j] > 0 else C - a[j])','# 力气在 0 到 C 之间');add('smo','        a[i] += y[i] * t; a[j] -= y[j] * t; g += t * y * (K[i] - K[j])');add('sec','');
+  if(isGuest()){add('lines',`w, b, a = 修路(Z, t, 1)`);add('lines','print((y * (X @ w + b) < 0).sum())',`# 合页 → ${LL.err.hinge}`,1);return O}
+  add(cfg.C?'soft':X.is(6)?'dual':'sv',`w, b, a = 修路(X, y, ${C})`,cfg.C?'# 踩一脚罚几份':`# 罚 ${C} 份，等于一只都不许踩`);
+  if(X.is(6)){
+    const z=zNew(),s=R.sv;add('dual',`新 = ${`np.array([${NWX[0]}, ${NWX[1]}])`}; 新 = (新 - [4500, 17.5]) / [500, 2]`,'# 新来的那只：体重、嘴厚');add('dual','i = np.flatnonzero(a > 1e-6)','# 撑着路的 3 只');add('dual','print(X[i] @ 新)',`# 和它们各算一个点积 → ${f3(s.map(k=>dot(R.X[k],z)))}`,1);add('dual','print(a[i] * y[i])',`# 力气，金图那边算负的 → ${f3(s.map(k=>R.a[k]*R.y[k]))}`,1);add('dual','print((a[i] * y[i] * (X[i] @ 新)).sum() + b)',`# 乘起来加总，加上 b → ${fmt(sc(R.w,R.b,z),3)}`,1);add('dual','print(w @ 新 + b)',`# 和直接用 w 算，一模一样 → ${fmt(sc(R.w,R.b,z),3)}`,1);return O;
+  }
+  if(!cfg.C&&!R.ok){O.pop();add('sv','# 拖到一起了，一只都不许踩的路修不出来');return O}
+  add(cfg.C?'soft':'sv','print(2 / np.hypot(*w))',`# 路宽几格 → ${fmt(R.d,3)}`,1);
+  if(cfg.C){add('soft','m = y * (X @ w + b)','# 每只站得有多对');add('soft','print((m < 1 - 1e-5).sum(), (m < 0).sum())',`# 几只交罚款，几只站到对面 → ${R.on}, ${R.bad}`,1);add('soft','print(np.maximum(0, 1 - m).sum())',`# 一共踩进来多深 → ${fmt(R.xi,2)}`,1)}
+  else{add('sv','i = np.flatnonzero(a > 1e-6)','# 使了力气的');add('sv','print(len(i), a[i])',`# 几只撑着路，各使多大力气 → ${R.sv.length}, ${f3(R.sv.map(k=>R.a[k]),2)}`,1)}return O;
+}
+const two=()=>({line:1,on:X.is(4)?['λ']:[],note1:X.is(4)?'C 和 λ 反着来：罚得越狠，拴得越松。平方换成了合页，这一行解不了，只能一点一点调':'这一层解不成这一行：换了罚法，过了路沿是平的，只能一点一点调',note2:''});
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
+const own={
+  perc:()=>`<div class="btns"><button type="button" class="pri" data-do="one">再来一条</button><button type="button" data-do="twelve">一口气来 12 条</button></div>`,
+  dir:()=>`<div class="btns"><button type="button" class="pri" data-do="best">转到最宽</button><button type="button" data-ang="20">朝 20 度</button><button type="button" data-ang="45">朝 45 度</button></div>`,
+  keep:()=>`<div class="btns"><button type="button" class="pri" data-only="walk">别的随便走走</button><button type="button" data-only="three" class="${cfg.only==='three'?'on':''}">只留撑路的</button><button type="button" data-only="all">都回来</button></div>`,
+  C:()=>seg('C',[[.01,'0.01'],[1,'1'],[100,'100']],cfg.C,'c'),m:()=>seg('站得有多对',[[-1,'−1'],[.5,'0.5'],[3,'3']],cfg.m,'m'),few:()=>seg('每种给',[[5,'5 只'],[10,'10 只'],[20,'20 只']],cfg.few,'few'),
+  stray:()=>seg('踩一脚',[[0,'不许踩'],[1,'罚 1 份']],cfg.C,'c'),who:()=>seg('来的是',[['','谁也没来'],['far','30 只太对的'],['odd','3 只离谱的']],cfg.who,'who'),
+  way:()=>seg('几只',[[3,'3 只'],[4,'4 只']],cfg.n,'n')+seg('路至少',[[0,'随便'],[2,'2 格'],[3,'3 格']],cfg.min,'min')
+};
+function status(){
+  if(X.is(1))return `<b>感知器：${RUN.L.length} 条线，条条全对。</b>${RUN.on?' 正在挪…':''}`;if(X.is(5))return '<b>同一个数，四种罚法。</b> 下面站着 219 只，亮着的是合页还要罚的。';if(X.is(7))return `<b>每种给 ${cfg.few} 只，100 遍，每遍 20 条全对的线。</b> 柱子越矮越好。`;
+  if(isGuest())return `<b>四条线，四种罚法。</b> 数的都是原来那 219 只里错几只。`;if(isFour())return `<b>${cfg.n} 只，${W4.length} 种涂法。</b> 暗掉的分不开${cfg.min?'，或者路不够宽':''}。`;
+  if(!R.ok)return `<b>${PN[cfg.pair]}：${R.ask?'这个方向修不了路。':'分不开，修不成路。'}</b>`;return `<b>${PN[cfg.pair]}：路宽 ${g3(R.d)} 格${R.ask?'':`，靠 ${R.sv.length} 只撑着`}${cfg.C?`，${R.on} 只交罚款`:''}。</b>`;
+}
+function ui(){
+  const off=[1,5,7].some(X.is)||isGuest()||isFour(),v=(id,t)=>$(id).textContent=off||!R.ok?'—':t;v('#rW',g3(R.d)+' 格');v('#rS',R.ask?'—':R.sv.length+' 只');v('#rB',R.bad+' 只');v('#rX',cfg.C?R.on+' 只':'0 只');
+  const a=cfg.ang===null?(R.ok?R.dir:33):cfg.ang;$('#sA').value=a;$('#vA').textContent=X.is(2)?fmt(a,0)+' 度':'—';$('#sA').disabled=!X.is(2);$('#sC').value=cfg.C?Math.log10(cfg.C):3;$('#vC').textContent=cfg.C?cn(cfg.C):'不许踩';$('#sC').disabled=!X.is(4);$('#sM').value=cfg.m;$('#vM').textContent=fmt(cfg.m,1);$('#sM').disabled=!X.is(5);
+  $$('.ctrl [data-pair]').forEach(b=>{b.classList.toggle('on',b.dataset.pair===cfg.pair);b.disabled=!(X.is(4)||(X.is(2)||X.is(3))&&b.dataset.pair!=='ac')});$('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const L=[],lo=5,hi=60;for(let a=lo;a<=hi;a+=.5)L.push([a,Math.max(0,width(R.X,R.y,(a+90)*DEG)[0])]);const top=Math.max(.2,...L.map(p=>p[1])),a=cfg.ang===null?R.dir:cfg.ang,w=Math.max(0,width(R.X,R.y,(a+90)*DEG)[0]);tt.innerHTML='路朝几度，能修多宽';
+  PG.chart(sv,{h:118,x:[lo,hi],y:[0,top*1.12],xt:TALL?[10,20,30,40,[60,'60 度']]:[10,20,30,40,50,[60,'60 度']],yt:[0,[+(top/2).toFixed(1),(top/2).toFixed(1)],[+top.toFixed(1),top.toFixed(1)]],grid:1,lines:[{p:L,c:'#7DD3FC',w:1.8,fill:.12}],vs:[{x:a,c:'#00F2A9'}],dots:[{x:a,y:w,c:'#00F2A9',r:4}]});
+}
+
+/* ---------- 3D ---------- */
+const TALL=PG.tall(),D1=PG.dir(.05,TALL?1.7:1.05,1),D2=PG.dir(.05,TALL?1.5:.9,1),S1=1.25,S2=1.65,E={},B={},MINT=0x00F2A9,RED=0xF43F5E,ICE=0xDCEBFA;
+const AX1=[{name:'体重',lo:2600,hi:6400,step:500,div:1000,big:'公斤'},{name:'嘴厚',unit:'毫米',lo:12.8,hi:22.2,step:2,pad:TALL?.55:.15}],AX2=[{name:'嘴长',unit:'毫米',lo:31,hi:59,step:5},{name:'嘴厚',unit:'毫米',lo:15,hi:22,step:2,pad:TALL?.55:.15}];
+const CX=TALL?-2.1:6.7,CY=TALL?-8.2:1.7,CG=TALL?1.3:1.15,CS=TALL?2.3:1.9,CN=TALL?2.15:1.35,CT=TALL?.95:.62,WPW=TALL?2.15:1.86,WPH=TALL?1.45:1.28,WPX=-1.5*WPW,WPY=TALL?.75:.7,WPZ=-3.75,BM0=-1.5,BM1=5,BS=TALL?1.32:1.62,BH=TALL?1:1.05,BZ=-1.75,BXM=m=>(m-(BM0+BM1)/2)*BS;
+const up=g=>{const q=X.S.group(g);return q.vis&&NV.clock()>=q.at};
+// 随时能换形状的平板：给几个多边形（每个是一圈点），铺成面，down 是往下长多厚
+function slab(S,group,color,o={}){
+  const cap=o.cap||80,g=new THREE.BufferGeometry(),pos=new Float32Array(cap*9),m=new THREE.Mesh(g,new (o.lit?THREE.MeshLambertMaterial:THREE.MeshBasicMaterial)({color,side:THREE.DoubleSide,...(o.lit?{emissive:color,emissiveIntensity:.1}:{}),...(o.opacity?{transparent:true,opacity:o.opacity,depthWrite:false}:{})}));g.setAttribute('position',new THREE.BufferAttribute(pos,3));m.frustumCulled=false;S.add(group,m);
+  return {m,set(P,down=0){let n=0;const tri=(a,b,c)=>{if(n<cap)pos.set([a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z],9*n++)};P.forEach(q=>{for(let i=1;i+1<q.length;i++)tri(q[0],q[i],q[i+1]);if(down)q.forEach((a,i)=>{const b=q[(i+1)%q.length],c=b.clone(),d=a.clone();c.y-=down;d.y-=down;tri(a,b,c);tri(a,c,d)})});g.setDrawRange(0,n*3);g.attributes.position.needsUpdate=true;if(o.lit)g.computeVertexNormals()}};
+}
+const half=()=>Q.T===1?[3.8,2.35]:[2.8,1.75],rect=(h=half())=>[[-h[0],-h[1]],[h[0],-h[1]],[h[0],h[1]],[-h[0],h[1]]];
+function clip(P,u,c){const o=[];P.forEach((a,i)=>{const b=P[(i+1)%P.length],p=u[0]*a[0]+u[1]*a[1]-c,q=u[0]*b[0]+u[1]*b[1]-c;if(p>=0)o.push(a);if(p>=0!==q>=0){const t=p/(p-q);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}});return o}      // 只留 u·z ≥ c 的那一半
+function chord(u,c,h=half()){const p=[u[0]*c,u[1]*c],v=[-u[1],u[0]];let lo=-99,hi=99;for(const k of [0,1]){if(Math.abs(v[k])<1e-9){if(Math.abs(p[k])>h[k])return null;continue}const a=(-h[k]-p[k])/v[k],b=(h[k]-p[k])/v[k];lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}return hi>lo?[[p[0]+v[0]*lo,p[1]+v[1]*lo],[p[0]+v[0]*hi,p[1]+v[1]*hi]]:null}      // 直线 u·z = c 在石板里的一段
+const SC=()=>Q.T===1?S1:S2,W3=(z,y=0,s=SC())=>V3(z[0]*s,y,-z[1]*s),inv=(p,s=SC(),h=half())=>[clamp(p.x/s,-h[0],h[0]),clamp(-p.z/s,-h[1],h[1])];
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-11:-2.4,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  E.T1=PG.table(S,{group:'t1',w:7.6*S1,d:4.7*S1,ax:AX1[0],az:AX1[1]});E.T2=PG.table(S,{group:'t2',w:5.6*S2,d:3.5*S2,ax:AX2[0],az:AX2[1]});const F=E.F=PG.flock(S,{group:'peng',data:D});
+  // 路：石板路面、两条路沿、中间的虚线；两边染上各自的颜色
+  E.tint=[slab(S,'tint',PG.COL[0],{opacity:.16}),slab(S,'tint',PG.COL[2],{opacity:.16})];E.tint.forEach(t=>t.m.renderOrder=1);E.road=slab(S,'road',0x9DB2CF,{lit:1});E.curb=PG.bars(S,{group:'road',n:2,size:.075,color:MINT});E.dash=PG.bars(S,{group:'road',n:60,size:.05,color:0xF0F9FF});E.rl=S.label('',[0,0,0],{group:'road',cls:'ac'});E.cur=null;
+  // 感知器：正在挪的线、停下来的线
+  E.fan=PG.bars(S,{group:'fan',n:80,size:.035});E.act=PG.bars(S,{group:'fan',n:1,size:.09,color:MINT});E.hit=PG.balls(S,{group:'fan',n:1,r:.14,color:RED,glow:true});E.fl=S.label('',[0,0,0],{group:'fan',cls:'ac'});
+  // 绳子和棍子
+  E.rope=PG.bars(S,{group:'rope',n:80,size:.045});E.pole=PG.bars(S,{group:'rope',n:80,size:.04,color:0x94A3B8});E.stk=PG.bars(S,{group:'rope',n:1,size:.12,color:0xF0F9FF});E.sl=S.label('',[0,0,0],{group:'rope'});
+  // 撑着路的几只：脚下的绿圈、推路沿的箭头
+  const rg=new THREE.TorusGeometry(.27,.03,8,30);rg.rotateX(Math.PI/2);E.sv=new THREE.InstancedMesh(rg,new THREE.MeshBasicMaterial({color:MINT}),260);E.sv.frustumCulled=false;E.sv.count=0;S.add('sv',E.sv);E.arr=[0,1,2,3].map(()=>PG.arrow(S,{group:'push',color:0xFBBF24,r:.06}));E.al=[0,1,2,3].map(()=>S.label('',[0,0,0],{group:'push',cls:'num'}));E.num=[0,1,2,3].map(()=>S.label('',[0,0,0],{group:'calc',cls:'mid'}));
+  E.fine=PG.bars(S,{group:'fine',n:260,size:.075,color:RED});E.fb=PG.balls(S,{group:'fine',n:60,r:.11,color:RED,glow:true});
+  // 外面来的：新来的那只、站错地方的那只、两种怪企鹅、随便站的四只
+  const one=(g,n,sp,seed)=>PG.flock(S,{group:g,data:[...Array(n)].map((_,i)=>({i,sp,isl:0,sex:1,v:[45,17,205,4300]})),st:F.st,seed});E.nw=one('new',1,0,5);E.nw.color(0,MINT);E.nw.look(0,{k:1.5},true);E.nl=S.label('<b>新来的</b>',[0,0,0],{group:'new',cls:'ac'});E.st=one('stray',1,2,6);E.st.look(0,{k:1.35},true);E.stl=S.label('<b style="color:#FDA4AF">站错地方的金图</b>',[0,0,0],{group:'stray'});
+  E.gs=one('gst',30,1,8);E.gb=PG.balls(S,{group:'gst',n:30,r:.07,color:0xF0F9FF,glow:true});const ex=(66-45)/5*S2;MV.island(S,{group:'ext',x:ex,y:-.05,z:-(17-18.5)/2*S2,w:2.5,d:2.6});S.label('嘴长 66 毫米',[ex,-.1,2.9],{group:'ext'});E.p4=one('p4',4,0,9);ALL.slice(0,4).forEach(i=>E.p4.look(i,{k:1.9},true));
+  // 四种罚法的四条线，各错几只
+  E.ln={};LK.forEach(k=>E.ln[k]=PG.bars(S,{group:'four4',n:1,size:.075,color:LC[k]}));const ew=TALL?6.6:7.4,ez=-S2*1.75-1.55;MV.island(S,{group:'errs',x:0,y:.62,z:ez,w:ew+.3,d:1.1});E.er=PG.field(S,{group:'errs',nx:4,nz:1,w:ew,d:.8,x:0,y:.65,z:ez,gap:.42});E.et=LK.map((k,i)=>S.label('',[E.er.px(i),0,ez],{group:'errs',cls:'mid'}));LK.forEach((k,i)=>S.label(`<b style="color:#${LC[k].toString(16).padStart(6,'0')}">${LN[k]}</b>`,[E.er.px(i),.3,ez+.75],{group:'errs'}));
+  // 四种罚法画在一块立着的石板上，企鹅按“站得有多对”站在前面
+  const bw=(BM1-BM0)*BS,pb=new THREE.Mesh(new THREE.BoxGeometry(bw+.2,4*BH+.25,.12),new THREE.MeshLambertMaterial({color:0x17223B,emissive:0x0B1426,emissiveIntensity:.6}));pb.position.set(0,.35+2*BH,BZ-.12);S.add('board',pb);E.pb=pb;MV.island(S,{group:'lane',x:0,y:-.05,z:.15,w:bw+.35,d:3.1});
+  const gr=PG.bars(S,{group:'board',n:20,size:.014,color:0x3B4A68}),bz=BZ-.03,by=v=>.35+v*BH;let n=0;for(let v=0;v<=4;v++)gr.set(n++,V3(-bw/2,by(v),bz),V3(bw/2,by(v),bz));for(let m=-1;m<=5;m++)gr.set(n++,V3(BXM(m),by(0),bz),V3(BXM(m),by(4),bz),m===1?0x1B8F6E:0x3B4A68,m===1?.028:.014);gr.end(n);E.by=by;
+  for(let v=0;v<=4;v++)S.label(String(v),[-bw/2-.35,by(v),bz],{group:'board',cls:'sm'});S.label('<b>罚多少</b>',[-bw/2-.2,by(4)+.45,bz],{group:'board'});for(let m=-1;m<=5;m++)S.label(m<0?'−1':String(m),[BXM(m),-.1,1.95],{group:'lane',cls:m===1?'ac':'sm'});S.label('<b>站得有多对 →</b>',[TALL?0:BXM(3),-.15,2.55],{group:'lane'});
+  E.lc={};LK.forEach((k,j)=>{const c=E.lc[k]=PG.bars(S,{group:'board',n:140,size:k==='hinge'?.085:.055,color:LC[k]});let q=0,p=null;for(let i=0;i<=130;i++){const m=BM0+(BM1-BM0)*i/130,v=LOSS[k](m),a=v<=4.02?V3(BXM(m),by(v),BZ+.02+j*.012):null;if(p&&a)c.set(q++,p,a);p=a}c.end(q)});E.ld=PG.balls(S,{group:'cut',n:4,r:.13,glow:true});E.cut=PG.bars(S,{group:'cut',n:2,size:.035,color:MINT});E.lt=LK.map(()=>S.label('',[0,0,0],{group:'cut',cls:'num'}));LK.forEach((k,i)=>S.label(`<b style="color:#${LC[k].toString(16).padStart(6,'0')}">${LN[k]}</b>`,[[BXM(2.75),by(3.35)],[BXM(3.6),by(.42)],[BXM(-.55),by(1.28)],[BXM(-.62),by(2.62)]][i].concat(BZ+.2),{group:'board'}));
+  // 算分：点积 × 力气，加起来
+  E.cal={k:PG.bars(S,{group:'calc',n:3,size:.95}),a:PG.bars(S,{group:'calc',n:3,size:.95}),s:PG.bars(S,{group:'calc',n:3,size:.95}),t:PG.bars(S,{group:'calc',n:3,size:.95})};E.ch=['点积','力气','乘起来'].map((t,i)=>S.label(`<b>${t}</b>`,[CX+i*CS,CY+CG*1.5+.3,.1],{group:'calc'}));E.cv=['k','a','s'].map((g,i)=>[0,1,2].map(j=>S.label('',[CX+i*CS,CY+(1-j)*CG,.75],{group:'calc',cls:'num'})));['×','='].forEach((t,i)=>S.label(t,[CX+(i+.5)*CS,CY,.4],{group:'calc',cls:'op'}));E.cs=[0,1,2].map(j=>S.label('',[CX-CN,CY+(1-j)*CG,.3],{group:'calc'}));E.ct=['加起来','加上 b','得分'].map((t,j)=>S.label(t,[CX+CS*1.05,CY-CG*2.3-j*CT,.3],{group:'calc'}));E.cw=[0,1,2].map(j=>S.label('',[CX+CS*2,CY-CG*2.3-j*CT,.3],{group:'calc',cls:j===2?'mid':'num'}));
+  // 路宽分组，没见过的错几成
+  const gw=TALL?8.6:11;MV.island(S,{group:'grp',x:0,y:-.05,z:.35,w:gw+.3,d:3});E.gp=PG.field(S,{group:'grp',nx:6,nz:1,w:gw,d:1,x:0,y:0,z:-.35,gap:.5});E.gt=[0,1,2,3,4,5].map(()=>S.label('',[0,0,0],{group:'grp',cls:'mid'}));['最窄','窄','中间','宽','最宽','修到头'].forEach((t,i)=>S.label(i===5?`<b style="color:#00F2A9">${t}</b>`:t,[E.gp.px(i),-.15,2.2],{group:'grp'}));E.gr=slab(S,'grp',0x9DB2CF,{lit:1});E.gc=PG.bars(S,{group:'grp',n:12,size:.045,color:MINT});
+  {const P=[],r=[.1,.3,.5,.7,.9,1];let k=0;r.forEach((v,i)=>{const x=E.gp.px(i),h=v*.62*(TALL?.8:1),a=[V3(x-h,.05,.45),V3(x+h,.05,.45),V3(x+h,.05,1.7),V3(x-h,.05,1.7)];P.push(a);E.gc.set(k++,a[0],a[3]);E.gc.set(k++,a[1],a[2])});E.gr.set(P,.05);E.gc.end(k)}
+  // 十六种涂法：一格一块小石板
+  E.wp=[...Array(16)].map((_,k)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(WPW*.93,WPH*.92,.1),new THREE.MeshLambertMaterial({color:0x223050}));m.userData.nvManual=true;S.add('way',m);return m});E.wr=slab(S,'way',MINT,{cap:120});E.wd=PG.balls(S,{group:'way',n:64,r:TALL?.1:.095,glow:true});E.wl=S.label('',[0,0,0],{group:'way',cls:'ac'});
+  const hb=new THREE.TorusGeometry(.3,.026,8,32),mr=E.ring=new THREE.Mesh(hb,new THREE.MeshBasicMaterial({color:MINT}));mr.rotation.x=Math.PI/2;mr.userData.nvManual=true;mr.visible=false;S.add('peng',mr);
+  Object.assign(B,{t:PG.b3(TALL?-6.3:-5.95,5.1,-.4,1.1,-3.1,4.1),calc:PG.b3(CX-CN-.75,CX+CS*2+1,CY-CG*2.3-CT*2.4,CY+CG*1.5+.6,-.1,.7),errs:PG.b3(-ew/2,ew/2,.3,2.9,ez-.5,ez+.8),ext:PG.b3(ex-1.3,ex+1.3,-.4,1,0,3),lane:PG.b3(-bw/2-.8,bw/2+.3,-.3,4*BH+1,BZ-.2,2.7),grp:PG.b3(-gw/2-.2,gw/2+.2,-.4,3.6,-1.2,2.4),way:PG.b3(WPX-WPW/2,WPX+WPW*3.5,WPY-.1,WPY+WPH*4+.7,WPZ-.1,WPZ+.1)});
+  S.box('all',{x:0,y:1.4,w:12,h:8});MV.stars(S);S.hover(hover);drags(S);S.onFrame(frame);return S;
+}
+function drags(S){
+  const near=(p,e,r=26)=>{const v=p.clone().project(S.camera),b=S.wrap.getBoundingClientRect();return Math.hypot(b.left+(v.x+1)/2*b.width-e.clientX,b.top+(1-v.y)/2*b.height-e.clientY)<r};
+  E.drag=PG.drag(S,{
+    pick:e=>{
+      if(S.visible('new')&&E.nw.pick(e)===0)return {k:'new'};if(S.visible('stray')&&E.st.pick(e)===0)return {k:'stray'};if(S.visible('p4')){const i=E.p4.pick(e);if(i>=0&&i<cfg.n)return {k:'four',i}}
+      if(X.is(3)){const i=E.F.pick(e);if(i>=0&&Q.i.includes(i)&&(cfg.only!=='three'||KEEP.includes(Q.i.indexOf(i))))return {k:'peng',i}}
+      if(X.is(2)){const p=PG.hit(S,e,0),s=SC(),h=half(),c=E.cur;if(p&&c&&Math.abs(p.x)<h[0]*s&&Math.abs(p.z)<h[1]*s&&Math.abs(Math.cos(c.t)*p.x/s-Math.sin(c.t)*p.z/s-c.c)<Math.max(c.h,.22))return {k:'turn'}}if(X.is(5)&&S.pick(e,[E.pb]))return {k:'m'};return null},
+    start:(h,e)=>{X.clear();if(h.k==='peng'&&cfg.only==='walk'){const p=h.i;move.clear();cfg.only='all';recalc();seat('walk');E.F.put(p,E.F.s[p].p.clone())}if(h.k==='turn'){const p=PG.hit(S,e,0),c=mid();h.c=c;h.a0=cfg.ang===null?R.dir:cfg.ang;h.p0=Math.atan2(-(p.z-c.z),p.x-c.x)}else if(h.k==='m')h.go=1},
+    move:(h,e)=>{
+      if(h.k==='m'){const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,BZ));if(p)setM(p.x/BS+(BM0+BM1)/2);return}const p=PG.hit(S,e,0);if(!p)return;
+      if(h.k==='turn'){let d=(Math.atan2(-(p.z-h.c.z),p.x-h.c.x)-h.p0)/DEG;d=((d+270)%180+180)%180-90;cfg.ang=Math.round(clamp(h.a0+d,5,60)*10)/10}
+      else{const z=inv(p);if(h.k==='new')NWX=raw(z);else if(h.k==='stray')STX=raw(z);else if(h.k==='four')P4[h.i]=z.map(v=>Math.round(v*100)/100);else{const v=raw(z);move.set(h.i,Q.z(Q.f[0]===3?[0,v[1],0,v[0]]:[v[0],v[1],0,0]))}}
+      recalc();place(h);X.refresh()},
+    end:()=>X.refresh(true)
+  });
+}
+const raw=z=>Q.T===1?[Math.round((4500+500*z[0])/10)*10,Math.round((17.5+2*z[1])*10)/10]:[Math.round((45+5*z[0])*10)/10,Math.round((18.5+2*z[1])*10)/10],mid=()=>{const u=R.u||R.w.map(v=>v/len(R.w)),c=R.u?R.c:-R.b/len(R.w);return W3([u[0]*c,u[1]*c])},setM=v=>{cfg.m=Math.round(clamp(v,BM0,BM1)*10)/10;X.refresh()};
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;if(!S.visible('peng'))return null;const i=E.F.pick(e);if(i<0)return null;const k=Q.i.indexOf(i);if(k<0)return null;E.hov=i;const p=D[i],s=R.s[k],v=R.X[k],q=raw(v);
+  const t=X.is(5)||S.visible('road')&&R.ok?`<br>站得有多对：<b>${fmt(s,2)}</b>${s<0?'，站到对面去了':s<1-1e-6?'，踩着路了':R.a[k]>1e-7?'，正好顶着路沿':''}`:'';return {html:`<b>${SN[p.sp]}</b><br>${Q.T===1?`体重 ${PG.th(q[0])} 克`:`嘴长 ${fmt(q[0],1)} 毫米`}，嘴厚 ${fmt(q[1],1)} 毫米${t}`};
+}
+// 摆企鹅：平时按尺寸站；第 5 步按“站得有多对”站成一条
+function spot(i){
+  const k=Q.i.indexOf(i);if(k<0)return null;if(!X.is(5))return W3(R.X[k]);if(!E.swarm||E.sk!==R){E.sk=R;E.swarm=[];const o=[...R.s.keys()].sort((a,b)=>R.s[a]-R.s[b]),last=[];o.forEach(k=>{const x=BXM(clamp(R.s[k],BM0,BM1));let j=0;while(last[j]!==undefined&&x-last[j]<.21)j++;last[j]=x;E.swarm[k]=V3(x,0,-1.1+j*.215)})}return E.swarm[k];
+}
+function place(h){                                                 // 拖动的时候只动那一只
+  if(h.k==='peng')E.F.put(h.i,W3(move.get(h.i)));else if(h.k==='new')E.nw.put(0,W3(zNew()));else if(h.k==='stray')E.st.put(0,W3(zStray()));else if(h.k==='four')E.p4.put(h.i,W3(P4[h.i]));
+}
+function seat(how){
+  const F=E.F,sv=new Set((cfg.only==='three'?KEEP:R.sv).map(k=>Q.i[k])),keep3=X.is(3)&&cfg.only==='three',dimAll=X.is(3)||X.is(0)||X.is(6)||isGuest();
+  ALL.forEach(i=>{const p=spot(i),k=Q.i.indexOf(i),s=F.s[i];if(!p){F.look(i,{k:0},!how);return}
+    if(how==='in'){F.put(i,V3(p.x*1.5+(SP[i]===0?-3:3),0,p.z*1.2-4));F.walk(i,[p],{delay:.1+k*.003,dur:1.5})}else if(how&&s.k>.05&&s.p.distanceTo(p)>.02)F.walk(i,[p],{dur:1.1,delay:k%9*.02});else if(!s.path||!how)F.put(i,p);
+    const lit=sv.has(i)||X.is(4)&&R.s[k]<1-1e-6||isStray()&&cfg.C&&R.s[k]<1-1e-6;F.look(i,{k:keep3&&!sv.has(i)?0:X.is(5)?.68:lit&&dimAll?1.12:.95,dim:X.is(5)?(R.s[k]>=1?.7:0):dimAll&&!lit?.55:X.is(4)||isStray()?(lit?0:.35):0},!how&&s.k<.05)});
+  E.nw.put(0,W3(zNew(),0,S1));E.st.put(0,W3(zStray(),0,S1));if(isStray()&&how)E.st.walk(0,[W3(zStray(),0,S1)],{dur:.01});
+  if(isFour())[0,1,2,3].forEach(i=>{E.p4.look(i,{k:i<cfg.n?1.9:0});E.p4.put(i,W3(P4[i],0,S1))});
+  if(isGuest()){const g=cfg.who==='far'?FAR:ODD;for(let i=0;i<30;i++){const q=g[i];E.gs.color(i,PG.COL[cfg.who==='far'?1:0]);E.gs.look(i,{k:q?1:0},true);if(q)E.gs.put(i,W3([(q[0]-45)/5,(q[1]-18.5)/2],0,S2))}}
+}
+/* 路：正在画的方向、位置、半宽慢慢变到新的 */
+function goal(){if(R.ask)return {t:Math.atan2(R.u[1],R.u[0]),c:R.c,h:Math.max(0,R.d/2),ok:R.ok};if(!R.ok)return null;const n=len(R.w);return {t:Math.atan2(R.w[1],R.w[0]),c:-R.b/n,h:1/n,ok:true}}
+function paintRoad(){
+  const c=E.cur;if(!c)return;const u=[Math.cos(c.t),Math.sin(c.t)],v=[-u[0],-u[1]],P=rect(),W=(q,y)=>q.map(z=>W3(z,y)),A=clip(P,u,c.c+c.h),G=clip(P,v,-(c.c-c.h)),M=clip(clip(P,u,c.c-c.h),v,-(c.c+c.h));
+  E.tint[0].m.material.color.set(PG.COL[Q.a]);E.tint[1].m.material.color.set(PG.COL[Q.b]);E.tint[0].set(A.length>2?[W(A,.025)]:[]);E.tint[1].set(G.length>2?[W(G,.025)]:[]);E.road.set(M.length>2&&c.h>.004?[W(M,.075)]:[],.07);E.road.m.material.color.set(c.ok?0x9DB2CF:0x5B2233);
+  let n=0;[c.c+c.h,c.c-c.h].forEach(k=>{const l=chord(u,k);if(l)E.curb.set(n++,W3(l[0],.1),W3(l[1],.1),c.ok?MINT:RED)});E.curb.end(n);
+  const m=chord(u,c.c);n=0;if(m&&c.h>.05){const a=W3(m[0],.095),b=W3(m[1],.095),L=a.distanceTo(b),k=Math.floor(L/.42);for(let i=0;i<k;i++)E.dash.set(n++,a.clone().lerp(b,(i+.2)/k),a.clone().lerp(b,(i+.68)/k))}E.dash.end(n);
+  if(m){const a=W3(m[0]),b=W3(m[1]),e=a.x>b.x?a:b;E.rl.p.set(e.x+(e.x>4.4?-.2:.1),.75,e.z-.35);E.rl.el.innerHTML=X.is(6)?'':c.ok?`路宽 ${g3(R.d)} 格`:'<b style="color:#FDA4AF">修不了</b>'}else E.rl.el.textContent='';
+}
+function drawRope(){
+  const K=(cfg.ang===null&&R.K)||hard(R.X,R.y).K,y=.34;let n=0,m=0;[[K.HA,Q.a],[K.HB,Q.b]].forEach(([H,s])=>H.forEach((i,k)=>{const a=W3(R.X[i],y),b=W3(R.X[H[(k+1)%H.length]],y);E.rope.set(n++,a,b,PG.COL[s]);E.pole.set(m++,W3(R.X[i],0),a)}));E.rope.end(n);E.pole.end(m);
+  if(K.s){const a=W3(K.s[0][0],y+.06),b=W3(K.s[1][0],y+.06);E.stk.set(0,a,b);E.stk.end(1);E.sl.p.copy(a).lerp(b,.5);if(TALL){E.sl.p.y+=.55;E.sl.p.x-=1.1}else E.sl.p.add(V3(.95,.35,-1.05));E.sl.el.innerHTML=`<b>棍子 ${g3(K.r)} 格</b>`}else{E.stk.end(0);E.sl.el.textContent=''}
+}
+function drawSV(){
+  const m=new THREE.Matrix4();let n=0;const L=R.sv;L.forEach(k=>{if(isStray()&&k===R.X.length-1){const p=W3(R.X[k]);E.sv.setMatrixAt(n++,m.makeScale(1.25,1,1.25).setPosition(p.x,.06,p.z));return}const p=W3(R.X[k]);E.sv.setMatrixAt(n++,m.makeScale(1,1,1).setPosition(p.x,.06,p.z))});E.sv.count=n;E.sv.instanceMatrix.needsUpdate=true;
+  if(X.vis('push')){const mx=Math.max(1e-9,...L.map(k=>R.a[k]));E.arr.forEach((a,j)=>{const k=L[j],on=k!==undefined&&R.ok,l=E.al[j];l.el.textContent='';if(!on){a.set(V3(0,-50,0),V3(0,-49,0));return}const u=R.w.map(v=>v/len(R.w)*-R.y[k]),p=W3(R.X[k],.42),f=.46+.4*R.a[k]/mx,e=p.clone().add(V3(u[0]*f,0,-u[1]*f)),s=p.clone().add(V3(u[0]*.05,0,-u[1]*.05));a.set(s,e);const o=u[1]>0?[.75,-.3]:[.2,.46];l.p.copy(p).add(V3(-u[0]*o[0],o[1],u[1]*o[0]));l.el.innerHTML=`<b style="color:#FDE68A">${fmt(R.a[k],2)} 份</b>`})}
+}
+function drawFine(){let n=0,b=0;R.s.forEach((s,k)=>{if(s>=1-1e-6)return;const p=W3(R.X[k]),y0=.62,h=(1-s)*(TALL?.8:.75);E.fine.set(n++,V3(p.x,y0,p.z),V3(p.x,y0+h,p.z));if(s<0)E.fb.set(b++,V3(p.x,y0+h+.08,p.z))});E.fine.end(cfg.C?n:0);E.fb.end(cfg.C?b:0)}
+function drawFan(){
+  const c=new THREE.Color();let n=0;RUN.L.forEach(l=>{const h=Math.hypot(l.w[1],l.w[2]),q=chord([l.w[1]/h,l.w[2]/h],-l.w[0]/h);if(q)E.fan.set(n++,W3(q[0],.09),W3(q[1],.09),c.set(0x7DD3FC).lerp(new THREE.Color(0xF0F9FF),clamp(l.g/.6,0,1)).multiplyScalar(.45+.5*clamp(l.g/.5,0,1)).getHex())});E.fan.end(n);
+  const H=RUN.H,w=H&&H[RUN.k];E.act.end(0);E.hit.end(0);E.fl.el.textContent='';if(w){const h=Math.hypot(w.w[1],w.w[2]),q=chord([w.w[1]/h,w.w[2]/h],-w.w[0]/h);if(q){E.act.set(0,W3(q[0],.12),W3(q[1],.12));E.act.end(1);const a=W3(q[0]),b=W3(q[1]),e=a.x>b.x?a:b;E.fl.p.set(e.x-.3,.8,e.z);E.fl.el.textContent=RUN.on?`挪了 ${RUN.k} 次`:`空出 ${fmt(RUN.L[RUN.L.length-1].g,2)} 格`}if(RUN.on&&w.i>=0){E.hit.set(0,W3(Q.X[w.i],.85));E.hit.end(1)}}
+}
+function drawCut(){const x=BXM(cfg.m),z=BZ+.12;E.cut.set(0,V3(x,E.by(0)-.3,z),V3(x,E.by(4)+.1,z));E.cut.set(1,V3(x,.05,BZ),V3(x,.05,1.6));E.cut.end(2);let n=0;const v=LK.map(k=>LOSS[k](cfg.m)),o=[...LK.keys()].sort((a,b)=>v[a]-v[b]),ys=[];o.forEach(i=>{const y=E.by(Math.min(4.05,v[i]));ys[i]=y});let last=-9;o.forEach(i=>{let y=ys[i];if(y-last<.42)y=last+.42;last=y;const l=E.lt[i];l.p.set(x+(cfg.m>3.8?-.55:.55),y,z+.1);l.el.innerHTML=`<b style="color:#${LC[LK[i]].toString(16).padStart(6,'0')}">${fmt(v[i],2)}</b>`;if(v[i]<=4.05)E.ld.set(n++,V3(x,ys[i],z),LC[LK[i]])});E.ld.end(n)}
+function drawCalc(){
+  const z=zNew(),s=R.sv.slice(0,3),K=s.map(k=>dot(R.X[k],z)),A=s.map(k=>R.a[k]*R.y[k]),M=K.map((v,i)=>v*A[i]),mx=a=>Math.max(1e-9,...a.map(Math.abs)),col=(v,m)=>new THREE.Color(0x1B2740).lerp(new THREE.Color(v>=0?0x38BDF8:0xF97316),.12+.8*Math.sqrt(Math.min(1,Math.abs(v)/m))).getHex(),f=v=>fmt(v,2);
+  [['k',K,mx(K)],['a',A,mx(A)],['s',M,mx(M)]].forEach(([g,L,m],i)=>{L.forEach((v,j)=>{const x=CX+i*CS,y=CY+(1-j)*CG;const zf=.12+.5*Math.min(1,Math.abs(v)/m);E.cal[g].set(j,V3(x,y,0),V3(x,y,zf),col(v,m));E.cv[i][j].p.z=zf+.02;E.cv[i][j].el.textContent=f(v)});E.cal[g].end(L.length)});E.cal.t.end(0);
+  const t=M.reduce((a,b)=>a+b,0),v=t+R.b;[f(t),(R.b>=0?'+':'')+f(R.b),f(v)].forEach((q,j)=>E.cw[j].el.innerHTML=j===2?`<b style="color:${v>0?HC[0]:HC[2]}">${q}</b>`:q);s.forEach((k,j)=>{E.cs[j].el.innerHTML=`<b style="color:${HC[SP[Q.i[k]]]}">${'①②③'[j]} ${SN[SP[Q.i[k]]]}</b>`;const p=W3(R.X[k]);E.num[j].p.set(p.x,1.02,p.z);E.num[j].el.textContent='①②③'[j]});E.nl.p.copy(W3(z)).setY(1.15);E.nw.color(0,MINT);
+}
+function drawGrp(){const e=sd().e,s=2.6/Math.max(.02,...e);E.gp.set(i=>[e[i]*s+.02,i===5?0x00C98D:new THREE.Color(0xF43F5E).lerp(new THREE.Color(0x38BDF8),i/4).getHex()]);e.forEach((v,i)=>{E.gt[i].p.set(E.gp.px(i),v*s+.35,-.3);E.gt[i].el.textContent=pct(v,v<.002?2:1)})}
+function drawGuest(){LK.forEach((k,j)=>{const w=LL[k],h=Math.hypot(w[1],w[2]),q=chord([w[1]/h,w[2]/h],-w[0]/h),y=.1+j*.03;if(q){E.ln[k].set(0,W3(q[0],y),W3(q[1],y));E.ln[k].end(1)}else E.ln[k].end(0)});E.er.set(i=>[LL.err[LK[i]]/27*1.7+.02,LC[LK[i]]]);LK.forEach((k,i)=>{E.et[i].p.y=.65+LL.err[k]/27*1.7+.48;E.et[i].el.textContent=LL.err[k]+' 只'})}
+function drawWay(){
+  const n=W4.length,cols=4,rows=n/cols,sx=WPW*.93/7.9,sy=WPH*.92/5,R_=[],off=4-rows;let b=0,ok=0;E.wp.forEach((m,k)=>{m.userData.on=k<n;if(k>=n)return;const x=WPX+k%cols*WPW,y=WPY+(3.5-off-Math.floor(k/cols))*WPH,w=W4[k],good=w.d>=Math.max(cfg.min,1e-9);if(good)ok++;m.position.set(x,y,WPZ);m.material.color.set(good?0x24385E:w.d?0x141B2C:0x4A1A2A);
+    if(good&&w.h){const u=w.h.w.map(v=>v/len(w.h.w)),c=-w.h.b/len(w.h.w),h=Math.max(.06,w.d/2),v=[-u[0],-u[1]],P=clip(clip(rect([3.8,2.35]),u,c-h),v,-(c+h));R_.push(P.map(p=>V3(x+p[0]*sx,y+p[1]*sy,WPZ+.06)))}
+    w.y.forEach((s,i)=>E.wd.set(b++,V3(x+P4[i][0]*sx,y+P4[i][1]*sy,WPZ+.11),new THREE.Color(s>0?0x3FB6F2:0xF58A3C).multiplyScalar(good||!w.d?1:.35).getHex()))});
+  E.wd.end(b);E.wr.set(R_);E.wr.m.material.color.set(0x7B93B8);E.wl.p.set(WPX+1.5*WPW,WPY+(4-off)*WPH+.35,WPZ);E.wl.el.textContent=`${n} 种，${cfg.min?`路够宽的 ${ok}`:`分得开 ${ok}`} 种`;[0,1,2,3].forEach(i=>E.p4.color(i,0xDCEBFA));
+}
+function draw(){
+  const S=X.S;if(!S)return;const v=X.vis;if(v('road')){const g=goal();if(!g){E.cur=null;E.goal=null;E.road.set([]);E.curb.end(0);E.dash.end(0);E.tint.forEach(t=>t.set([]));E.rl.el.textContent=''}else{E.goal=g;if(!E.cur||NV.RM||E.pairWas!==cfg.pair)E.cur={...g};E.pairWas=cfg.pair;paintRoad()}}
+  if(v('rope'))drawRope();if(v('sv'))drawSV();if(v('fine'))drawFine();if(v('fan'))drawFan();if(v('cut'))drawCut();if(v('calc'))drawCalc();if(v('grp'))drawGrp();if(v('four4'))drawGuest();if(v('way'))drawWay();
+  if(v('stray')){const p=W3(zStray(),0,S1);E.stl.p.set(p.x,1.5,p.z)}
+}
+function frame(now,dt){
+  const S=X.S,g=E.goal,c=E.cur;if(S.group('road').vis&&g&&c){let d=g.t-c.t;d=Math.atan2(Math.sin(d),Math.cos(d));const k=NV.RM||E.drag&&E.drag.on?1:Math.min(1,dt*5);if(Math.abs(d)>1e-4||Math.abs(g.c-c.c)>1e-4||Math.abs(g.h-c.h)>1e-4||c.ok!==g.ok){c.t+=d*k;c.c+=(g.c-c.c)*k;c.h+=(g.h-c.h)*k;c.ok=g.ok;paintRoad()}}
+  if(RUN.on&&X.vis('fan')&&!E.F.busy()&&now>RUN.t){if(RUN.k<RUN.H.length-1){RUN.k++;RUN.t=now+RUN.dt;drawFan()}else stopLine(now)}
+  E.wp.forEach(m=>m.visible=up('way')&&!!m.userData.on);if(X.vis('gst')){const s=E.gs.s,n=cfg.who==='far'?30:3;for(let i=0;i<n;i++)E.gb.set(i,V3(s[i].p.x,.75,s[i].p.z),RED);E.gb.end(cfg.who==='odd'?n:0)}
+  const r=E.ring,i=E.hov;if(i>=0&&S.visible('peng')){const s=E.F.s[i];r.visible=true;r.position.set(s.p.x,.05,s.p.z)}else r.visible=false;
+}
+/* 感知器：一条一条地学 */
+function nextLine(){RUN.H=perceptron(PAIR.ag.X,PAIR.ag.y,RUN.r);RUN.k=0;RUN.on=true;RUN.dt=RUN.L.length<1?.6:RUN.L.length<3?.2:.06;RUN.t=NV.clock()+RUN.dt}
+function keepLine(){const w=RUN.H[RUN.H.length-1].w;RUN.L.push({w,g:gap(w,PAIR.ag.X,PAIR.ag.y)});RUN.left--}
+function stopLine(now){keepLine();RUN.on=false;if(RUN.left>0){nextLine();RUN.t=now+(RUN.L.length<3?.5:.12)}drawFan();X.formulas();ui()}
+function runs(n,fresh){if(fresh)RUN={L:[],k:0,on:false,r:NV.rng(1),H:null,left:0};if(RUN.on){RUN.k=RUN.H.length-1;keepLine();RUN.on=false}RUN.left=n;if(NV.RM||!X.S)while(RUN.left>0){nextLine();RUN.k=RUN.H.length-1;keepLine();RUN.on=false}else nextLine()}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  RUN.on=false;Object.assign(cfg,DEF,s.cfg);move.clear();NWX=[...NEW];STX=[...STRAY];P4=FOUR.map(p=>[...p]);recalc();if(X.is(1))runs(12,true);if(X.S)seat(intro?'in':anim&&X.vis('peng')?'walk':'');
+}
+const X=PG.lesson({n:7,steps:STEPS,exps:EXPS,base:['t1','t2','peng'],delay:g=>({tint:.1,road:.2,sv:.7,push:.9,rope:.2,fine:.8,calc:.4,cut:.6,errs:.3,four4:.3,way:.2})[g]||0,groups:['t1','t2','peng','tint','road','rope','sv','push','fine','fan','lane','board','cut','new','calc','grp','stray','gst','ext','four4','errs','p4','way'],build,enter,draw,ui,code,two,own,inset,stop:()=>{if(RUN.on){RUN.on=false;while(RUN.left>0){RUN.k=RUN.H.length-1;keepLine();if(RUN.left>0)RUN.H=perceptron(PAIR.ag.X,PAIR.ag.y,RUN.r)}}}});
+const change=(f,cam)=>{X.clear();f();recalc();if(X.S){seat('walk');X.shows(true);if(cam)X.S.fly(X.sc().cam())}X.refresh(true)};
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+$('#sA').addEventListener('input',e=>{cfg.ang=+e.target.value;recalc();X.refresh()});$('#sC').addEventListener('input',e=>{cfg.C=+(10**+e.target.value).toPrecision(2);recalc();if(X.S)seat('walk');X.refresh()});$('#sM').addEventListener('input',e=>setM(+e.target.value));
+$$('.ctrl [data-pair]').forEach(b=>b.addEventListener('click',()=>change(()=>{cfg.pair=b.dataset.pair;move.clear();cfg.only='all';if(X.is(2))cfg.ang=null},1)));
+function stroll(){                                                 // 别的企鹅随便走走，只要不踩到路上
+  const r=()=>NV.gauss(Math.random),sv=new Set(R.sv),h=half();Q.i.forEach((i,k)=>{if(sv.has(k))return;for(let t=0;t<40;t++){const z=[clamp(Q.X[k][0]+r()*.55,-h[0]+.1,h[0]-.1),clamp(Q.X[k][1]+r()*.55,-h[1]+.1,h[1]-.1)];if(Q.y[k]*sc(R.w,R.b,z)>1.12){move.set(i,z);return}}});
+}
+$('#own').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do==='one'||d.do==='twelve'){X.clear();runs(d.do==='one'?1:12);if(X.S)drawFan();X.refresh(true)}else if(d.do==='best')change(()=>{cfg.ang=null});else if(d.ang!==undefined)change(()=>{cfg.ang=+d.ang});
+  else if(d.only)change(()=>{if(d.only==='all')move.clear();if(d.only==='walk'){if(!R.ok||cfg.only==='all'&&move.size){move.clear();recalc()}stroll()}if(d.only==='three')KEEP=R.ok?[...R.sv]:KEEP;cfg.only=d.only==='three'&&!KEEP.length?'all':d.only});else if(d.c!==undefined)change(()=>{cfg.C=+d.c});else if(d.m!==undefined)change(()=>{cfg.m=+d.m});else if(d.few)change(()=>{cfg.few=+d.few});
+  else if(d.who!==undefined)change(()=>{cfg.who=d.who},1);else if(d.n)change(()=>{cfg.n=+d.n});else if(d.min!==undefined)change(()=>{cfg.min=+d.min});
+});
+window.ML7={cfg,D,PAIR,smo,hard,stick,hull,width,turn,perceptron,gap,study,LOSS,lines,miss,guests,FAR,ODD,ways,FOUR,move,get R(){return R},get Q(){return Q},get RUN(){return RUN},get code(){return $('#code').dataset.src},get S(){return X.S},E,X};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
