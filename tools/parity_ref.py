@@ -107,4 +107,13 @@ def layer9():
     o['loo'] = M.loo(M.TWO); o['lof'] = [int(v) for v in M.loo_fee(M.TWO, M.FEES)]; o['lor≈'] = M.loo(M.TWO, 60, Y, 0); f, e = M.batches(); o['first'] = [list(q) for q in f]; o['err'] = [float(q) for q in e]; o['quarrel'] = M.quarrel()
     Q = [M.SLANT, (M.turn(M.SLANT[0]), M.SLANT[1]), M.CROSS]; o['dots'] = [[X.tolist(), y.tolist()] for X, y in Q]; H = [(M.grow(X, y, np.arange(len(y)), [0, 1], k=2), y) for X, y in Q]; X, y = M.CROSS; H.append((M.grow(X, y, np.arange(len(y)), [0, 1], k=2, first=(0, .5)), y)); o['sq'] = [[F(G), E(G, y, 2)] for G, y in H]; o['ratio'] = [list(M.ratio(M.SPLIT[k])) for k in ('id', 'fl', 'isl')]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9}[sys.argv[1]]()))
+def layer10():
+    import numpy as np, layer10 as M
+    o = {}; A, V = M.ALL, M.V; S = lambda T: [[int(t[0]), int(t[1]), t[2], t[3], *np.ravel(t[4]).tolist()] for t in T]; F = [M.wood(M.ONE, M.A, m) for m in range(3)]; H = [M.polls(g) for _, g in F]; W = M.wood(M.W1, M.A); q = M.tri(W[1])
+    o['boot'] = [M.boot(b)[0].tolist() for b in (0, 1, 57)]; o['tree'] = [[S(T[b]) for b in (0, 7, 99)] for T, _ in F]; o['tally'] = [[[int((h[:, i] == c).sum()) for c in range(3)] for i in range(M.N)] for h in H]; o['one'] = [M.alone(h) for h in H]; o['all'] = [M.together(h) for h in H]
+    o['wt'] = [S(W[0][b]) for b in (0, 50)]; o['tri'] = np.array(q).T.tolist(); o['legs'] = [list(M.legs(*q, n)) for n in (1, 3, 100)]; o['deep'] = S(M.full(V, M.W1, A, M.C)); o['boost'] = []
+    for s in (1, .3, .1): E = M.boost(100, s)[1]; o['boost'].append([E[r].tolist() for r in (1, 2, 5, 15, 100)])
+    T, E, _ = M.boost(1000, .3); o['thousand'] = M.rms(E[1000]); o['first'] = [S(T[r]) for r in (0, 1, 14)]; o['shrub'] = list(M.legs(*M.tri(M.shrubs()), 100)); a, K = M.ada(50); o['ada'] = [list(b) for b in a]; o['K'] = [K[r].tolist() for r in (1, 5, 20, 50)]; o['total'] = M.total(a, V)[19].tolist()
+    o['jury'] = [[[M.jury(n, p, c) for c in (0, .2, .5)] for p in (.4, .51, .6, .8)] for n in (1, 3, 11, 101)]; o['line'] = [M.lines(b)[0].tolist() for b in (0, 1, 2, 99)]; L, G = M.fans(); o['fans'] = [list(M.legs(*M.tri(g), 100)) for g in (L, G)]; o['cur≈'] = [[M.voters(h, n) for n in M.NS] for h in H]; o['lob≈'] = [M.D[k] for k in ('1', '0.3', '0.1', 'stump')]; o['loa'] = M.loo_ada(50); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10}[sys.argv[1]]()))

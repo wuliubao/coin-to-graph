@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第10层 一群人投票</title>
+<meta name="description" content="一棵树不靠谱，一百棵呢？每棵树发一份不一样的企鹅，种一百棵，让它们投票；为什么管用，勾三股四弦五；每一刀随便只给一个尺寸，就是随机森林。换个排法，一棵接一棵，后一棵专门补前面剩下的差，是梯度提升和 AdaBoost。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第10层：一群人投票</h1>
+<p>第9层的树，换一批企鹅就变样。这一层反过来用这个毛病：种一百棵各不相同的树，让它们投票，毛病互相抵掉，剩下的更准。然后换个排法，一棵接一棵，后一棵专门去补前面剩下的差。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i class="dot" style="background:#3FB6F2"></i>阿德利 <i class="dot" style="background:#A78BFA"></i>帽带 <i class="dot" style="background:#F58A3C"></i>金图 <i class="dot" style="background:var(--acc)"></i>新来的，能拖。看台上一块小石板是一棵树，边框的颜色是它投给谁，白点是新来的站的地方。投票的时候，地面越高，大家吵得越厉害；猜体重的时候，地面多高就猜多重。高跷和补多少，<i style="background:var(--pos)"></i>往上加，<i style="background:var(--neg)"></i>往下减。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="nV">判成</span><output id="rV">—</output></div><div><span id="nE">没学过的</span><output id="rE">—</output></div><div><span>单棵</span><output id="rT">—</output></div><div><span>分歧</span><output id="rN">—</output></div></div>
+    <div>
+      <label class="row" for="sN"><span>请几棵树</span><input type="range" id="sN" min="0" max="10" step="1" value="10" aria-label="请几棵树来投票"><output id="vN">100 棵</output></label>
+      <label class="row" for="sR"><span>串着几棵</span><input type="range" id="sR" min="0" max="20" step="1" value="10" aria-label="串着种几棵"><output id="vR">—</output></label>
+      <label class="row" for="sB"><span>哪一份</span><input type="range" id="sB" min="1" max="100" step="1" value="1" aria-label="看第几份企鹅"><output id="vB">—</output></label>
+    </div>
+    <div>
+      <label class="row" for="sX"><span>鳍长</span><input type="range" id="sX" min="171" max="232" step="1" value="205" aria-label="新来的那只，鳍长多少"><output id="vX">—</output></label>
+      <label class="row" for="sY"><span>嘴长</span><input type="range" id="sY" min="32" max="60" step="0.5" value="45" aria-label="新来的那只，嘴长多少"><output id="vY">—</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="随机森林、梯度提升和 AdaBoost 的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>三个臭皮匠，什么时候赛过诸葛亮</b>101 只企鹅当评审，每只答对的机会六成，过半算数，就有 98%。可要是一半的企鹅照抄头一只，就又跌回六成。</span><button type="button" data-try="jury">设好这个场景</button></li>
+    <li><span><b>一百条直线取平均</b>同样一百份企鹅，每份画一条直线，取平均，从 396 克到 395 克，等于白忙。本来就稳的，没有分歧可抵。</span><button type="button" data-try="line">设好这个场景</button></li>
+    <li><span><b>串着来，会补过头</b>补到一千棵，学过的只差 115 克，没学过的反而从 355 克涨到 420 克。</span><button type="button" data-try="over">设好这个场景</button></li>
+  </ol>
+  <p class="note">认品种用鳍长和嘴长，和第9层一样；第5步和第7步猜体重，换成鳍长和嘴厚。这一层的树，三种一起猜 0 和 1，两边各猜自己的平均，误差平方最小的那一刀最好，和用比特量出来的几乎一样，算起来快。平票听排在前面的。没学过的：并着种，只听没抽到它的树；串着种和一棵的，用第2层的轮流留一只。抽签用固定的随机数，换 20 组签，一百棵投票错 16 到 21 只，随机森林错 12 到 17 只。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>投票</b><span>票数就是分，第6层那道门照用。让另一个模型来学怎么汇总大家的意见，叫堆叠。</span></div>
+    <div><b>只补剩下的差</b><span>深度网络里的残差连接是一样的结构，另一门课《从 y = kx + b 到 Transformer》里有。</span></div>
+    <div><b>K 换成同一片叶子</b><span>第17层又会算两两有多像，那里换成一口钟。</span></div>
+    <div><b>很多个小的，凑一个大的</b><span>第13层把一个大概率拆成一张图，每一小块只管两三样东西。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>人越多越准</b>得每个都比瞎猜强，还得错得不一样。都抄同一份，一百个和一个没差别。</div>
+    <div><b>随机森林是每棵树挑几个尺寸</b>是每一刀都重新挑。整棵树只给一个尺寸，投票从错 15 只变成错 68 只。</div>
+    <div><b>树种多了会背下来</b>并着种不会，多种只是白费力气。串着补才会过头，要留一份来考。</div>
+    <div><b>355 克比 367 克准，就该用它</b>差得太少：森林改成每一刀随便给一个尺寸，是 353 克，又翻过来了。挑谁，看你更怕慢，还是更怕调。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer10.py 逐行对应） ---------- */
+const D=PG.data(),N=D.length,ALL=D.map(p=>p.i),SP=D.map(p=>p.sp),V=D.map(p=>p.v),BM=V.map(v=>v[3]),SEED=5,NB=100;
+const ONE=[0,1,2].map(c=>SP.map(s=>+(s===c))),W1=[BM],DA=[2,0],DC=[2,1];                        // 猜三个 0 和 1；猜体重；认品种用鳍长、嘴长，猜体重的后半段用鳍长、嘴厚
+// 一棵树：每刀两边各猜自己的平均，误差平方加起来最小；认品种就是猜三个 0 和 1
+function cut(X,Y,J,j){                                             // 一个尺寸上，切在哪最好
+  const o=[...J].sort((a,b)=>X[a][j]-X[b][j]),n=o.length,K=Y.length,S=Y.map(()=>0),c=Y.map(()=>0);o.forEach(i=>{for(let k=0;k<K;k++)S[k]+=Y[k][i]});let b=-1,at=null;
+  for(let m=1;m<n;m++){const i=o[m-1];for(let k=0;k<K;k++)c[k]+=Y[k][i];const p=X[i][j],q=X[o[m]][j];if(p===q)continue;let g=0;for(let k=0;k<K;k++)g+=c[k]*c[k]/m+(S[k]-c[k])*(S[k]-c[k])/(n-m);if(g>b){b=g;at=(p+q)/2}}return [b,at];
+}
+function full(X,Y,I,dims,r,mode=0){                                // 切到底，左边先长。mode：0 每个尺寸都看，1 每一刀随便给一个，2 整棵树只给一个
+  const T=[],st=[[I,-1,0]],one=mode===2?[dims[Math.floor(r()*dims.length)]]:null;
+  while(st.length){
+    const [J,up,s]=st.pop(),i=T.length;T.push({k:[-1,-1],j:-1,t:0,v:Y.map(y=>J.reduce((q,a)=>q+y[a],0)/J.length),J});if(up>=0)T[up].k[s]=i;if(J.every(a=>Y.every(y=>y[a]===y[J[0]])))continue;
+    let E=one||dims,b=[-1,null,null];if(mode===1){const a=Math.floor(r()*dims.length);E=[dims[a],...dims.filter((_,q)=>q!==a)]}
+    for(const j of E){const [g,t]=cut(X,Y,J,j);if(t!==null&&g>b[0])b=[g,j,t];if(mode===1&&b[2]!==null)break}
+    if(b[2]===null)continue;T[i].j=b[1];T[i].t=b[2];st.push([J.filter(a=>X[a][b[1]]>b[2]),i,1],[J.filter(a=>X[a][b[1]]<=b[2]),i,0]);
+  }return T;
+}
+const drop=(T,x)=>{let i=0;while(T[i].k[0]>=0)i=T[i].k[x[T[i].j]<=T[i].t?0:1];return i},most=v=>v.indexOf(Math.max(...v)),leafs=T=>T.filter(t=>t.k[0]<0).length;
+// 并着来：每棵树发一份不一样的企鹅
+const boot=(b,s=SEED)=>{const r=NV.rng(1000*s+b);return [Array.from({length:N},()=>Math.floor(r()*N)).sort((a,b)=>a-b),r]};                    // 放回去再抽，抽 342 次
+function wood(Y,dims,mode=0,s=SEED){const T=[],G=[],I=[];for(let b=0;b<NB;b++){const [J,r]=boot(b,s),on=new Set(J),t=full(V,Y,J,dims,r,mode);T.push(t);I.push(J);G.push(ALL.map(i=>on.has(i)?null:t[drop(t,V[i])].v))}return {T,G,I}}      // G：没学过它的树各猜多少，学过的空着
+const polls=G=>G.map(g=>g.map(v=>v?most(v):-1)),alone=H=>PG.mean(H.map(h=>{let a=0,n=0;h.forEach((v,i)=>{if(v>=0){n++;a+=v!==SP[i]}});return a/n}))*N;      // 每棵树投给谁；平均一棵树错几只，折合成 342 只
+const tally=(H,n)=>ALL.map(i=>{const v=[0,0,0];for(let b=0;b<n;b++)if(H[b][i]>=0)v[H[b][i]]++;return v}),together=H=>tally(H,NB).reduce((s,v,i)=>s+(most(v)!==SP[i]),0);
+const tri=G=>ALL.map(i=>{const f=G.filter(g=>g[i]).map(g=>g[i][0]),m=PG.mean(f),s=f.reduce((q,v)=>q+(v-m)*(v-m),0)/(f.length-1);return [(m-BM[i])*(m-BM[i])-s/f.length,s]});      // 勾股：平均的偏差²（去掉凑巧的那点）、各棵之间的方差
+const legs=(q,n)=>{const a=PG.mean(q.map(v=>v[0])),s=PG.mean(q.map(v=>v[1]));return [Math.sqrt(a+s),Math.sqrt(Math.max(0,a+s/n)),Math.sqrt(s*(1-1/n))]};      // n 棵平均：单棵、平均以后、分歧
+// 串着来：后一棵专门补前面剩下的
+const csum=(y,J)=>J.reduce((s,i)=>s+y[i],0);
+function small(X,y,I,dims,cuts=3){                                 // 只切几刀的小树，每次先切最划算的那块
+  const best=J=>{let b=[0,null,null];for(const j of dims){let [g,t]=cut(X,[y],J,j);if(t!==null){const s=csum(y,J);g-=s*s/J.length;if(g>b[0])b=[g,j,t]}}return b},T=[{k:[-1,-1],j:-1,t:0,J:I}],Q=[best(I)];
+  for(let q=0;q<cuts;q++){let i=-1,g=0;Q.forEach((t,a)=>{if(T[a].k[0]<0&&t[1]!==null&&t[0]>g){i=a;g=t[0]}});if(i<0)break;const [,j,t]=Q[i],J=T[i].J;Object.assign(T[i],{k:[T.length,T.length+1],j,t});for(const K of [J.filter(a=>X[a][j]<=t),J.filter(a=>X[a][j]>t)]){T.push({k:[-1,-1],j:-1,t:0,J:K});Q.push(best(K))}}
+  T.forEach(t=>t.v=[csum(y,t.J)/t.J.length]);return T;
+}
+function boost(step,cuts=3,dims=DC){const m=csum(BM,ALL)/N,o={m,step,T:[],E:[BM.map(y=>y-m)],f:ALL.map(()=>m)};o.go=R=>{while(o.T.length<R){const T=small(V,BM.map((y,i)=>y-o.f[i]),ALL,dims,cuts);o.T.push(T);T.forEach(t=>{if(t.k[0]<0)t.J.forEach(i=>o.f[i]+=step*t.v[0])});o.E.push(BM.map((y,i)=>y-o.f[i]))}return o};return o}      // 一轮一轮往后种；E[R] 是补完 R 轮每只还差多少
+const rms=e=>Math.sqrt(e.reduce((s,v)=>s+v*v,0)/e.length);
+function shrubs(cuts=1){const T=[],G=[];for(let b=0;b<NB;b++){const [J]=boot(b),on=new Set(J),t=small(V,BM,J,DC,cuts);T.push(t);G.push(ALL.map(i=>on.has(i)?null:t[drop(t,V[i])].v))}return {T,G}}      // 只切一刀的树，并着种
+// 盯着错的补：每棵只切一刀，判错的下一轮说话更响
+const Y2=SP.map(s=>s===1?1:-1),say=(b,x)=>b[3]*(x[b[1]]>b[2]?1:-1);
+function stump(X,y,w,dims=DA){                                     // 照着每只的分量，找错得最少的一刀：错多少、哪个尺寸、切在哪、哪边是帽带
+  let b=[9,null,null,0];for(const j of dims){const o=y.map((_,i)=>i).sort((p,q)=>X[p][j]-X[q][j]),c=[],d=[];let a=0,e=0;o.forEach(i=>{a+=w[i]*(y[i]>0);e+=w[i]*(y[i]<0);c.push(a);d.push(e)});for(let q=0;q+1<o.length;q++){const u=X[o[q]][j],v=X[o[q+1]][j];if(u===v)continue;for(const [s,z] of [[1,c[q]+e-d[q]],[-1,d[q]+a-c[q]]])if(z<b[0]-1e-12)b=[z,j,(u+v)/2,s]}}return b;
+}
+function ada(R,X=V,y=Y2,dims=DA){let w=y.map(()=>1/y.length);const O=[],K=[w];for(let r=0;r<R;r++){const b=stump(X,y,w,dims),a=.5*Math.log((1-b[0])/b[0]);O.push([...b,a]);w=w.map((v,i)=>v*Math.exp(-a*y[i]*say(b,X[i])));const s=w.reduce((p,q)=>p+q,0);w=w.map(v=>v/s);K.push(w)}return {O,K}}      // K[r]：第 r 轮以后每只的分量
+const total=(O,R,x)=>{let s=0;for(let r=0;r<R;r++)s+=O[r][4]*say(O[r],x);return s};
+// 小实验
+function jury(n,p,c=0){const lg=[0];for(let i=1;i<=n;i++)lg[i]=lg[i-1]+Math.log(i);const tail=(q,k)=>{if(q>=1)return 1;let s=0;for(let i=Math.max(0,k);i<n;i++)s+=Math.exp(lg[n-1]-lg[i]-lg[n-1-i]+i*Math.log(q)+(n-1-i)*Math.log(1-q));return s},k=Math.floor(n/2)+1;return p*tail(c+(1-c)*p,k-1)+(1-p)*tail((1-c)*p,k)}      // n 个人各答一遍，每人答对的机会 p，过半算数；c 是有几成的人照抄头一个人的
+const lineOf=b=>{const [I]=boot(b);return PG.solve(I.map(i=>[1,V[i][2]-200]),I.map(i=>BM[i])).w};                                                     // 只用鳍长：抽一份，画一条直线
+const fans=()=>{const L=[],G=[],w=wood(W1,[2]);for(let b=0;b<NB;b++){const l=lineOf(b),on=new Set(w.I[b]);L.push(l);G.push(ALL.map(i=>on.has(i)?null:[l[0]+l[1]*(V[i][2]-200)]))}return {L,G,w}};
+// 算好存着的：ref/layer10.py。请几棵没学过它的来投票，342 只里平均错几只；串着补几轮，轮流留一只来考的差；盯着错的补几轮，错几只
+const NS=[1,3,5,7,11,15,21,31,45,65,100],CUR=[[22.04,20.35,19.78,19.5,19.25,19.14,19.03,18.92,18.81,18.68,18.54],[22.87,18.05,16.65,16,15.38,15.08,14.83,14.66,14.58,14.57,14.64],[95.26,85.45,80.15,78.02,75.27,73.85,72.38,71,70.03,69.28,69.15]],ROUNDS=[1,2,3,4,5,6,8,10,12,15,18,20,25,30,40,50,70,100,140,200,300,400,600,1000],LOB={1:[421.1,403.25,404,396.64,390.17,389.08,393.65,393.77,397.77,401.01,404.05,399.77,402.12,402.73,408.39,414.38,422.73,427.03,435.91,446.33,451.1,456.58,459.75,462.33],0.3:[632.61,519,453.75,407.73,385.12,372.22,362.67,356.11,354.88,354.59,354.78,355.36,356.17,356.18,360.47,359.93,360.47,364.71,371.92,383.48,389.06,395.72,406.85,419.89],0.1:[743.95,691.12,649.73,607.62,572.78,541.34,490.58,453.77,427.36,400.35,383.28,376.61,366.49,362.01,357.26,356.39,355.2,355.34,356.57,360.05,362.66,364.97,371.8,384.53],stump:[661.11,566.71,507.68,475.58,448,427.53,415.4,400.12,394.12,391.44,389.47,386.98,382.45,382.14,380.29,379.49,378.26,379.13,379.66,381.65]},LOA=[67,67,36,67,17,36,15,16,15,30,15,12,15,15,15,15,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,13,13,13,13,12,13,13,13,13,13,13,13,13,13,13,13,13];
+
+/* ---------- 现在的场景 ---------- */
+const ST={},FO=m=>ST['f'+m]||(ST['f'+m]=(()=>{const w=wood(ONE,DA,m);w.H=polls(w.G);w.one=alone(w.H);w.all=together(w.H);return w})()),WF=()=>ST.wf||(ST.wf=(()=>{const w=wood(W1,DA);w.q=tri(w.G);return w})()),BO=s=>ST['b'+s]||(ST['b'+s]=boost(s)),AD=()=>ST.ad||(ST.ad=ada(50)),FN=()=>ST.fn||(ST.fn=(()=>{const f=fans();f.a=legs(tri(f.G),NB);f.b=legs(tri(f.w.G),NB);return f})());
+const DEF={n:100,mode:0,b:0,R:15,step:.3,A:20,x:205,y:45,ask:0,i:-1,p:.6,c:0,seed:1,kind:'line',row:0},cfg={...DEF},SN=PG.SP,HC=PG.COL.map(c=>'#'+c.toString(16).padStart(6,'0'));let Q=null;
+const isVote=()=>[0,2,4].some(X.is),isBoost=()=>X.is(5)||X.is('over'),isTab=()=>isVote()||X.is(1)||isBoost()||X.is(6)||X.is('line'),WHO=[133,89,232,326,302];
+function recalc(){
+  Q={};if(isVote()){const w=FO(cfg.mode);Q.v=w.T.map(t=>most(t[drop(t,[cfg.y,0,cfg.x,0])].v));Q.n=[0,0,0];for(let b=0;b<cfg.n;b++)Q.n[Q.v[b]]++;Q.s=most(Q.n);Q.t=tally(w.H,cfg.n);if(cfg.ask)Q.w=near(w)}
+  if(X.is(1)){const w=FO(0),b=cfg.b;Q.c=ALL.map(()=>0);w.I[b].forEach(i=>Q.c[i]++);Q.out=ALL.filter(i=>!Q.c[i]);Q.bad=Q.out.filter(i=>w.H[b][i]!==SP[i])}
+  if(X.is(3)){const w=WF();Q.i=cfg.i<0?WHO[0]:cfg.i;Q.g=[];w.G.forEach((g,b)=>{if(g[Q.i])Q.g.push([b,g[Q.i][0]])});Q.g=Q.g.slice(0,cfg.n);Q.m=PG.mean(Q.g.map(v=>v[1]));if(cfg.i<0)Q.l=legs(w.q,cfg.n);else{const h=PG.mean(Q.g.map(v=>(v[1]-BM[Q.i])**2)),a=(Q.m-BM[Q.i])**2;Q.l=[h,a,Math.max(0,h-a)].map(Math.sqrt)}}      // 只看一只：就拿请来的这几棵算
+  if(isBoost()){const o=BO(cfg.step).go(cfg.R);Q.o=o;Q.e=o.E[cfg.R]}
+  if(X.is(6)){const o=AD();Q.o=o;Q.w=o.K[cfg.A];Q.f=ALL.map(i=>total(o.O,cfg.A,V[i]));Q.bad=ALL.filter(i=>cfg.A&&Q.f[i]>0!==Y2[i]>0)}
+  if(X.is('jury')){const r=NV.rng(cfg.seed),lead=r()<cfg.p;Q.a=[lead];Q.cp=[false];for(let k=0;k<NB;k++){const c=r()<cfg.c,o=r()<cfg.p;Q.cp.push(c);Q.a.push(c?lead:o)}Q.yes=Q.a.filter(Boolean).length}
+}
+// 谁在替新来的说话：每棵树里和它同一片叶子的，平分这一票
+function near(w){const s=ALL.map(()=>0);for(let b=0;b<cfg.n;b++){const J=w.T[b][drop(w.T[b],[cfg.y,0,cfg.x,0])].J;J.forEach(i=>s[i]+=1/J.length/cfg.n)}return s}
+const looB=R=>{const k=ROUNDS.indexOf(R);return k<0?null:LOB[cfg.step][k]},kg=v=>PG.th(v)+' 克',sayN=n=>[0,1,2].filter(s=>n[s]).map(s=>`<b style="color:${HC[s]}">${SN[s]} ${n[s]}</b>`).join('，'),errN=()=>cfg.n===NB?FO(cfg.mode).all:CUR[cfg.mode][NS.indexOf(cfg.n)],nz=v=>Number.isInteger(v)?String(v):fmt(v,1);
+
+/* ---------- 步骤 ---------- */
+const STEPS=[
+{t:'全程总览',on:['tab','peng','map','st','bd','new','poll'],ax:'a',cfg:{},code:['load','dice','cut','grow','vote'],cam:()=>PG.fit(X.S,[B.t,B.st],DT),
+ d:'第9层的树有个老毛病：换一批企鹅，就长成另一个样。这一层不去治它，反过来用它：给每棵树发一份不一样的企鹅，种一百棵。看台上一块小石板，就是一棵树的答卷。来了一只新的，一百棵树各投一票，票多的算数。毛病各不相同，互相抵掉，剩下的是大家都同意的。这叫并着来。后半程换个排法，一棵接一棵，后一棵专门去补前面剩下的差，这叫串着来。',
+ f:()=>[{say:`${cfg.n} 棵树投票：${sayN(Q.n)}`},{say:`判成<b style="color:${HC[Q.s]}">${SN[Q.s]}</b>`}],
+ fw:'很多个不怎么样的，凑成一个好的。到了第13层，很多个小零件还会拼成一张大图。'},
+{t:'每棵树，发一份不一样的企鹅',on:['tab','peng','map','st','bd'],ax:'a',cfg:{},code:['load','dice','boot'],own:'boot',cam:()=>PG.fit(X.S,[B.t,B.st],DT),
+ d:'342 只企鹅写成 342 张签。抓一张，记下来，放回去，再抓，一共抓 342 次。有的被抓到两三次，个头变大；有的一次也没轮到，变灰。一次也没轮到的机会是 36.7%，一份里平均有 126 只。轮到的拿去种树，一直切到底，不剪。没轮到的正好拿来考它，不用另外留考卷。',
+ f:()=>['\\left(1-\\tfrac{1}{342}\\right)^{342} \\approx 0.367',{say:`第 ${cfg.b+1} 份：<b>${Q.out.length}</b> 只没轮到，拿来考这棵树，错 <b>${Q.bad.length}</b> 只`}],
+ fw:'平均下来，每只企鹅有 37 棵树没学过它。后面说“没学过的”，就是只听这些树的，是第2层轮流留一份的省事版。'},
+{t:'一百棵树投票',on:()=>['tab','peng','map','st','bd','new','poll',...(cfg.ask?['rope']:[])],ax:'a',cfg:{},play:['n',NS,.32],code:['load','dice','cut','grow','vote'],own:'ask',inset:'n',cam:()=>PG.fit(X.S,[B.t,B.st],DT,TALL?{t:.3}:{l:.28}),
+ d:'拖着新来的走走，看台上的牌子跟着翻：牌子什么颜色，那棵树就投给了谁。石板上每个地方都这样投一遍，就是脚下这张地图。平的地方，大家说法一致；鼓起来的地方，吵得厉害：有的在两种企鹅的交界上，有的像右下角那一大块，一只企鹅也没去过，各猜各的。一棵树的地图全是直角，一百棵叠起来，边界就圆了。让没学过的来考，342 只里，一棵树错 22 只，一百棵投票错 18 只。',
+ f:()=>[{say:`${cfg.n} 棵树投票：${sayN(Q.n)}，判成<b style="color:${HC[Q.s]}">${SN[Q.s]}</b>`},{say:`没学过的来考，342 只里错 <b>${nz(errN())}</b> 只；一棵树错 <b>${fmt(FO(cfg.mode).one,0)}</b> 只`}],
+ fw:'票数就是分，第6层那道门又用得上了：几成票才算帽带，由你定。'},
+{t:'为什么管用：勾三股四弦五',on:()=>TALL?['why']:['st','bd','why'],ax:'',cfg:{},play:['n',NS,.4],code:['load2','dice','cut','grow','tri'],own:'who',cam:()=>PG.fit(X.S,TALL?[B.why]:[B.st,B.why],DT),
+ d:'换成猜体重，更好算账。先看一只阿德利，真的 3,425 克。没学过它的 41 棵树各猜各的，从 2,900 猜到 3,950 都有；取个平均，高的低的抵掉了，3,451 克，就差一点点。342 只全算上：单棵离真的，一般差 500 克；单棵离大家的平均，一般差 300 克，这叫分歧；平均离真的，只差 400 克。正好是勾三股四弦五，三块方砖一分不差。分歧不是坏事：斜边不动，分歧那条边越长，剩下的就越短。可是抵到这里也就到头了，剩下的 400 克是大家一起犯的错，再种一万棵也抵不掉。',
+ f:()=>['\\text{单棵}^2 = \\text{平均以后}^2 + \\text{分歧}^2',{say:`${cfg.i<0?'342 只':'这一只'}：<b>${fmt(Q.l[0]**2/1e4,1)}</b> 块 = <b>${fmt(Q.l[1]**2/1e4,1)}</b> 块 + <b>${fmt(Q.l[2]**2/1e4,1)}</b> 块，一块砖是 100 克见方`},{say:`单棵一般差 <b>${fmt(Q.l[0],0)}</b> 克，${cfg.i<0?cfg.n:Q.g.length} 棵平均以后差 <b>${fmt(Q.l[1],0)}</b> 克`}],
+ fw:'又是这个直角三角形：第1层的影子是它，第11层挑方向还是它。'},
+{t:'故意不给全，反而更准',on:['tab','peng','map','st','bd','new','poll'],ax:'a',cfg:{mode:1},code:['pick','vote'],own:'mode',inset:'n',cam:()=>PG.fit(X.S,[B.t,B.st],DT,TALL?{t:.3}:{l:.28}),
+ d:'想让分歧再大一点，还有一招：每切一刀，只许看随便挑的一个尺寸，鳍长还是嘴长，抽到哪个算哪个。单棵变笨了一点，342 只里错 23 只；可是彼此更不像，随便两棵，石板上说法不一样的地方从 12% 涨到 15%，投票反而只错 15 只。这就是随机森林。要紧的是每一刀都重新抽。要是整棵树只给一个尺寸，每棵都瞎了一只眼，投票错 68 只。',
+ f:()=>[{say:`${MN[cfg.mode]}：单棵错 <b>${fmt(FO(cfg.mode).one,0)}</b> 只，一百棵投票错 <b>${FO(cfg.mode).all}</b> 只`},{say:`随便两棵，<b>${QU[cfg.mode]}%</b> 的地方说法不一样`},{say:`这里：${sayN(Q.n)}`}],
+ fw:'四个尺寸全拿出来这样种，342 只里只错 8 只。训练神经网络时，也会随便关掉一部分零件，道理一样。'},
+{t:'换个排法：一棵接一棵',on:['tab','peng','map','st','bd','stilt'],ax:'c',cfg:{},play:['R',[0,1,2,3,4,5,6,8,10,12,15],.6],code:['load3','cut','boost'],own:'round',inset:'r',cam:()=>PG.fit(X.S,[B.t,B.st],DT,TALL?{t:.3}:{l:.28}),
+ d:'并着来，各干各的。串着来，后一棵专门补前面剩下的。先都猜平均，4,202 克；每只企鹅脚下踩着高跷，高跷多高，就是还差多少，蓝的猜轻了，橙的猜重了。第一棵小树只切三刀，它猜的不是体重，是每根高跷有多高；照它说的补上三成，高跷就矮一截。再种一棵，专补剩下的。种到第 15 棵，没学过的差 355 克，比一百棵并着的 367 克还准一点，每棵才切三刀。',
+ f:()=>['y \\leftarrow y - F(x)',{say:cfg.R?`种了 <b>${cfg.R}</b> 棵，学过的还差 <b>${fmt(rms(Q.e),0)}</b> 克${looB(cfg.R)?`，没学过的差 <b>${fmt(looB(cfg.R),0)}</b> 克`:''}`:`都猜平均 ${kg(Q.o.m)}，一般差 <b>${fmt(rms(Q.e),0)}</b> 克`}],
+ fw:'这叫梯度提升。只补前面剩下的差，深度网络里也有一样的结构，叫残差连接，另一门课《从 y = kx + b 到 Transformer》里有。'},
+{t:'盯着错的补',on:['tab','peng','map','st','bd','knife'],ax:'a',cfg:{},play:['A',[1,2,3,4,5,6,8,10,12,14,17,20],.75],code:['load','ada'],own:'ada',inset:'a',cam:()=>PG.fit(X.S,[B.t,B.st],DT,TALL?{t:.3}:{l:.28}),
+ d:'认品种也能串着来：是帽带，还是别的。这回每棵树只许切一刀，单拿出来都不怎么样，第一棵就错 59 只。判错的说话变响，个头跟着变大，一直加到判错的和判对的，嗓门加起来一样大。这样一来，下一棵要是照抄上一棵，就和瞎猜没两样，只好去管那些判错的。每棵树自己说话多响，看它错得多少。排到第 20 棵，学过的只错 8 只，没学过的错 12 只。',
+ f:()=>['K_i \\leftarrow K_i\\,e^{\\pm a},\\quad a = \\tfrac{1}{2}\\ln\\tfrac{1-\\text{错}}{\\text{错}}',cfg.A?{say:(([e,j,t,s,a])=>`第 ${cfg.A} 棵：${j===2?'鳍长':'嘴长'}${s>0?'超过':'不到'} ${MM(t)} 的算帽带。照现在的嗓门算，错 <b>${fmt(e*100,0)}%</b>，说话 <b>${fmt(a,2)}</b> 份响`)(Q.o.O[cfg.A-1])}:{say:'还没种，每只说话一样响'},{say:`学过的错 <b>${Q.bad.length}</b> 只${cfg.A?`，没学过的错 <b>${LOA[cfg.A-1]}</b> 只`:''}`}],
+ fw:'这叫 AdaBoost。这样加嗓门，正好让第7层那条指数罚法降得最快。错得离谱的嗓门会越来越大，所以它最怕有人把标签记错。'},
+{t:'乱晃的并着，太笨的串着',on:['six'],ax:'',cfg:{},code:['load3','dice','cut','six'],own:'row',cam:()=>PG.fit(X.S,[B.six],DT),
+ d:'第2层见过两种毛病：太笨，全都偏到一边，叫偏差；乱晃，一批一个样，叫方差。切到底的树不笨，可是乱晃，一棵差 462 克；并着一百棵，晃的抵掉了，差 367 克；串着来没用，第一棵就把学过的全背了下来，后面没有什么可补。只切一刀的树不晃，可是太笨，一棵差 497 克；并着一百棵，还是一群笨的，差 456 克；串着一百棵，一点一点补上来，差 379 克。',
+ f:()=>[{say:`切到底：一棵 <b>462</b>，并着 <b>367</b>，串着 <b>462</b> 克`},{say:`只切一刀：一棵 <b>497</b>，并着 <b>456</b>，串着 <b>379</b> 克`}],
+ fw:'先看清是哪种毛病，再挑药。两种之外还有一份错，谁也治不了：手里这几个尺寸，本来就说不全。'}
+];
+const EXPS={
+jury:{t:'三个臭皮匠，什么时候赛过诸葛亮',no:1,step:2,on:['st','jury'],ax:'',code:['jury'],own:'jury',inset:'j',cfg:{},cam:()=>PG.fit(X.S,[B.st,B.jury],DT,TALL?{t:.3}:{l:.27}),
+ d:'101 只企鹅当评审，每只答对的机会是六成，各答各的，过半算数，整个评审团答对的机会就成了 98%。可是有两个条件。一是每只都得比瞎猜强：要是每只只有四成，人越多越糟，只剩 2%。二是得各答各的：要是一半的企鹅照抄头一只的答案，101 只就只剩头一只的水平，还是六成。',
+ f:()=>[{say:`这一回，<b>${Q.yes}</b> 只答对，${101-Q.yes} 只答错，评审团${Q.yes>50?'答对了':'答错了'}`},{say:`每只 ${fmt(cfg.p*100,0)}%${cfg.c?`，${fmt(cfg.c*100,0)}% 的照抄`:''}；101 只一起，答对的机会 <b>${fmt(jury(101,cfg.p,cfg.c)*100,1)}%</b>`}],
+ fw:'树也一样。发不一样的企鹅，每刀只给一个尺寸，都是为了不让它们互相抄。'},
+line:{t:'一百条直线取平均',no:2,step:3,on:['tab','peng','fan'],ax:'l',code:['load4','dice','cut','fan'],own:'kind',cfg:{},cam:()=>PG.fit(X.S,[B.t],PG.dir(.04,TALL?1.5:1.05,1)),
+ d:'同样的一百份企鹅，每份只画一条直线，用鳍长猜体重，再取平均。一条直线差 396 克，一百条平均下来差 395 克，等于白忙。因为直线本来就稳，换一批企鹅，画出来也差不多，没有分歧，就没有东西可抵。换成树：一棵差 429 克，分歧 151 克，平均以后差 402 克，这才看得出好处。',
+ f:()=>{const q=FN()[cfg.kind==='line'?'a':'b'];return [{say:`${cfg.kind==='line'?'直线':'树'}：单个差 <b>${fmt(q[0],0)}</b> 克，分歧 <b>${fmt(q[2],0)}</b> 克，平均以后差 <b>${fmt(q[1],0)}</b> 克`}]},
+ fw:'越不稳的，越值得种一百棵。第8层问最近的几只，也稳得很，取平均同样没什么用。'},
+over:{t:'串着来，会补过头',no:3,step:5,on:['tab','peng','map','st','bd','stilt'],ax:'c',code:['load3','cut','boost'],own:'step',inset:'r',cfg:{R:1000},play:['R',[1,3,6,10,15,30,70,140,300,600,1000],.5],cam:()=>PG.fit(X.S,[B.t,B.st],DT,TALL?{t:.3}:{l:.28}),
+ d:'并着种，多种没有坏处，顶多白费力气。串着补不一样：补到一千棵，学过的只差 115 克，没学过的反而从 355 克涨到 420 克，后来的树净在给怪企鹅单独修台子。每次补多少也要紧。一步补满，第 6 棵就到头了，最好也差 389 克；一步只补一成，慢是慢，补到 70 棵，差 355 克，过头也过得慢。',
+ f:()=>[{say:`一步补 <b>${fmt(cfg.step*10,0)}</b> 成，种了 <b>${PG.th(cfg.R)}</b> 棵`},{say:`学过的差 <b>${fmt(rms(Q.e),0)}</b> 克${looB(cfg.R)?`，没学过的差 <b>${fmt(looB(cfg.R),0)}</b> 克`:''}`}],
+ fw:'第2层的次数、第3层的 λ、第9层的刀数，这里是补几棵：都要留一份来考，才知道停在哪。'}
+};
+const MN=['两个尺寸都看','每一刀随便给一个','整棵树只给一个'],QU=['12.0','15.2','41.4'],MM=v=>fmt(v,Number.isInteger(+v.toFixed(2)*10)?1:2);
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),step=fmt(cfg.step,1).replace('.0','');
+  const load=(cols,say,kind)=>{add('imp','import numpy as np');const k=kind||'load';add(k,"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add(k,"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str); d = d[d[:, 5] != 'NA']",'# 342 只');add(k,`X = d[:, ${cols}].astype(float)`,say)};
+  const dice=()=>{add('sec','');add('dice','def 骰子(s):','# 和页面上同一串随机数');add('dice','    while True:');add('dice','        s = s + 0x6D2B79F5 & 0xffffffff; t = (s ^ s >> 15) * (1 | s) & 0xffffffff');add('dice','        t = t + ((t ^ t >> 7) * (61 | t) & 0xffffffff) & 0xffffffff ^ t; yield (t ^ t >> 14) / 2 ** 32')};
+  const cutter=()=>{add('sec','');add('cut','def 找刀(x, Y):','# 切在哪最好：两边各猜自己的平均');add('cut',"    o = np.argsort(x, kind='stable'); x, c = x[o], np.cumsum(Y[o], 0); n = np.arange(1, len(x))[:, None]");add('cut','    if x[0] == x[-1]: return -1, 0','# 都一样，切不动');add('cut','    g = (c[:-1] ** 2 / n + (c[-1] - c[:-1]) ** 2 / (len(x) - n)).sum(1); g[x[1:] == x[:-1]] = -1');add('cut','    k = g.argmax(); return g[k], (x[k] + x[k + 1]) / 2')};
+  const grow=mode=>{                                               // mode：0 每个尺寸都看，1 每一刀随便给一个，2 整棵树只给一个
+    add('grow','def 长(i):','# 一直切到底：(哪个尺寸, 切在哪, 左枝, 右枝)，叶子记平均');add('grow','    if (Y[i] == Y[i[0]]).all(): return Y[i].mean(0)');
+    if(mode===1){add('pick','    a = int(next(r) * 2)','# 这一刀只许看哪个尺寸，随便抽');add('pick','    for j in (a, 1 - a):','# 抽到的切不动，才看另一个')}
+    else if(mode===2)add('pick','    for j in (只看,):');else add('grow','    for j in sorted((0, 1), key=lambda j: -找刀(X[i, j], Y[i])[0]):','# 两个尺寸都试，好的在前');
+    add('grow','        g, t = 找刀(X[i, j], Y[i]); m = X[i, j] <= t');add('grow','        if g >= 0: return j, t, 长(i[m]), 长(i[~m])');add('grow','    return Y[i].mean(0)');
+    add('grow','def 问(树, x):','# 顺着树走到叶子');add('grow','    while len(树) == 4: 树 = 树[2] if x[树[0]] <= 树[1] else 树[3]');add('grow','    return 树')};
+  const draw=b=>`i = np.sort([int(next(r) * 342) for _ in range(342)])`;
+  if(X.is(1)){
+    load('[4, 2]','# 鳍长、嘴长');dice();add('sec','');add('boot',`r = 骰子(${5000+cfg.b}); ${draw()}`,'# 放回去再抽，抽 342 次');add('boot','次 = np.bincount(i, minlength=342)');add('boot','print((次 == 0).sum(), 次.max())',`# 一次没轮到的几只，最多的被抽到几次 → ${Q.out.length}, ${Math.max(...Q.c)}`,1);add('boot','print((1 - 1 / 342) ** 342)',`# 每只一次也没轮到的机会 → ${fmt((1-1/N)**N,4)}`,1);return O;
+  }
+  if(isVote()){
+    load('[4, 2]','# 鳍长、嘴长');add('load','种 = np.unique(d[:, 0], return_inverse=True)[1]; Y = np.eye(3)[种]','# 猜三个 0 和 1');dice();cutter();grow(cfg.mode);add('sec','');
+    add('vote','票, 来 = np.zeros((342, 3)), np.zeros(3, int)','# 考试的票；投给新来的票');add('vote',`for b in range(${cfg.n}):`,'# 每棵树发一份不一样的企鹅');add('vote',`    r = 骰子(5000 + b); ${draw()}`);if(cfg.mode===2)add('pick','    只看 = int(next(r) * 2)','# 整棵树只给一个尺寸');add('vote',`    树 = 长(i); 来[问(树, [${cfg.x}, ${cfg.y}]).argmax()] += 1`);
+    add('vote','    for q in np.setdiff1d(np.arange(342), i): 票[q, 问(树, X[q]).argmax()] += 1','# 没学过的来考它');add('vote','print(来)',`# 新来的，三种各几票 → ${Q.n.join(', ')}`,1);const k=Q.t.filter(v=>v[0]+v[1]+v[2]).length,e=Q.t.reduce((s,v,i)=>s+(v[0]+v[1]+v[2]>0&&most(v)!==SP[i]),0);add('vote','有 = 票.sum(1) > 0; print(有.sum(), (票.argmax(1) != 种)[有].sum())',`# 考了几只，错几只 → ${k}, ${e}`,1);return O;
+  }
+  if(X.is(3)){
+    load('[4, 2]','# 鳍长、嘴长','load2');add('load2','Y = d[:, [5]].astype(float)','# 猜体重');dice();cutter();grow(0);add('sec','');add('tri','猜 = np.full((100, 342), np.nan)','# 没学过它的树，各猜多少');add('tri','for b in range(100):');add('tri',`    r = 骰子(5000 + b); ${draw()}; 树 = 长(i)`);add('tri','    for q in np.setdiff1d(np.arange(342), i): 猜[b, q] = 问(树, X[q])[0]');
+    if(cfg.i>=0){add('tri',`g = 猜[:, ${Q.i}]; g = g[~np.isnan(g)][:${cfg.n}]; 真 = Y[${Q.i}, 0]`,'# 只看挑出来的这一只');add('tri','print(((g - 真) ** 2).mean())',`# 单棵² → ${fmt(Q.l[0]**2,0)}`,1);add('tri','print((g.mean() - 真) ** 2)',`# ${Q.g.length} 棵平均以后² → ${fmt(Q.l[1]**2,0)}`,1);add('tri','print(g.var())',`# 分歧²，加上面那行，正好 → ${fmt(Q.l[2]**2,0)}`,1);return O}
+    add('tri','差开 = np.nanvar(猜, 0, ddof=1)','# 离大家的平均差多少，先平方');add('tri','剩下 = (np.nanmean(猜, 0) - Y[:, 0]) ** 2 - 差开 / (~np.isnan(猜)).sum(0)','# 无数棵平均以后，还差多少');add('tri','print((剩下 + 差开).mean())',`# 单棵² → ${fmt(Q.l[0]**2,0)}`,1);add('tri',`print((剩下 + 差开 / ${cfg.n}).mean())`,`# ${cfg.n} 棵平均以后² → ${fmt(Q.l[1]**2,0)}`,1);add('tri',`print((差开 * (1 - 1 / ${cfg.n})).mean())`,`# 分歧²，加上面那行，正好 → ${fmt(Q.l[2]**2,0)}`,1);return O;
+  }
+  if(isBoost()){
+    load('[4, 3]','# 鳍长、嘴厚','load3');add('load3','y = d[:, 5].astype(float)','# 体重');cutter();add('boost','def 挑(i):','# 这一块里最省的一刀：省多少、哪个尺寸、切在哪');add('boost','    (g, t), j = max((找刀(X[i, j], 差[i, None]), j) for j in (0, 1))');add('boost','    return g - 差[i].sum() ** 2 / len(i), j, t');add('sec','');add('boost','F = np.full(342, y.mean())','# 先都猜平均');add('boost',`for _ in range(${cfg.R}):`,'# 一棵接一棵');add('boost','    差 = y - F; 块 = [np.arange(342)]','# 这一棵要学的，是还差多少');add('boost','    for _ in range(3):','# 小树，只切三刀，每次切最划算的那块');add('boost','        q = max(range(len(块)), key=lambda q: 挑(块[q])[0]); i = 块.pop(q); _, j, t = 挑(i)');add('boost','        块 += [i[X[i, j] <= t], i[X[i, j] > t]]');
+    add('boost',`    for i in 块: F[i] += ${step} * 差[i].mean()`,`# 照它说的，补${step==='1'?'满':['','一','两','三'][Math.round(cfg.step*10)]+'成'}`);add('boost','print(np.sqrt(((y - F) ** 2).mean()))',`# 学过的，一般还差几克 → ${fmt(rms(Q.e),1)}`,1);return O;
+  }
+  if(X.is(6)){
+    load('[4, 2]','# 鳍长、嘴长');add('load',"y = np.where(d[:, 0] == 'Chinstrap', 1, -1)",'# 帽带，还是别的');add('sec','');add('ada','中间 = lambda x: (np.unique(x)[1:] + np.unique(x)[:-1]) / 2','# 每两只中间，都能切一刀');add('ada','刀 = [(j, t, s) for j in (0, 1) for t in 中间(X[:, j]) for s in (1, -1)]','# s：哪一边算帽带');add('ada','猜 = np.array([s * np.where(X[:, j] > t, 1, -1) for j, t, s in 刀])','# 每一种切法，把每只判成什么');add('ada','K = np.ones(342) / 342; F = np.zeros(342)','# 一开始，每只说话一样响');add('ada',`for _ in range(${cfg.A}):`);add('ada','    错 = (猜 != y) @ K; q = np.round(错, 12).argmin()','# 照现在的嗓门，挑错得最少的一刀');add('ada','    a = np.log((1 - 错[q]) / 错[q]) / 2; F += a * 猜[q]','# 错得越少，说话越响');add('ada','    K = K * np.exp(-a * y * 猜[q]); K = K / K.sum()','# 判错的加大，判对的减小');
+    add('ada','print(((F > 0) != (y > 0)).sum())',`# 学过的错几只 → ${ALL.filter(i=>Q.f[i]>0!==Y2[i]>0).length}`,1);if(cfg.A)add('ada','print(刀[q][1], 错[q], a)',`# 最后一刀切在哪、错多少、说话多响 → ${MM(Q.o.O[cfg.A-1][2])}, ${fmt(Q.o.O[cfg.A-1][0],3)}, ${fmt(Q.o.O[cfg.A-1][4],3)}`,1);return O;
+  }
+  if(X.is(7)){
+    const deep=!cfg.row;load('[4, 3]','# 鳍长、嘴厚','load3');add('load3','Y = d[:, [5]].astype(float)','# 猜体重');dice();cutter();if(deep)grow(0);else{add('grow','def 长(i):','# 只切一刀');add('grow','    (g, t), j = max((找刀(X[i, j], Y[i]), j) for j in (0, 1)); m = X[i, j] <= t');add('grow','    return j, t, Y[i[m]].mean(0), Y[i[~m]].mean(0)');add('grow','def 问(树, x): return 树[2] if x[树[0]] <= 树[1] else 树[3]')}
+    add('sec','');add('six','猜 = np.full((100, 342), np.nan)','# 并着种一百棵，没学过它的树各猜多少');add('six','for b in range(100):');add('six',`    r = 骰子(5000 + b); ${draw()}; 树 = 长(i)`);add('six','    for q in np.setdiff1d(np.arange(342), i): 猜[b, q] = 问(树, X[q])[0]');add('six','差开 = np.nanvar(猜, 0, ddof=1); 剩下 = (np.nanmean(猜, 0) - Y[:, 0]) ** 2 - 差开 / (~np.isnan(猜)).sum(0)');add('six','print(np.sqrt((剩下 + 差开 / 100).mean()))',`# 一百棵平均以后，差几克 → ${deep?'366.8':'455.5'}`,1);return O;
+  }
+  if(X.is('jury')){
+    add('jury','from math import comb');add('jury',`p, 抄 = ${cfg.p}, ${cfg.c}`,'# 每只答对的机会；有几成照抄头一只');add('jury','def 够(q, k):','# 另外 100 只，每只答对的机会是 q，至少 k 只答对');add('jury','    return sum(comb(100, i) * q ** i * (1 - q) ** (100 - i) for i in range(k, 101))');add('jury','print(p * 够(抄 + (1 - 抄) * p, 50) + (1 - p) * 够((1 - 抄) * p, 51))',`# 头一只答对，加上头一只答错 → ${fmt(jury(101,cfg.p,cfg.c),4)}`,1);return O;
+  }
+  const li=cfg.kind==='line',q=FN()[li?'a':'b'];load('4','# 只用鳍长','load4');add('load4','y = d[:, 5].astype(float)','# 体重');dice();if(!li){cutter();add('grow','def 长(i):','# 切到底的树，只看鳍长');add('grow','    if (y[i] == y[i[0]]).all(): return y[i].mean()');add('grow','    g, t = 找刀(X[i], y[i, None]); m = X[i] <= t; return (t, 长(i[m]), 长(i[~m])) if g >= 0 else y[i].mean()');add('grow','def 问(树, x):');add('grow','    while type(树) is tuple: 树 = 树[1] if x <= 树[0] else 树[2]');add('grow','    return 树')}
+  add('sec','');add('fan','猜 = np.full((100, 342), np.nan)','# 没学过的，各猜多少');add('fan','for b in range(100):');add('fan',`    r = 骰子(5000 + b); ${draw()}`);add('fan','    o = np.setdiff1d(np.arange(342), i)','# 没抽到的');if(li){add('fan','    Φ = np.column_stack([np.ones(342), X[i]]); w = np.linalg.solve(Φ.T @ Φ, Φ.T @ y[i])','# 画一条直线');add('fan','    猜[b, o] = w[0] + w[1] * X[o]')}else add('fan','    树 = 长(i); 猜[b, o] = [问(树, x) for x in X[o]]');
+  add('fan','差开 = np.nanvar(猜, 0, ddof=1); 剩下 = (np.nanmean(猜, 0) - y) ** 2 - 差开 / (~np.isnan(猜)).sum(0)');add('fan','print(np.sqrt((剩下 + 差开).mean()))',`# 单个差几克 → ${fmt(q[0],1)}`,1);add('fan','print(np.sqrt((剩下 + 差开 / 100).mean()))',`# 一百个平均以后，差几克 → ${fmt(q[1],1)}`,1);return O;
+}
+const two=()=>isBoost()?{line:1,on:['y'],note1:'y 换成 y - F(x)，还差多少就学多少；每块台子里还是解一次平均',note2:''}:X.is(6)?{line:3,on:['K','似然','分母'],note1:'K 是每只说话多响，判错的加大，判对的减小',note2:'加嗓门也是这个模样：K = K * 判错没有; K = K / K.sum()'}:X.is('jury')?{line:3,on:[],note1:'',note2:''}:X.is('line')&&cfg.kind==='line'?{line:1,on:[],note1:'一百份企鹅，每份解一次，再取平均',note2:''}:{line:1,on:['Φ','K'],note1:'Φ 只剩一列 1，解出来就是平均；K 是有几成的树把它俩分在同一片叶子里',note2:''};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`;
+const own={
+  boot:()=>`<div class="btns">${btn('next','再发一份',1)}${btn('all','一百份挨个看')}</div>`,
+  ask:()=>seg('看',[[0,'大家投票'],[1,'谁在替它说话']],cfg.ask,'ask'),
+  who:()=>`<div class="btns">${btn('one','换一只看',1)}${btn('sum','342 只全算上')}</div>`,
+  mode:()=>seg('许看',[[0,'两个都看'],[1,'每刀随便给一个'],[2,'整棵只给一个']],cfg.mode,'mode'),
+  round:()=>`<div class="btns">${btn('more','再种一棵',1)}${btn('less','少种一棵')}</div>`,ada:()=>`<div class="btns">${btn('moreA','再种一棵',1)}${btn('lessA','少种一棵')}</div>`,
+  row:()=>seg('代码算',[[0,'切到底'],[1,'只切一刀']],cfg.row,'row'),
+  jury:()=>seg('每只答对',[[.4,'四成'],[.51,'五成一'],[.6,'六成'],[.8,'八成']],cfg.p,'p')+seg('照抄',[[0,'没人抄'],[.2,'两成'],[.5,'一半']],cfg.c,'c')+`<div class="btns">${btn('again','再审一次',1)}</div>`,
+  kind:()=>seg('每份',[['line','画一条直线'],['tree','种一棵树']],cfg.kind,'kind'),step:()=>seg('一步补',[[.1,'一成'],[.3,'三成'],[1,'补满']],cfg.step,'step')
+};
+function status(){
+  if(X.is(1))return `<b>第 ${cfg.b+1} 份：${Q.out.length} 只没轮到。</b> 变大的被抽到两次以上；灰的没轮到，头上有红球的，这棵树认错了。`;if(isVote())return `<b>${cfg.n} 棵树投票，这里判成${SN[Q.s]}。</b> 地面越高，大家吵得越厉害。拖着新来的走走。`;if(X.is(3))return cfg.i<0?`<b>342 只全算上，${cfg.n} 棵平均。</b> 上面的球，是没学过这一只的树各猜多重。`:`<b>只看这一只：${cfg.n} 棵平均以后差 ${fmt(Q.l[1],0)} 克。</b>`;
+  if(isBoost())return `<b>种了 ${PG.th(cfg.R)} 棵，学过的还差 ${fmt(rms(Q.e),0)} 克。</b> 高跷多高，就是还差多少：蓝的猜轻了，橙的猜重了。`;if(X.is(6))return `<b>种了 ${cfg.A} 棵，学过的错 ${Q.bad.length} 只。</b> 个头是嗓门，绿线是刚切的一刀，紫的地面判成帽带。`;if(X.is(7))return '<b>地面多高，就猜多重。</b> 数字是没学过的一般差几克。';if(X.is('jury'))return `<b>${Q.yes} 只答对，${101-Q.yes} 只答错。</b> 绿的答对了，红的答错了${cfg.c?'；连着线的在照抄':''}。`;return `<b>一百份企鹅，一百${cfg.kind==='line'?'条直线':'棵树'}。</b> 绿的是取平均以后的。`;
+}
+function ui(){
+  const v=(id,t)=>$(id).textContent=t,vo=isVote(),bo=isBoost(),q=X.is('line')?FN()[cfg.kind==='line'?'a':'b']:null;$('#nV').textContent=vo?'判成':X.is(1)?'没轮到':X.is(3)?'平均以后':bo?'学过的':X.is(6)?'学过的':X.is('jury')?'答对的':X.is('line')?'平均以后':'—';
+  v('#rV',vo?`${SN[Q.s]} ${Q.n[Q.s]} 票`:X.is(1)?Q.out.length+' 只':X.is(3)?`差 ${fmt(Q.l[1],0)} 克`:bo?`差 ${fmt(rms(Q.e),0)} 克`:X.is(6)?`错 ${Q.bad.length} 只`:X.is('jury')?`${Q.yes} 只`:q?`差 ${fmt(q[1],0)} 克`:'—');
+  v('#rE',vo?`错 ${nz(errN())} 只`:X.is(1)?`错 ${Q.bad.length}/${Q.out.length}`:bo&&looB(cfg.R)?`差 ${fmt(looB(cfg.R),0)} 克`:X.is(6)&&cfg.A?`错 ${LOA[cfg.A-1]} 只`:X.is('jury')?fmt(jury(101,cfg.p,cfg.c)*100,1)+'%':'—');$('#nE').textContent=X.is('jury')?'过半的机会':'没学过的';
+  v('#rT',vo?`错 ${fmt(FO(cfg.mode).one,0)} 只`:X.is(3)?`差 ${fmt(Q.l[0],0)} 克`:q?`差 ${fmt(q[0],0)} 克`:X.is(6)&&cfg.A?`错 ${fmt(Q.o.O[cfg.A-1][0]*100,0)}%`:'—');v('#rN',vo?QU[cfg.mode]+'%':X.is(3)?`${fmt(Q.l[2],0)} 克`:q?`${fmt(q[2],0)} 克`:'—');
+  const nk=vo||X.is(3),sn=$('#sN');sn.max=NS.length-1;sn.value=NS.indexOf(cfg.n);sn.disabled=!nk;v('#vN',nk?cfg.n+' 棵':'—');const rk=bo||X.is(6),sr=$('#sR'),L=RL();sr.max=L.length-1;sr.value=Math.max(0,L.indexOf(X.is(6)?cfg.A:cfg.R));sr.disabled=!rk;v('#vR',rk?PG.th(X.is(6)?cfg.A:cfg.R)+' 棵':'—');
+  const sb=$('#sB');sb.value=cfg.b+1;sb.disabled=!X.is(1);v('#vB',X.is(1)?`第 ${cfg.b+1} 份`:'—');const sx=$('#sX'),sy=$('#sY');sx.value=cfg.x;sy.value=cfg.y;sx.disabled=sy.disabled=!vo;v('#vX',vo?cfg.x+' 毫米':'—');v('#vY',vo?cfg.y+' 毫米':'—');$('#status').innerHTML=status();
+}
+const RL=()=>X.is(6)?[...Array(51).keys()]:X.is('over')?[0,...ROUNDS]:[0,...ROUNDS.filter(r=>r<=100)];
+function inset(k,sv,tt){
+  const G='#00F2A9',B1='#7DD3FC',GR='#94A3B8',YE='#FDE68A';
+  if(k==='n'){const m=cfg.mode,j=NS.indexOf(cfg.n),two=m===2;tt.innerHTML='请几棵来投票，错几只'+(m===1&&!TALL?'（虚线两个都看）':'');PG.chart(sv,{h:118,log:1,x:[1,100],y:two?[60,100]:[12,24],xt:TALL?[1,3,11,[100,'100 棵']]:[1,3,11,31,[100,'100 棵']],yt:two?[60,80,100]:[12,16,20,24],grid:1,lines:two?[{p:NS.map((n,i)=>[n,CUR[2][i]]),c:B1,w:1.8}]:[...(m?[{p:NS.map((n,i)=>[n,CUR[0][i]]),c:GR,w:1.4,dash:'3 3'}]:[]),{p:NS.map((n,i)=>[n,CUR[m][i]]),c:B1,w:1.8}],vs:[{x:cfg.n,c:G}],dots:[{x:cfg.n,y:CUR[m][j],c:G,r:4}]})}
+  else if(k==='r'){const o=BO(cfg.step).go(X.is('over')?1000:100),mx=X.is('over')?1000:100,R1=ROUNDS.filter(r=>r<=mx);tt.innerHTML=TALL?'种几棵，一般差几克':X.is('over')?'种几棵，一般差几克（虚线是学过的）':'差几克：虚线学过的，黄线并着的';PG.chart(sv,{h:118,log:1,x:[1,mx],y:[100,700],xt:mx>100?(TALL?[1,10,[1000,'1,000 棵']]:[1,10,100,[1000,'1,000 棵']]):TALL?[1,5,15,[100,'100 棵']]:[1,5,15,40,[100,'100 棵']],yt:[200,400,600],grid:1,lines:[{p:R1.map(r=>[r,rms(o.E[r])]),c:GR,w:1.4,dash:'3 3'},{p:R1.map((r,i)=>[r,LOB[cfg.step][i]]),c:B1,w:1.8}],segs:X.is('over')?[]:[{x0:1,x1:mx,y:367,c:YE,w:1}],vs:cfg.R?[{x:cfg.R,c:G}]:[],dots:cfg.R&&looB(cfg.R)?[{x:cfg.R,y:looB(cfg.R),c:G,r:4}]:[]})}
+  else if(k==='a'){const F=ST.fa||(ST.fa=[...Array(50)].map((_,r)=>ALL.reduce((s,i)=>s+(total(AD().O,r+1,V[i])>0!==Y2[i]>0),0)));tt.innerHTML='种几棵，错几只'+(TALL?'':'（虚线是学过的）');PG.chart(sv,{h:118,x:[1,50],y:[0,70],xt:[1,10,20,35,[50,'50 棵']],yt:[0,30,60],grid:1,lines:[{p:F.map((v,r)=>[r+1,v]),c:GR,w:1.4,dash:'3 3'},{p:LOA.map((v,r)=>[r+1,v]),c:B1,w:1.8}],vs:cfg.A?[{x:cfg.A,c:G}]:[],dots:cfg.A?[{x:cfg.A,y:LOA[cfg.A-1],c:G,r:4}]:[]})}
+  else{const L=[];for(let n=1;n<=101;n+=2)L.push([n,jury(n,cfg.p,cfg.c)]);tt.innerHTML=TALL?'几只评审，答对的机会':'几只评审，答对的机会（黄线是一只）';PG.chart(sv,{h:118,x:[1,101],y:[0,1],xt:[1,25,50,75,[101,'101 只']],yt:[[0,'0'],[.5,'50%'],[1,'100%']],grid:1,segs:[{x0:1,x1:101,y:cfg.p,c:YE,w:1}],lines:[{p:L,c:B1,w:1.8}],dots:[{x:101,y:jury(101,cfg.p,cfg.c),c:G,r:4}]})}
+}
+
+/* ---------- 3D ---------- */
+const TALL=PG.tall(),DT=PG.dir(.04,TALL?1.5:.8,1),E={},MINT=0x00F2A9,RED=0xF43F5E,ICE=0xF0F9FF,STONE=0x2B3650,BLU=0x38BDF8,ORA=0xF97316,YEL=0xFDE68A,TW=TALL?9:10.5,TD=6.2,NX=72,NZ=45,NC=NX*NZ,TX=24,TZ=15,HB=.95,SK=TALL?1/1500:1/1300;      // 地面 72 × 45 小块；看台上一块小石板 24 × 15 点
+const AX={a:[{k:2,name:'鳍长',unit:'毫米',lo:169,hi:234,step:10},{k:0,name:'嘴长',unit:'毫米',lo:31,hi:60.5,step:5,pad:TALL?.95:0}],c:[{k:2,name:'鳍长',unit:'毫米',lo:169,hi:234,step:10},{k:1,name:'嘴厚',unit:'毫米',lo:12.4,hi:22,step:2,pad:TALL?.95:0}],l:[{k:2,name:'鳍长',unit:'毫米',lo:169,hi:234,step:10},{k:3,name:'体重',unit:'克',lo:2500,hi:6500,step:1000,div:1000,big:'公斤',pad:TALL?.95:0}]};
+// 看台：宽屏 5 排 20 个，围着石板站成弧形；窄屏 10 × 10 平铺。每个座位：小石板的中心、往右、往上、朝外的方向，座位顶上站人的地方
+const BW=TALL?.92:.62,BH=TALL?.5:.37,SEAT=[...Array(NB)].map((_,b)=>{
+  if(TALL){const r=Math.floor(b/10),c=b%10,p=V3((c-4.5)*1.02,.1,-TD/2-1.35-r*.6);return {p,rt:V3(1,0,0),up:V3(0,.16,-.987),nm:V3(0,.987,.16),top:p.clone(),h:0,yaw:0}}
+  const r=Math.floor(b/20),c=b%20,a=(c-9.5)*.0462,R=15+r*.56,zc=15-TD/2-1.7,h=.62+r*.46,y=V3(0,1,0),t=.6,g=v=>v.applyAxisAngle(y,-a),top=V3(R*Math.sin(a),h,zc-R*Math.cos(a)),up=g(V3(0,Math.cos(t),-Math.sin(t))),nm=g(V3(0,Math.sin(t),Math.cos(t)));return {p:top.clone().addScaledVector(up,BH/2+.03),rt:g(V3(1,0,0)),up,nm,top,h,yaw:-a}});
+const LX=SEAT[99].p.x+BW/2+.1,US=TALL?.62:.56,WX=TALL?0:3.85,WZ=TALL?1.2:.75,RX=TALL?-4.1:-7.1,RW=TALL?8.2:6.8,RZ=TALL?-3.4:1.1,SIX=[0,1].flatMap(r=>[0,1,2].map(c=>({x:(c-1)*(TALL?3.15:4.75),z:(r?1:-1)*(TALL?2.45:2.35)+.2}))),SW=TALL?2.8:4.2,SD=TALL?2.7:2.4;
+const B={t:PG.b3(-TW/2-(TALL?2.3:1.4),TW/2+.25,-.4,TALL?.9:1.3,-TD/2,TD/2+(TALL?2.4:2.15)),st:TALL?PG.b3(-LX,LX,0,.3,SEAT[99].p.z-.4,SEAT[0].p.z+.3):PG.b3(-LX,LX,0,2.85,SEAT[90].p.z,SEAT[80].p.z),why:TALL?PG.b3(-4.6,4.6,0,.5,RZ-1.9,WZ+4.4):PG.b3(RX-.3,WX+3.4,0,1.2,-2.7,WZ+3.6),jury:PG.b3(-5,5,0,1,-2.6,TALL?1.6:1.2),six:PG.b3(SIX[0].x-SW/2-(TALL?.2:.3),SIX[2].x+SW/2+.3,-.2,TALL?1.9:2,SIX[0].z-SD/2,SIX[3].z+SD/2+.9)};
+const up=g=>{const q=X.S.group(g);return q.vis&&NV.clock()>=q.at},c0=new THREE.Color(),c1=new THREE.Color(),mix=(a,b,t)=>c0.set(a).lerp(c1.set(b),t).getHex(),wcol=m=>mix(0x24466B,0xEAF6FF,clamp((m-3300)/2300,0,1)),gcol=m=>mix(0x4C8FD6,0xF4FAFF,clamp((m-3000)/2700,0,1)),hw=m=>.1+clamp(m-2900,0,3400)/2600*(TALL?1.3:1.08),dcol=v=>v>=0?mix(0x142036,BLU,Math.sqrt(clamp(v,0,1))):mix(0x142036,ORA,Math.sqrt(clamp(-v,0,1)));
+const mess=n=>{const s=n[0]+n[1]+n[2];let h=0;for(let k=0;k<3;k++)if(n[k])h-=n[k]/s*Math.log2(n[k]/s);return h},home=i=>E.T.at(V[i][E.T.ax.k],V[i][E.T.az.k]),cell=i=>{const [a,b]=AX[E.ax];return clamp(Math.floor((V[i][b.k]-b.lo)/(b.hi-b.lo)*NZ),0,NZ-1)*NX+clamp(Math.floor((V[i][a.k]-a.lo)/(a.hi-a.lo)*NX),0,NX-1)};
+// 把一棵树的答案涂满石板：顺着刀口一块一块填
+function raster(T,ax,out,f){const [a,b]=AX[ax],w=(a.hi-a.lo)/NX,h=(b.hi-b.lo)/NZ,go=(i,x0,x1,z0,z1)=>{if(x0>=x1||z0>=z1)return;const t=T[i];if(t.k[0]<0){const v=f(t);for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++)out[z*NX+x]=v;return}if(t.j===a.k){const c=clamp(Math.floor((t.t-a.lo)/w+.5),x0,x1);go(t.k[0],x0,c,z0,z1);go(t.k[1],c,x1,z0,z1)}else{const c=clamp(Math.floor((t.t-b.lo)/h+.5),z0,z1);go(t.k[0],x0,x1,z0,c);go(t.k[1],x0,x1,c,z1)}};go(0,0,NX,0,NZ);return out}
+const maps=(w,ax,f)=>w.M||(w.M=w.T.map(T=>raster(T,ax,new Float32Array(NC),f))),top3=t=>most(t.v),val=t=>t.v[0];
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-7.5:-2.4,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  E.ax='a';E.T=PG.table(S,{group:'tab',w:TW,d:TD,ax:AX.a[0],az:AX.a[1]});const F=E.F=PG.flock(S,{group:'peng',data:D,size:.33});E.err=PG.balls(S,{group:'peng',n:200,r:.075,color:RED,glow:true});E.map=PG.field(S,{group:'map',table:E.T,nx:NX,nz:NZ,gap:1,speed:9});
+  // 看台：石头座位、牌子（一圈边是那棵树投给谁）、小石板上的地图
+  const iv=(g,m,grp)=>{const q=new THREE.InstancedMesh(g,m,NB);q.frustumCulled=false;for(let b=0;b<NB;b++)q.setColorAt(b,c0.set(STONE));S.add(grp,q);return q},M=new THREE.Matrix4(),R=new THREE.Matrix4();
+  if(!TALL){const q=iv(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),'st');SEAT.forEach((s,b)=>{q.setMatrixAt(b,M.makeRotationY(s.yaw).multiply(R.makeScale(.66+Math.floor(b/20)*.025,s.h,.55)).setPosition(s.top.x,s.h/2,s.top.z));q.setColorAt(b,c0.set((b+Math.floor(b/20))%2?0x46547A:0x3B4869))})}else MV.island(S,{group:'st',x:0,y:0,z:(SEAT[0].p.z+SEAT[99].p.z)/2,w:2*LX+.2,d:6.2});
+  E.fr=iv(new THREE.BoxGeometry(BW+.09,BH+.09,.04),new THREE.MeshBasicMaterial({color:0xffffff}),'bd');SEAT.forEach((s,b)=>E.fr.setMatrixAt(b,M.makeBasis(s.rt,s.up,s.nm).setPosition(s.p.clone().addScaledVector(s.nm,-.03))));
+  const pos=[],uv=[],ix=[];SEAT.forEach((s,b)=>{[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v])=>{const p=s.p.clone().addScaledVector(s.rt,u*BW/2).addScaledVector(s.up,v*BH/2);pos.push(p.x,p.y,p.z);uv.push((b%20+(u+1)/2)/20,(Math.floor(b/20)+(v+1)/2)/5)});ix.push(b*4,b*4+1,b*4+2,b*4,b*4+2,b*4+3)});
+  E.px=new Uint8Array(20*TX*5*TZ*4);E.tx=new THREE.DataTexture(E.px,20*TX,5*TZ,THREE.RGBAFormat);E.tx.magFilter=THREE.NearestFilter;E.tx.minFilter=THREE.LinearFilter;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);const bm=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:E.tx,side:THREE.DoubleSide}));bm.frustumCulled=false;S.add('bd',bm);E.bk=[];E.dot=PG.balls(S,{group:'new',n:NB,r:TALL?.055:.04,glow:true,color:0xFFFFFF});E.bl=S.label('',[0,-99,0],{group:'bd',cls:'ac'});
+  // 新来的、前面三色的票箱、绳子
+  E.nw=PG.flock(S,{group:'new',data:[{i:0,sp:0,isl:0,sex:1,v:[45,17,205,4300]}],st:F.st,seed:5,size:.33});E.nw.color(0,MINT);E.nw.look(0,{k:1.7},true);E.nl=S.label('',[0,0,0],{group:'new'});E.tb=PG.bars(S,{group:'poll',n:3,size:.3});E.tl=[0,1,2].map(()=>S.label('',[0,-9,0],{group:'poll',cls:'num'}));E.rope=PG.bars(S,{group:'rope',n:N,size:.05});
+  E.stilt=PG.bars(S,{group:'stilt',n:N,size:.05});E.kn=PG.bars(S,{group:'knife',n:50,size:.05});
+  // 勾股：一把尺子上堆着各棵树猜的，三块方砖围着一个直角三角形
+  MV.island(S,{group:'why',x:RX+RW/2,y:-.02,z:RZ,w:RW+.5,d:TALL?.75:1.25});[3000,4000,5000,6000].forEach(v=>{const x=wx(v);S.add('why',MV.boxMesh(.03,.05,TALL?.75:1.25,MV.mat(0x94A3B8),x,.01,RZ));S.label(v===6000?'6 公斤':String(v/1000),[x,-.05,RZ+(TALL?.72:.98)],{group:'why',cls:'sm'})});E.gb=PG.balls(S,{group:'why',n:120,r:.085,glow:true});E.gm=PG.bars(S,{group:'why',n:1,size:.06,color:MINT});E.gl=S.label('',[0,0,0],{group:'why',cls:'ac'});E.gt=S.label('',[0,0,0],{group:'why'});E.gc=S.label('',[RX+RW/2,TALL?1.1:2.3,RZ-(TALL?1.4:.2)],{group:'why'});
+  E.gp=PG.flock(S,{group:'why',data:[{i:0,sp:0,isl:0,sex:1,v:[45,17,200,4200]}],st:F.st,seed:3,size:.33});E.gp.look(0,{k:1.5},true);
+  MV.island(S,{group:'why',x:WX+.05,y:-.06,z:WZ-.05,w:US*10.8,d:US*11.6,top:0x1E2A42});E.sq=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),150);E.sq.frustumCulled=false;for(let i=0;i<150;i++)E.sq.setColorAt(i,c0.set(ICE));S.add('why',E.sq);E.arc=PG.bars(S,{group:'why',n:40,size:.03,color:0x64748B});E.ed=PG.bars(S,{group:'why',n:3,size:.075,color:ICE});E.tt=S.label('',[WX+.05,0,WZ+US*(TALL?6.3:6.25)],{group:'why'});E.sl=['单棵','平均以后','分歧'].map(()=>S.label('',[0,0,0],{group:'why',cls:'num'}));E.lg=[5,4,3];
+  // 六块小地形
+  E.six=SIX.map((p,k)=>{MV.island(S,{group:'six',x:p.x,y:-.04,z:p.z,w:SW+.25,d:SD+.25});return PG.field(S,{group:'six',nx:30,nz:18,w:SW,d:SD,x:p.x,y:0,z:p.z,gap:1,speed:9})});['一棵','并着一百棵','串着一百棵'].forEach((t,c)=>S.label(`<b>${t}</b>`,[SIX[c].x-(TALL?0:.4),TALL?1.7:1.95,SIX[0].z-SD/2-.1],{group:'six',cls:'ac'}));E.sn=SIX.map((p,k)=>S.label('',[p.x,-.05,p.z+SD/2+.5],{group:'six'}));
+  // 评审团：头一只站在前面，另外一百只坐在看台上
+  E.ju=PG.flock(S,{group:'jury',data:[...Array(NB+1)].map((_,i)=>({i,sp:0,isl:0,sex:1,v:[45,17,200,4200]})),st:F.st,size:TALL?.34:.36,seed:11});E.ju.put(0,V3(0,0,TALL?-3.1:-3));E.ju.look(0,{k:1.9},true);SEAT.forEach((s,b)=>{E.ju.put(b+1,s.top);E.ju.s[b+1].rest=s.yaw+(b%7-3)*.05});E.cp=PG.bars(S,{group:'jury',n:NB,size:.022,color:YEL,opacity:.4});E.jb=PG.bars(S,{group:'jury',n:3,size:.42});E.jl=[0,1,2].map(()=>S.label('',[0,-9,0],{group:'jury',cls:'num'}));S.label('<b>头一只</b>',[TALL?1.2:1.1,.35,TALL?-3.1:-3],{group:'jury'});
+  // 一百条线
+  E.ln=PG.curves(S,{group:'fan',n:NB,m:67,opacity:TALL?.34:.3});E.av=PG.ribbon(S,{group:'fan',size:.07,color:MINT,y:.16,m:180});
+  const mr=E.hr=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),new THREE.MeshBasicMaterial({color:MINT}));mr.rotation.x=Math.PI/2;mr.userData.nvManual=true;mr.visible=false;S.add('peng',mr);E.hov=-1;S.box('all',{x:0,y:1.6,w:14,h:9});MV.stars(S);S.hover(hover);drags(S);S.onFrame(frame);return S;
+}
+const wx=v=>RX+(v-2600)/3800*RW;
+/* 地面：每小块多高、什么颜色 */
+function ground(){
+  const key=isVote()?`v${cfg.mode}_${cfg.n}`:X.is(1)?`o${cfg.b}`:isBoost()?`b${cfg.step}_${cfg.R}`:X.is(6)?`a${cfg.A}`:'';if(!key||E.gk===key)return;E.gk=key;const h=E.gh||(E.gh=new Float32Array(NC)),c=E.gc0||(E.gc0=new Uint32Array(NC));
+  if(isVote()){const m=maps(FO(cfg.mode),'a',top3),v=[0,0,0];for(let k=0;k<NC;k++){v[0]=v[1]=v[2]=0;for(let b=0;b<cfg.n;b++)v[m[b][k]]++;const s=most(v);h[k]=.03+HB*mess(v);c[k]=mix(STONE,PG.COL[s],.12+.46*v[s]/cfg.n)}}
+  else if(X.is(1)){const m=maps(FO(0),'a',top3)[cfg.b];for(let k=0;k<NC;k++){h[k]=.03;c[k]=mix(STONE,PG.COL[m[k]],.5)}}
+  else if(isBoost()){const o=Q.o,f=new Float32Array(NC).fill(o.m),t=new Float32Array(NC);for(let r=0;r<cfg.R;r++){raster(o.T[r],'c',t,val);for(let k=0;k<NC;k++)f[k]+=o.step*t[k]}for(let k=0;k<NC;k++){h[k]=hw(f[k]);c[k]=wcol(f[k])}}
+  else{const [a,b]=AX.a,O=Q.o.O;for(let z=0,k=0;z<NZ;z++)for(let x=0;x<NX;x++,k++){const f=total(O,cfg.A,[b.lo+(b.hi-b.lo)*(z+.5)/NZ,0,a.lo+(a.hi-a.lo)*(x+.5)/NX]),u=clamp(Math.abs(f)/2.2,0,1);h[k]=.03;c[k]=cfg.A?(f>0?mix(STONE,PG.COL[1],.25+.4*u):mix(0x1D2A42,0x4A6484,.2+.6*u)):STONE}}
+}
+/* 看台上的牌子 */
+function tile(b,key,get){if(E.bk[b]===key)return false;E.bk[b]=key;const x0=b%20*TX,y0=Math.floor(b/20)*TZ;for(let j=0;j<TZ;j++)for(let i=0;i<TX;i++){c0.set(get?get((j*3+1)*NX+i*3+1):0x0D1626);const q=((y0+j)*20*TX+x0+i)*4;E.px[q]=c0.r*255;E.px[q+1]=c0.g*255;E.px[q+2]=c0.b*255;E.px[q+3]=255}return true}
+function drawBoards(){
+  let up=false,cur=-1,L='';const off=0x1B2740,fr=(b,h)=>E.fr.setColorAt(b,c0.set(h)),t=(b,k,g)=>{if(tile(b,k,g))up=true};
+  if(isVote()||X.is(1)){const w=FO(cfg.mode),m=maps(w,'a',top3);for(let b=0;b<NB;b++){const on=X.is(1)?b<=cfg.b:b<cfg.n;t(b,on?'f'+cfg.mode:'off',on?k=>mix(STONE,PG.COL[m[b][k]],.72):null);fr(b,X.is(1)?(b===cfg.b?MINT:on?0x46547A:off):on?PG.COL[Q.v[b]]:off)}if(X.is(1)){cur=cfg.b;L=`第 ${cfg.b+1} 棵`}}
+  else if(X.is(3)){const w=WF(),m=maps(w,'a',val),g=new Map(Q.g);for(let b=0;b<NB;b++){const on=g.has(b);t(b,'w'+(on?1:0),k=>on?wcol(m[b][k]):mix(0x0D1626,wcol(m[b][k]),.22));fr(b,on?gcol(g.get(b)):off)}}
+  else if(isBoost()){const o=Q.o,R0=Math.max(0,cfg.R-NB),t0=new Float32Array(NC);for(let b=0;b<NB;b++){const r=R0+b;if(r>=cfg.R)t(b,'off');else{const k0=`b${cfg.step}_${r}`;if(E.bk[b]!==k0){raster(o.T[r],'c',t0,val);t(b,k0,k=>dcol(t0[k]/900))}}fr(b,r===cfg.R-1?MINT:r<cfg.R?0x46547A:off)}if(cfg.R){cur=cfg.R-1-R0;L=`第 ${PG.th(cfg.R)} 棵`}}
+  else{const O=Q.o.O,[a,z]=AX.a;for(let b=0;b<NB;b++){if(b>=cfg.A)t(b,'off');else t(b,'a'+b,k=>{const x=[z.lo+(z.hi-z.lo)*(Math.floor(k/NX)+.5)/NZ,0,a.lo+(a.hi-a.lo)*(k%NX+.5)/NX],u=clamp(O[b][4]/.6,.25,1);return say(O[b],x)>0?mix(0x142036,PG.COL[1],u):mix(0x142036,0x5B7698,u*.8)});fr(b,b===cfg.A-1?MINT:b<cfg.A?0x46547A:off)}if(cfg.A){cur=cfg.A-1;L=`第 ${cfg.A} 棵`}}
+  if(up)E.tx.needsUpdate=true;E.fr.instanceColor.needsUpdate=true;E.bl.el.textContent=L;if(cur>=0)E.bl.p.copy(SEAT[cur].p).addScaledVector(SEAT[cur].up,BH/2+.2);else E.bl.p.set(0,-99,0);
+}
+/* 站在哪 */
+const newAt=()=>{const p=E.T.at(cfg.x,cfg.y),[a,b]=AX.a,k=clamp(Math.floor((cfg.y-b.lo)/(b.hi-b.lo)*NZ),0,NZ-1)*NX+clamp(Math.floor((cfg.x-a.lo)/(a.hi-a.lo)*NX),0,NX-1);p.y=E.gh?E.gh[k]:0;return p};
+function seat(how){
+  const F=E.F;if(!isTab())return;const mw=Q.w?Math.max(...Q.w):1,lin=X.is('line');
+  ALL.forEach(i=>{const s=F.s[i],p=home(i),g=lin?0:E.gh[cell(i)];let k=.95,dim=0,lift=g;
+    if(isVote()){dim=.22;if(Q.w){const u=Math.sqrt(Q.w[i]/mw);k=.7+.9*u;dim=.85*(1-u)}}else if(X.is(1)){k=Q.c[i]?.85+.32*(Q.c[i]-1):.66;dim=Q.c[i]?0:.8}else if(isBoost()){lift=g+Math.abs(Q.e[i])*SK;k=.85}else if(X.is(6)){k=clamp(.42+.42*Math.sqrt(Q.w[i]*N),.5,2.7)}else if(lin){k=.7;dim=.35}
+    if(how==='in'){F.put(i,V3(p.x*1.4,0,p.z*1.2-5));F.walk(i,[p],{delay:.1+(i%60)*.01,dur:1.5})}else if(how&&s.k>.05&&s.p.distanceTo(p)>.02)F.walk(i,[p],{dur:1.15,delay:i%9*.02});else if(!s.path||!how)F.put(i,p);F.look(i,{k,dim,lift},!how&&s.k<.05)});
+}
+/* 票箱、绳子、刀 */
+function drawPoll(){const n=Q.n,w=TALL?7.4:7,z=TD/2+(TALL?2.15:1.9);let x=-w/2,k=0;n.forEach((m,c)=>{const l=E.tl[c],b=w*m/cfg.n;if(m){E.tb.set(k++,V3(x,.05,z),V3(x+b,.05,z),PG.COL[c]);l.el.textContent=b>(TALL?1.7:1.5)?`${SN[c]} ${m} 票`:m;l.p.set(x+b/2,.06,z+.02)}l.when=()=>m>0;x+=b});E.tb.end(k)}
+function drawNew(){const p=newAt(),[a,b]=AX.a,u=(cfg.x-a.lo)/(a.hi-a.lo)-.5,v=(cfg.y-b.lo)/(b.hi-b.lo)-.5;E.nw.put(0,p);E.nl.p.set(p.x,p.y+(TALL?1.75:1.05),p.z);E.nl.el.innerHTML=`<b style="color:${HC[Q.s]};background:rgba(6,10,20,.78);border-radius:999px;padding:3px 9px">${SN[Q.s]} ${Q.n[Q.s]} 票</b>`;let n=0;for(let q=0;q<cfg.n;q++){const s=SEAT[q];E.dot.set(n++,s.p.clone().addScaledVector(s.rt,u*BW).addScaledVector(s.up,v*BH).addScaledVector(s.nm,.02))}E.dot.end(n)}
+function drawRope(){const a=newAt(),mx=Math.max(...Q.w);a.y+=.5;let n=0;ALL.forEach(i=>{if(Q.w[i]>mx*.02){const p=home(i),u=Q.w[i]/mx;p.y=E.gh[cell(i)]+.3;E.rope.set(n++,a,p,PG.COL[SP[i]],.012+.07*u)}});E.rope.end(n)}
+function drawKnife(){let n=0;const [a,b]=AX.a;Q.o.O.slice(0,cfg.A).forEach((o,r)=>{const l=r===cfg.A-1,y=l?.13:.09,p=o[1]===2?[E.T.at(o[2],b.lo,y),E.T.at(o[2],b.hi,y)]:[E.T.at(a.lo,o[2],y),E.T.at(a.hi,o[2],y)];E.kn.set(n++,p[0],p[1],l?MINT:0x7C8BA5,l?.085:.022)});E.kn.end(n)}
+/* 勾股 */
+function drawWhy(){
+  const i=Q.i,g=Q.g,H={};E.gp.color(0,PG.COL[SP[i]]);E.gp.shape(0,V[i]);E.gp.put(0,V3(wx(BM[i]),0,RZ+(TALL?.1:.42)));let n=0;g.forEach(([b,v])=>{const k=Math.round(v/100),q=H[k]=(H[k]||0)+1;const d=(q-1)%3,l=Math.floor((q-1)/3);E.gb.set(n++,TALL?V3(wx(k*100),.1+d*.17,RZ-.52-l*.175):V3(wx(k*100),.12+l*.178,RZ-.32+(1-d)*.178),gcol(v))});E.gb.end(n);
+  const x=wx(Q.m);E.gm.set(0,TALL?V3(x,.12,RZ+.3):V3(x,.02,RZ-.22),TALL?V3(x,.12,RZ-1.9):V3(x,1.5,RZ-.22));E.gm.end(g.length?1:0);E.gl.el.textContent=g.length?`平均 ${kg(Q.m)}`:'';const d=x-wx(BM[i]);E.gl.p.set(x,TALL?.2:1.72,RZ-(TALL?2.1:.22));E.gt.el.innerHTML=`<b>真的 ${kg(BM[i])}</b>`;E.gt.p.set(wx(BM[i]),TALL?.1:-.08,RZ+(TALL?1.55:1.5));E.gc.el.textContent=TALL?'':`没学过它的树，先请 ${g.length} 棵来猜`;E.tt.el.innerHTML=cfg.i<0?'<b>342 只全算上</b>':'<b>只算这一只</b>';tris();
+}
+function tris(){                                                    // 斜边横在中间，直角在后面的半圆上；三块方砖，一格 100 克
+  const [H,A,G]=E.lg,u=US,P=V3(WX-H*u*.42,.02,WZ+.2),ca=H?A/H:1,sa=H?G/H:0,C=P.clone().add(V3(A*ca*u,0,-A*sa*u)),Q2=P.clone().add(V3(H*u,0,0)),M=new THREE.Matrix4(),R=new THREE.Matrix4();let n=0;
+  const sq=(o,e1,e2,s,col)=>{const yaw=Math.atan2(-e1.z,e1.x);for(let i=0;i<s-1e-6&&i<9;i++)for(let j=0;j<s-1e-6&&j<9;j++){const w=Math.min(1,s-i),h=Math.min(1,s-j);if(w<.02||h<.02||n>=150)continue;const p=o.clone().addScaledVector(e1,(i+w/2)*u).addScaledVector(e2,(j+h/2)*u);E.sq.setMatrixAt(n,M.makeRotationY(yaw).multiply(R.makeScale(Math.max(.01,w*u-.045),.09,Math.max(.01,h*u-.045))).setPosition(p.x,.03,p.z));E.sq.setColorAt(n++,c0.set(col))}};
+  sq(P,V3(1,0,0),V3(0,0,1),H,0xC7D8EA);sq(P,V3(ca,0,-sa),V3(-sa,0,-ca),A,0x12B98A);sq(C,V3(sa,0,ca),V3(ca,0,-sa),G,0xA78BFA);E.sq.count=n;E.sq.instanceMatrix.needsUpdate=true;E.sq.instanceColor.needsUpdate=true;
+  const y=V3(0,.12,0),a=P.clone().add(y),b=Q2.clone().add(y),c=C.clone().add(y);E.ed.set(0,a,b,0xF0F9FF);E.ed.set(1,a,c,MINT);E.ed.set(2,c,b,0xC4B5FD);E.ed.end(3);const m=a.clone().lerp(b,.5),r=H*u/2;for(let k=0;k<40;k++){const p=q=>V3(m.x+Math.cos(q)*r,.08,m.z-Math.sin(q)*r);E.arc.set(k,p(k*Math.PI/40),p((k+.55)*Math.PI/40))}E.arc.end(40);
+  const L=Q.l||[0,0,0],lab=(k,p,t)=>{E.sl[k].el.innerHTML=`<span style="display:block;text-align:center">${t}<br>${fmt(L[k],0)} 克</span>`;E.sl[k].p.copy(p)};lab(0,P.clone().add(V3(H*u/2,.1,H*u/2)),'单棵');lab(1,P.clone().add(V3(ca*A/2-sa*A/2,0,-sa*A/2-ca*A/2).multiplyScalar(u)),'平均以后');lab(2,C.clone().add(V3(sa*G/2+ca*G/2,0,ca*G/2-sa*G/2).multiplyScalar(u)),'分歧');E.sl[2].when=()=>E.lg[2]>1.2;
+}
+/* 六块小地形 */
+function drawSix(){
+  if(!E.sx){const g=(f)=>{const o=new Float32Array(540),[a,b]=AX.c;for(let z=0,k=0;z<18;z++)for(let x=0;x<30;x++,k++)o[k]=f([0,b.lo+(b.hi-b.lo)*(z+.5)/18,a.lo+(a.hi-a.lo)*(x+.5)/30]);return o},one=T=>x=>T[drop(T,x)].v[0],av=w=>x=>PG.mean(w.T.map(T=>one(T)(x))),d=full(V,W1,ALL,DC),s=small(V,BM,ALL,DC,1),bs=boost(.3,1).go(100);E.sx=[one(d),av(wood(W1,DC)),one(d),one(s),av(shrubs()),x=>bs.m+.3*bs.T.reduce((q,T)=>q+one(T)(x),0)].map(g)}
+  const T=[462,367,462,497,456,379];E.six.forEach((f,k)=>{f.set((i,j)=>{const v=E.sx[k][j*30+i];return [hw(v)*(TALL?.8:1),wcol(v)]});const best=k===1||k===5;E.sn[k].el.innerHTML=`<span style="display:block;text-align:center${best?';color:#00F2A9':''}">${k%3?'':(k?'只切一刀 ':'切到底 ')}<b>差 ${T[k]} 克</b></span>`});
+}
+/* 评审团、一百条线 */
+function drawJury(){
+  Q.a.forEach((o,i)=>E.ju.color(i,o?0x34D399:RED));let n=0;const a=V3(0,.55,TALL?-3.1:-3);SEAT.forEach((s,b)=>{if(Q.cp[b+1])E.cp.set(n++,a,s.top.clone().add(V3(0,.3,0)))});E.cp.end(n);
+  const w=TALL?8:9,z=TALL?-.6:-.9,x=-w/2,m=w*Q.yes/101,t=[[x,x+m,0x34D399,`答对 ${Q.yes}`],[x+m,x+w,RED,`答错 ${101-Q.yes}`]];t.forEach(([p,q,c,s],k)=>{E.jb.set(k,V3(p,.1,z),V3(q,.1,z),c);E.jl[k].el.textContent=s;E.jl[k].p.set((p+q)/2,.12,z+.02);E.jl[k].when=()=>q-p>.7});E.jb.set(2,V3(0,.1,z-.55),V3(0,.1,z+.55),ICE,.07);E.jb.end(3);E.jl[2].el.textContent='过半';E.jl[2].p.set(0,.1,z+.85);
+}
+function drawFan(){
+  const f=FN(),li=cfg.kind==='line',a=AX.l[0],g=b=>li?x=>f.L[b][0]+f.L[b][1]*(x-200):x=>f.w.T[b][drop(f.w.T[b],[0,0,x,0])].v[0];
+  if(E.fk!==cfg.kind){E.fk=cfg.kind;E.ln.ls.material.opacity=li?.3:.11;for(let b=0;b<NB;b++){const h=g(b),p=[];for(let k=0;k<67;k++){const x=a.lo+(a.hi-a.lo)*k/66;p.push(E.T.at(x,clamp(h(x),AX.l[1].lo,AX.l[1].hi),.09))}E.ln.set(b,p,li?0x7DD3FC:0xFDBA74,.9)}E.ln.end();const H=[...Array(NB)].map((_,b)=>g(b));E.av.set(E.T,x=>H.reduce((s,h)=>s+h(x),0)/NB,true)}
+}
+/* 指到什么，说一句 */
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;
+  if(S.visible('jury')){const i=E.ju.pick(e);return i<0?null:{html:`${i?`第 ${i+1} 只`:'头一只'}：${Q.a[i]?'答对了':'答错了'}${Q.cp[i]?'，照抄头一只的':''}`}}
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0&&E.F.s[i].kT>.05){E.hov=i;const v=V[i],a=E.T.az.k,b=`<b>${SN[SP[i]]}</b><br>鳍长 ${v[2]} 毫米，${a===3?`体重 ${kg(v[3])}`:`${a?'嘴厚':'嘴长'} ${fmt(v[a],1)} 毫米`}`,t=isVote()?`<br>没学过它的树：${Q.t[i][0]+Q.t[i][1]+Q.t[i][2]?`${sayN(Q.t[i])}${most(Q.t[i])!==SP[i]?'，认错了':''}`:'还没有'}${Q.w?`<br>替新来的说话：<b>${fmt(Q.w[i]*100,1)}%</b>`:''}`:X.is(1)?`<br>${Q.c[i]?`被抽到 <b>${Q.c[i]}</b> 次`:`没轮到，这棵树${Q.bad.includes(i)?'认错了':'认对了'}`}`:isBoost()?`<br>体重 ${kg(v[3])}，还差 <b>${kg(Math.abs(Q.e[i]))}</b>，猜${Q.e[i]>=0?'轻':'重'}了`:X.is(6)?`<br>嗓门是平均的 <b>${fmt(Q.w[i]*N,1)}</b> 倍${Q.bad.includes(i)?'，判错了':''}`:'';return {html:b+t}}}
+  if(S.visible('bd')){const h=S.pick(e,[E.fr]);if(h){const b=h.instanceId;if(isVote()&&b<cfg.n)return {html:`第 ${b+1} 棵：投给<b style="color:${HC[Q.v[b]]}">${SN[Q.v[b]]}</b><br>${leafs(FO(cfg.mode).T[b])} 片叶子`};if(X.is(1)&&b<=cfg.b){const w=FO(0),o=w.H[b].reduce((s,v,i)=>[s[0]+(v>=0),s[1]+(v>=0&&v!==SP[i])],[0,0]);return {html:`第 ${b+1} 棵：<b>${o[0]}</b> 只没轮到，错 <b>${o[1]}</b> 只`}}if(X.is(3)){const g=Q.g.find(q=>q[0]===b);return {html:g?`第 ${b+1} 棵：猜 <b>${kg(g[1])}</b>`:`第 ${b+1} 棵：学过它，或者还没请到，不算`}}
+    if(isBoost()){const r=Math.max(0,cfg.R-NB)+b;if(r<cfg.R){const L=Q.o.T[r].filter(t=>t.k[0]<0).map(t=>Math.round(t.v[0]));return {html:`第 ${PG.th(r+1)} 棵：四块台子，各补<br><b>${L.map(v=>(v>0?'+':'−')+PG.th(Math.abs(v))).join('，')}</b> 克`}}}if(X.is(6)&&b<cfg.A){const o=Q.o.O[b];return {html:`第 ${b+1} 棵：${o[1]===2?'鳍长':'嘴长'}${o[3]>0?'超过':'不到'} ${MM(o[2])} 的算帽带<br>说话 <b>${fmt(o[4],2)}</b> 份响`}}}}
+  return null;
+}
+function drags(S){
+  E.drag=PG.drag(S,{
+    pick:e=>{if(isVote()&&S.visible('new')){if(E.nw.pick(e)===0)return {k:'new',y:newAt().y+.2};return null}if(X.is(1)&&S.visible('bd')){const h=S.pick(e,[E.fr]);if(h)return {k:'bd',b:h.instanceId}}return null},
+    start:h=>{fin();if(h.k==='new'){redo();X.refresh(true)}if(h.k==='bd'){cfg.b=h.b;recalc();ground();seat('walk');X.refresh(true)}},
+    move:(h,e)=>{if(h.k!=='new')return;const p=PG.hit(S,e,h.y);if(!p)return;const v=E.T.inv(p);cfg.x=clamp(Math.round(v[0]),171,232);cfg.y=clamp(Math.round(v[1]*2)/2,32,60);recalc();if(Q.w)seat('walk');X.refresh()},
+    end:()=>X.refresh(true)
+  });
+}
+function draw(){
+  const S=X.S;if(!S)return;const v=X.vis;if(v('map')&&E.mk!==E.gk){E.mk=E.gk;E.map.set((i,j)=>{const k=j*NX+i;return [E.gh[k],E.gc0[k]]})}
+  if(v('bd'))drawBoards();if(v('new'))drawNew();if(v('poll'))drawPoll();if(v('rope')&&Q.w)drawRope();if(v('knife'))drawKnife();if(v('why'))drawWhy();if(v('six'))drawSix();if(v('jury'))drawJury();if(v('fan'))drawFan();
+}
+function frame(now,dt){
+  const S=X.S,f=NV.RM?1:Math.min(1,dt*6);
+  if(X.vis('stilt')){let n=0;for(let i=0;i<N;i++){const s=E.F.s[i],y=E.map.cur[cell(i)],t=s.p.y+s.lift;if(t>y+.02)E.stilt.set(n++,V3(s.p.x,y,s.p.z),V3(s.p.x,t,s.p.z),Q.e[i]>=0?BLU:ORA)}E.stilt.end(n)}
+  let n=0;const L=X.vis('peng')&&(X.is(1)||X.is(6))?Q.bad:[];L.forEach(i=>{if(n<200){const p=E.F.top(i);p.y+=.13;E.err.set(n++,p)}});E.err.end(n);
+  if(X.vis('why')&&Q.l){let m=0;for(let k=0;k<3;k++){const t=Q.l[k]/100;if(E.lg[k]!==t){E.lg[k]=Math.abs(t-E.lg[k])<.003||NV.RM?t:E.lg[k]+(t-E.lg[k])*f;m=1}}if(m){E.lg[2]=Math.sqrt(Math.max(0,E.lg[0]**2-E.lg[1]**2));tris()}}
+  const r=E.hr,i=E.hov;if(i>=0&&S.visible('peng')){const s=E.F.s[i];r.visible=true;r.position.set(s.p.x,s.p.y+s.lift+.06,s.p.z)}else r.visible=false;
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  Object.assign(cfg,DEF,s.cfg);const pl=s.play&&anim&&!NV.RM&&X.S;if(pl)cfg[s.play[0]]=s.play[1][0];recalc();E.hov=-1;if(!X.S)return;
+  if(s.ax&&E.ax!==s.ax){E.ax=s.ax;E.T.set(...AX[s.ax]);E.fk=null}if(isTab()&&!X.is('line'))ground();seat(intro?'in':anim&&X.vis('peng')?'walk':'');
+  E.pl=null;if(pl){const [k,L,dt]=s.play;let q=0;E.pl=[k,L[L.length-1]];const go=()=>{if(++q>=L.length){E.pl=null;return}cfg[k]=L[q];recalc();if(isTab())ground();seat('walk');X.refresh(true);X.at(go,dt)};X.at(go,1.5)}
+}
+const X=PG.lesson({n:10,steps:STEPS,exps:EXPS,base:['tab','peng','st'],delay:g=>({map:.1,bd:.3,new:.5,poll:.6,rope:.3,stilt:.2,knife:.4,why:.2,jury:.2})[g]||0,groups:['tab','peng','map','st','bd','new','poll','rope','stilt','knife','why','six','jury','fan'],build,enter,draw,ui,code,two,own,inset});
+const redo=(how='walk')=>{recalc();if(X.S){if(isTab()&&!X.is('line'))ground();seat(how)}},fin=()=>{X.clear();if(E.pl){cfg[E.pl[0]]=E.pl[1];E.pl=null}},change=(f,cam)=>{fin();f();redo();if(X.S){X.shows(true);if(cam)X.S.fly(X.sc().cam())}X.refresh(true)};
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+const live=f=>{fin();f();redo();X.refresh()},bump=(k,d)=>change(()=>{const L=RL(),i=L.indexOf(cfg[k]);cfg[k]=L[clamp((i<0?0:i)+d,0,L.length-1)]});
+$('#sN').addEventListener('input',e=>live(()=>cfg.n=NS[+e.target.value]));$('#sR').addEventListener('input',e=>live(()=>cfg[X.is(6)?'A':'R']=RL()[+e.target.value]));$('#sB').addEventListener('input',e=>live(()=>cfg.b=+e.target.value-1));$('#sX').addEventListener('input',e=>live(()=>cfg.x=+e.target.value));$('#sY').addEventListener('input',e=>live(()=>cfg.y=+e.target.value));
+const DO={next:()=>change(()=>cfg.b=(cfg.b+1)%NB),all:()=>{change(()=>cfg.b=0);if(NV.RM||!X.S)return change(()=>cfg.b=99);const go=()=>{if(cfg.b>=99)return;cfg.b++;redo();X.refresh(true);X.at(go,cfg.b<6?.45:.09)};X.at(go,.5)},
+  one:()=>change(()=>cfg.i=WHO[(WHO.indexOf(cfg.i)+1)%WHO.length]),sum:()=>change(()=>cfg.i=-1),more:()=>bump('R',1),less:()=>bump('R',-1),moreA:()=>bump('A',1),lessA:()=>bump('A',-1),again:()=>change(()=>cfg.seed++)};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.kind)change(()=>cfg.kind=d.kind);else for(const k of ['ask','mode','row','p','c','step'])if(d[k]!==undefined){change(()=>cfg[k]=+d[k]);break}
+});
+window.ML10={cfg,D,ONE,W1,DA,DC,cut,full,drop,most,leafs,boot,wood,polls,alone,together,tally,tri,legs,small,boost,rms,shrubs,Y2,stump,ada,say,total,jury,lineOf,fans,NS,CUR,ROUNDS,LOB,LOA,FO,WF,BO,AD,FN,near,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
