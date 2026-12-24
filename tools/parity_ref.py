@@ -135,4 +135,19 @@ def layer11():
         for t in (100, 1000, 3000): W = M.net(XS, t, on); o['net'].append([L(W), M.gap(XS, W), int(M.cross(W)), M.idle(XS, W)])
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11}[sys.argv[1]]()))
+def layer12():
+    import math, numpy as np, layer12 as M
+    o = {}; L = lambda a: np.asarray(a, float).tolist(); H6 = lambda q: [[float(p), *L(m), float(S[0, 0]), float(S[0, 1]), float(S[1, 1])] for p, m, S in q]
+    o['coins'] = [[[h[0], h[1], *L(h[2]), h[3]] for h in M.coins(a, b, 40)] for a, b in ((.6, .5), (.5, .5), (.51, .5), (.5 + 1e-6, .5), (.5, .6), (.2, .9))]; o['x'] = L(M.X)
+    o['em'] = []
+    for s in (134, 51, 33, 1, 2, 3): h = M.em(M.throw(s)); o['em'].append([len(h), [q[2] for q in h], [H6(h[t][0]) for t in (0, 1, 2, 5, 20, -1)], L(h[-1][1]), len(M.match(h[-1][1].argmax(1))[0]), [len(M.match(q[1].argmax(1))[0]) for q in h[:12]]])
+    o['km'] = []
+    for s in (134, 33, 1, 2, 3): h = M.kmeans(M.throw(s)); o['km'].append([len(h), [q[2] for q in h], L(h[-1][0]), L(h[-1][1]), M.match(h[-1][1])[0]])
+    o['k'] = []
+    for k in range(1, 7): h = M.em(M.throw(M.BEST[k], k), 600, 1e-7); o['k'].append([len(h), h[-1][2], -M.bic(h[-1][2], k) / 2, H6(h[-1][0])])
+    r = M.em(M.throw(M.SEED))[-1][1]; o['line'] = [L(M.line(np.ones(M.N)))] + [L(M.line(r[:, k])) for k in range(3)] + [L(M.line((M.SP == s) * 1.)) for s in range(3)]
+    X, y = M.moons(); o['moon'] = L(X); two = lambda z: min(int((z != y).sum()), int((1 - z != y).sum())); o['chain'] = [[M.chain(X, e)[1], L(M.chain(X, e)[0])] for e in (.8, 1.2, 1.6, 2, 2.4, 3, 3.2)]; o['join'] = M.joins(X)
+    k = M.kmeans(M.throw(1, 2, X), X)[-1]; h = M.em(M.throw(1, 2, X), 500, 1e-7, X)[-1]; o['two'] = [L(k[0]), k[2], two(k[1]), H6(h[0]), h[2], two(h[1].argmax(1))]
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12}[sys.argv[1]]()))

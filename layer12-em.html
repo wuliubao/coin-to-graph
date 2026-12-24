@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第12层 混在一起的几群</title>
+<meta name="description" content="品种标签全撕掉，还能分出来吗？先拿五袋不知道谁抛的硬币练手：猜它像谁几分，照着重新算，来回十趟就停住。再让三座山在 342 只灰企鹅里自己挪到位，和真品种只差 12 只。再看 k 均值、分几群合适，最后揭开“嘴越长，嘴越薄”的一半谜底。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第12层：<span style="white-space:nowrap">混在一起的几群</span></h1>
+<p>把标签全撕掉，还能分出来吗？先拿五袋不知道谁抛的硬币练手：猜一猜，算一算，再猜，再算。再让三座山在 342 只灰企鹅里自己挪到位，看看分几群合适，顺便揭开第1层那个谜的一半。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">硬币：<i style="background:var(--pos)"></i>正面，<i style="background:var(--neg)"></i>反面；托盘越靠左、越紫，越像<i class="dot" style="background:#B79CFF"></i>甲，越靠右、越黄，越像<i class="dot" style="background:#FDE047"></i>乙。企鹅：颜色是它自己分出来的群，发灰的是还没分，或者像两边；头上有<i class="dot" style="background:#F43F5E"></i>红球的，和真品种对不上。能拖：硬币柱子上的绿环，山顶的球。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="n1">对不上</span><output id="r1">—</output></div><div><span id="n2">得分</span><output id="r2">—</output></div><div><span id="n3">来回</span><output id="r3">—</output></div><div><span id="n4">有把握</span><output id="r4">—</output></div></div>
+    <div>
+      <label class="row" for="sA"><span>甲先猜</span><input type="range" id="sA" min="0.05" max="0.95" step="0.01" value="0.6" aria-label="一开始猜甲偏多少"><output id="vA">—</output></label>
+      <label class="row" for="sB"><span>乙先猜</span><input type="range" id="sB" min="0.05" max="0.95" step="0.01" value="0.5" aria-label="一开始猜乙偏多少"><output id="vB">—</output></label>
+      <label class="row" for="sT"><span>来回几趟</span><input type="range" id="sT" min="0" max="55" step="1" value="0" aria-label="猜和算来回走几趟"><output id="vT">—</output></label>
+    </div>
+    <div>
+      <label class="row" for="sE"><span>够得着</span><input type="range" id="sE" min="0.8" max="3.2" step="0.1" value="2" aria-label="企鹅够得着几米"><output id="vE">—</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="EM、高斯混合和 k 均值的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>起点一模一样，永远分不开</b>两枚硬币都从 0.50 猜起，走多少趟都是 0.66 和 0.66。只要差百万分之一，32 趟就分开了。</span><button type="button" data-try="same">设好这个场景</button></li>
+    <li><span><b>起点不好，停在半路</b>换三只企鹅堆山，一座盖住了两种，两座去抢金图，116 只对不上，它却不肯再动。抓 200 次，有 43 次停在半路。</span><button type="button" data-try="stuck">设好这个场景</button></li>
+    <li><span><b>两个月牙，要牵着手找</b>k 均值和三座山那套都要找中心，月牙没有中心。只让够得着的牵手，200 只一只不错。</span><button type="button" data-try="moon">设好这个场景</button></li>
+  </ol>
+  <p class="note">五袋硬币的数，来自 Do 和 Batzoglou 2008 年讲 EM 的短文。企鹅只用嘴长和嘴厚，先统一了单位；山一开始都是小圆山，半个标准差那么胖，每次重堆都留一丁点胖，免得瘦成一条线。“对不上几只”是给群起最合适的名字以后数的。两个月牙是造的，点用固定的随机数撒。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>像谁几分</b><span>第16层，雾里的企鹅每走一步，都要算一遍它在每一格几分。</span></div>
+    <div><b>藏着的数</b><span>第13层画图的时候，有的圈看得见，有的圈看不见。看不见的，就是它。</span></div>
+    <div><b>来回走</b><span>第15层分母算不动的时候，变分也是先按住一边，调另一边，再换过来。</span></div>
+    <div><b>扣完分再比</b><span>汇总层同场比一遍，“多用几个零件值不值”，算的还是这笔账。</span></div>
+    <div><b>另一半谜底</b><span>第13层画出谁影响谁，就知道品种凭什么能把关系翻过来。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>像甲 60%，就是六成甲抛的、四成乙抛的</b>一袋只可能是一枚抛的。60% 说的是我们有几分把握，不是袋子里混着两枚。</div>
+    <div><b>分出来的群，就是品种</b>它不知道有品种这回事，只管把像的放一堆。这次对上了，是因为品种正好差得最多。只拿金图，看嘴厚和体重分两群，分出来的是雌和雄，119 只里错 11 只。</div>
+    <div><b>单位不统一也没关系</b>k 均值只看远近，谁的数字大就听谁的：四个尺寸一起分，对不上的从 29 只变成 144 只。山各有各的胖瘦，换了单位也不怕，都是 5 只。</div>
+    <div><b>让它分三群，它给出三群，说明真有三群</b>让它分五群，它就给五群；匀匀的一片，它也照分不误。到底有没有群，要扣完分再看。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer12.py 逐行对应） ---------- */
+// 两枚硬币，五袋，每袋抛 10 次。HEAD 是几次正面；REAL 是撕掉的标签，1 是甲，0 是乙
+const HEAD=[5,9,8,4,7],TOSS=10,REAL=[0,1,1,0,1],CHOOSE=HEAD.reduce((s,h)=>{for(let i=1;i<=h;i++)s+=Math.log((TOSS-h+i)/i);return s},0),toss=(p,h)=>Math.pow(p,h)*Math.pow(1-p,TOSS-h),lt=(p,h)=>h*Math.log(p)+(TOSS-h)*Math.log(1-p);
+function share(a,b){let l=CHOOSE;const r=HEAD.map(h=>{const u=lt(a,h),v=lt(b,h),t=Math.max(u,v),p=Math.exp(u-t),q=Math.exp(v-t);l+=t+Math.log((p+q)/2);return p/(p+q)});return {r,l}}      // 像甲几分：甲、乙各抛得出这一袋的机会，除以总和；连同得分
+const book=r=>{const s=[0,0,0,0];HEAD.forEach((h,i)=>{s[0]+=r[i]*h;s[1]+=r[i]*(TOSS-h);s[2]+=(1-r[i])*h;s[3]+=(1-r[i])*(TOSS-h)});return s},count=r=>{const s=book(r);return [s[0]/(s[0]+s[1]),s[2]/(s[2]+s[3])]};      // 照这几分记账：甲的正、反，乙的正、反；各自一数，偏多少
+function coins(a,b,T){const H=[];for(let t=0;t<=T;t++){const {r,l}=share(a,b);H.push({a,b,r,l});[a,b]=count(r)}return H}
+// 企鹅：嘴长、嘴厚，统一单位。一座山 [占几成, 在哪, 胖瘦斜]，胖瘦斜是 [横着多胖, 一起长多少, 竖着多胖]
+const D=PG.data(),N=D.length,ALL=D.map(p=>p.i),SP=D.map(p=>p.sp),V=D.map(p=>p.v),MU=[0,1].map(k=>PG.mean(V.map(v=>v[k]))),SD=[0,1].map(k=>PG.sd(V.map(v=>v[k]))),X2=V.map(v=>[0,1].map(k=>(v[k]-MU[k])/SD[k]));
+const hill=([p,m,S])=>{const d=S[0]*S[2]-S[1]*S[1];return {k:Math.log(p)-Math.log(d)/2-Math.log(2*Math.PI),a:S[2]/d,b:S[1]/d,c:S[0]/d,m}},high=(h,x,y)=>{const u=x-h.m[0],v=y-h.m[1];return h.k-(h.a*u*u-2*h.b*u*v+h.c*v*v)/2};      // 占几成 × 山高，取对数
+function like(X,q){const H=q.map(hill);let l=0;const r=X.map(x=>{const L=H.map(h=>high(h,x[0],x[1])),t=Math.max(...L),e=L.map(v=>Math.exp(v-t)),s=e.reduce((a,b)=>a+b,0);l+=t+Math.log(s);return e.map(v=>v/s)});return {r,l}}      // 像哪座山几分；得分
+function heap(X,r){return r[0].map((_,k)=>{let n=0,a=0,b=0,A=0,B=0,C=0;X.forEach((x,i)=>{const w=r[i][k];n+=w;a+=w*x[0];b+=w*x[1]});a/=n;b/=n;X.forEach((x,i)=>{const w=r[i][k],u=x[0]-a,v=x[1]-b;A+=w*u*u;B+=w*u*v;C+=w*v*v});return [n/X.length,[a,b],[A/n+1e-6,B/n,C/n+1e-6]]})}      // 照着归它的企鹅重新堆山；留一丁点胖，免得瘦成一条线
+const drop=(seed,k=3,n=N)=>PG.pick(NV.rng(seed),n,k),wide=X=>[0,1].map(k=>PG.sd(X.map(x=>x[k]))**2/4);                             // 随便抓几只，山就扔在它们脚下
+function em(at,X=X2,T=400,tol=1e-6){const w=wide(X);let q=at.map(m=>[1/at.length,[...m],[w[0],0,w[1]]]),old=-Infinity;const H=[];for(let t=0;t<T;t++){const {r,l}=like(X,q);H.push({q,r,l});if(l-old<tol)break;old=l;q=heap(X,r)}return H}
+function kmeans(at,X=X2){let m=at.map(p=>[...p]);const H=[];for(let t=0;t<100;t++){let J=0;const z=X.map(x=>{let w=0,b=1e9;m.forEach((p,k)=>{const d=(x[0]-p[0])**2+(x[1]-p[1])**2;if(d<b){b=d;w=k}});J+=b;return w});H.push({m,z,J});if(t&&H[t-1].z.every((v,i)=>v===z[i]))break;m=m.map((p,k)=>{const L=X.filter((_,i)=>z[i]===k);return L.length?[0,1].map(a=>PG.mean(L.map(x=>x[a]))):p})}return H}      // 是或不是：离哪个中心近就归哪个，中心再挪到正中间
+const top=r=>{let w=0;for(let k=1;k<r.length;k++)if(r[k]>r[w])w=k;return w};
+function match(z,y=SP){                                             // 群的名字是随便起的，挑最对得上的那个起法：p[k] 是第 k 群叫什么
+  const K=Math.max(...z,...y)+1,C=[...Array(K)].map(()=>new Array(K).fill(0));z.forEach((k,i)=>C[k][y[i]]++);let best=-1,p=null;
+  const go=(a,s)=>{if(a.length===K){if(s>best){best=s;p=[...a]}return}for(let v=0;v<K;v++)if(!a.includes(v))go([...a,v],s+C[a.length][v])};go([],0);return {p,bad:z.map((k,i)=>p[k]===y[i]?-1:i).filter(i=>i>=0)};
+}
+const SEED=134,BEST={1:100,2:31,3:79,4:55,5:29,6:41},fine=k=>(6*k-1)*Math.log(N)/2,line=K=>PG.solve(V.map(v=>[1,v[0]]),V.map(v=>v[1]),K).w;      // BEST：每种座数试过 100 个起点，得分最高的那个；fine 是扣几分；line 是第一行代码，嘴长猜嘴厚
+// 两个月牙：200 只，离得够近就牵手，牵成一串的算一群
+const MOON=(()=>{const r=NV.rng(1),o=[];for(let i=0;i<200;i++){const t=Math.PI*r(),[a,b]=i%2?[1-Math.cos(t),.5-Math.sin(t)]:[Math.cos(t),Math.sin(t)],x=a+.08*NV.gauss(r);o.push([10*x,10*(b+.08*NV.gauss(r))])}return o})(),HALF=MOON.map((_,i)=>i%2),gapM=(i,j)=>Math.sqrt((MOON[i][0]-MOON[j][0])**2+(MOON[i][1]-MOON[j][1])**2);
+function chain(e){const n=MOON.length,z=new Array(n).fill(-1);let c=0;for(let i=0;i<n;i++){if(z[i]>=0)continue;const st=[i];z[i]=c;while(st.length){const a=st.pop();for(let b=0;b<n;b++)if(z[b]<0&&gapM(a,b)<=e){z[b]=c;st.push(b)}}c++}return {z,c}}
+const JOIN=(()=>{const n=MOON.length,d=MOON.map((_,j)=>gapM(0,j)),on=new Uint8Array(n),L=[];on[0]=1;for(let t=1;t<n;t++){let j=-1;for(let a=0;a<n;a++)if(!on[a]&&(j<0||d[a]<d[j]))j=a;L.push(d[j]);on[j]=1;for(let a=0;a<n;a++)d[a]=Math.min(d[a],gapM(j,a))}return L.sort((a,b)=>a-b)})(),strings=e=>MOON.length-JOIN.filter(v=>v<=e).length,half=z=>{const a=z.filter((v,i)=>v!==HALF[i]).length;return Math.min(a,z.length-a)};      // 手慢慢放长，每并一次时的长度；这么长能牵成几串；两群错几只
+
+/* ---------- 现在的场景 ---------- */
+const ST={},DEF={lab:1,a0:.6,b0:.5,h:0,bag:1,seed:SEED,at:null,k:3,t:0,c:0,soft:0,tag:0,ln:'both',way:'hand',e:2,who:70},cfg={...DEF},SN=PG.SP,PAL=[0x3FB6F2,0xA78BFA,0xF58A3C,0x34D399,0xF472B6,0xFACC15],HC=PAL.map(c=>'#'+c.toString(16).padStart(6,'0')),CN=['蓝','紫','橙','绿','粉','黄'],TWOC=[0xB79CFF,0xFDE047],TH=['#B79CFF','#FDE047'];let Q=null;
+const isCoin=()=>X.is(1)||X.is(2)||X.is(3)||X.is('same'),isHill=()=>X.is(0)||X.is(4)||X.is(6)||X.is('stuck'),isKm=()=>X.is(5),isLine=()=>X.is(7),isMoon=()=>X.is('moon'),far=()=>X.is('same')?40:10;      // far：硬币最多来回几趟
+const from=()=>cfg.at||drop(cfg.seed,cfg.k).map(i=>X2[i]),keyOf=()=>(cfg.at?cfg.at.join('_'):cfg.seed)+'/'+cfg.k,named=(H,z)=>{H.name=match(z).p;return H},memo=(k,f)=>ST[k]||(ST[k]=f());
+const hills=()=>memo('em'+(X.is(6)?'x':'')+keyOf(),()=>{const H=X.is(6)?em(from(),X2,600,1e-7):em(from());return named(H,H[H.length-1].r.map(top))}),groups=()=>memo('km'+keyOf(),()=>{const H=kmeans(from());return named(H,H[H.length-1].z)}),done=()=>memo('done',()=>{const H=em(drop(SEED).map(i=>X2[i]));return named(H,H[H.length-1].r.map(top))}),moonK=()=>memo('mk',()=>{const H=kmeans(drop(1,2,200).map(i=>MOON[i]),MOON);return H[H.length-1]}),moonH=()=>memo('mh',()=>{const H=em(drop(1,2,200).map(i=>MOON[i]),MOON,500,1e-7);return H[H.length-1]});
+function recalc(){
+  Q={};
+  if(X.is(1)){Q.r=cfg.lab?REAL:null;Q.s=cfg.lab?book(REAL):null;Q.a=cfg.lab?.8:null;Q.b=cfg.lab?.45:null;return}
+  if(isCoin()){const H=memo('co'+cfg.a0+'_'+cfg.b0,()=>coins(cfg.a0,cfg.b0,40)),t=cfg.h>>1;Q.H=H;Q.t=t;Q.a=H[t].a;Q.b=H[t].b;Q.l=H[t].l;Q.r=cfg.h?H[(cfg.h-1)>>1].r:null;Q.s=cfg.h&&cfg.h%2===0?book(Q.r):null;return}
+  if(isHill()){if(X.is(6))cfg.seed=BEST[cfg.k];const H=hills(),T=H.length-1;cfg.t=Math.min(cfg.t,T);cfg.c=Math.min(cfg.c,cfg.t);Q.H=H;Q.T=T;Q.q=H[cfg.t].q;Q.l=H[cfg.t].l;Q.r=cfg.c<0?null:H[cfg.c].r;Q.name=H.name;Q.bad=Q.r?match(Q.r.map(top)).bad:null;return}
+  if(isKm()){const G=done(),K=groups();cfg.t=Math.min(cfg.t,K.length-1);Q.K=K;Q.T=K.length-1;Q.J=K[cfg.t].J;Q.m=K[cfg.t].m;if(cfg.soft){Q.q=G[G.length-1].q;Q.r=G[G.length-1].r;Q.name=G.name}else{Q.z=K[cfg.t].z;Q.r=Q.z.map(k=>[0,1,2].map(j=>+(j===k)));Q.name=K.name}Q.bad=match(cfg.soft?Q.r.map(top):Q.z).bad;return}
+  if(isLine()){const G=done(),g=G[G.length-1];Q.r=g.r;Q.name=G.name;Q.q=g.q;Q.bad=match(g.r.map(top)).bad;const nm=[0,1,2].map(s=>G.name.indexOf(s)),K=[0,1,2].map(s=>cfg.tag?SP.map(v=>+(v===s)):g.r.map(r=>r[nm[s]]));Q.all=line();Q.w=K.map(line);Q.K=K;return}
+  const c=chain(cfg.e);if(cfg.way==='hand'){Q.z=c.z;Q.n=c.c;Q.err=c.c===2?half(c.z):null}else{const g=cfg.way==='km'?moonK():moonH();Q.z=cfg.way==='km'?g.z:g.r.map(top);Q.n=2;Q.err=half(Q.z);Q.g=g}
+}
+const pc=v=>fmt(v*100,0)+'%',f2=v=>fmt(v,2),sg=v=>(v<0?'−':'+')+fmt(Math.abs(v),2),yes=a=>a.map(pc).join('，'),rest=()=>Q.l-fine(cfg.k),sure=()=>Q.r?Q.r.filter(r=>Math.max(...r)>.95).length:0,badN=()=>Q.bad?`<b>${Q.bad.length}</b> 只`:'还没猜';
+
+/* ---------- 步骤 ---------- */
+const STEPS=[
+{t:'全程总览',on:['tab','peng','hill','pole'],cfg:{t:999,c:999},run:'hill',code:['load','hill','like','em','miss'],inset:'score',cam:()=>PG.fit(X.S,[B.h],DT,TALL?{t:.25,r:.05}:{l:.06,t:.1}),
+ d:'这一层把标签全撕掉：342 只灰企鹅，谁是哪一种，没有人说过。先拿五袋硬币练手，每袋不知道是哪一枚抛的：猜一猜它像谁几分，照着重新算，再猜，再算，来回十趟就停住了。换成企鹅，硬币换成第5层的山，还是这两步：三座山自己挪到位，企鹅自己染上颜色，和真品种只差 12 只。最后拿这三群，去揭第1层那个谜的一半。',
+ f:()=>[{say:`三座山来回了 <b>${cfg.t}</b> 趟，得分 <b>${fmt(Q.l,1)}</b>`},{say:`和真品种对不上：${badN()}`}],
+ fw:'每一袋是谁抛的，每一只是哪一种，都是藏着的数，叫隐变量。第13层把看得见的和看不见的，都画成圈，连成图。'},
+{t:'标签还在，数一数就行',on:()=>['lane','post',...(cfg.lab?['rib']:[])],cfg:{},code:['coin','known'],own:'lab',cam:()=>PG.fit(X.S,B.c,DC),
+ d:'两枚硬币，甲和乙，都不太正。随手抓一枚，抛 10 次，装成一袋，一共五袋。袋子上要是写着谁抛的，那就太简单了：甲的三袋倒在一起，30 次里 24 次正面，偏 0.80；乙的两袋，20 次里 9 次正面，偏 0.45。把标签撕掉呢？知道谁是谁，才数得出多偏；知道多偏，才猜得出谁是谁。两头都缺，像先有鸡还是先有蛋。',
+ f:()=>cfg.lab?[{say:'甲：24 ÷ 30 = <b>0.80</b>'},{say:'乙：9 ÷ 20 = <b>0.45</b>'}]:[{say:'只知道五袋一共 50 次，33 次正面'},{say:'谁抛的，多偏，都不知道'}],
+ fw:'数一数，就是取平均，也就是第一行代码里 Φ 只剩一列 1。下一步给每一次抛都打上几折，它就成了加权平均。'},
+{t:'先猜，再算',on:()=>['lane','post',...(cfg.h>1&&cfg.h%2===0?['rib']:[])],cfg:{h:2},run:'half',code:()=>cfg.h%2?['coin','guess','share','last','say1']:['coin','guess','share','count','loop','say1','say2'],own:'half',inset:'like',cam:()=>PG.fit(X.S,B.c,DC,TALL?{t:.27}:{t:.2}),
+ d:'那就先随便猜：甲 0.60，乙 0.50。第一步，看每一袋像谁几分。第 2 袋 9 正 1 反，甲抛得出的机会是 0.0040，乙是 0.0010，除以总和，像甲 80%。这就是第0层改主意的那一行，算出来的几分，叫责任。第二步，照这几分记账：第 2 袋的 9 个正面，7.2 个记给甲，1.8 个记给乙。五袋都记完，重新数一遍：甲 0.71，乙 0.58。',
+ f:()=>['\\text{像甲} = \\frac{\\text{甲抛得出的机会}}{\\text{甲的} + \\text{乙的}}',{say:Q.r?`像甲：<b>${yes(Q.r)}</b>`:'还没猜，五袋都在正中间'},{say:Q.s?`甲 ${fmt(Q.s[0],1)} 正 ${fmt(Q.s[1],1)} 反 → <b>${f2(Q.a)}</b>；乙 ${fmt(Q.s[2],1)} 正 ${fmt(Q.s[3],1)} 反 → <b>${f2(Q.b)}</b>`:`现在猜的是：甲 <b>${f2(Q.a)}</b>，乙 <b>${f2(Q.b)}</b>`}],
+ fw:'第一步是第二行代码，改主意，书上叫 E 步；第二步是第一行代码，K 换成像谁几分，书上叫 M 步。两行从这里开始轮流跑。'},
+{t:'来回十趟，停住了',on:['lane','post','rib'],cfg:{h:20},run:'coin',code:['coin','guess','share','count','loop','say1','say2','score'],own:'coin',inset:'bias',cam:()=>PG.fit(X.S,B.c,DC,TALL?{t:.27}:{t:.2}),
+ d:'换上新的偏法，再猜，再算。五袋越走越开：第 2、3 袋靠向甲，第 1、4 袋靠向乙。到第 10 趟，甲 0.80，乙 0.52，再走多少趟也不动了。这样来回走，叫 EM。得分是“照这两枚硬币，正好抛成这五袋”的机会，取了对数。它一趟比一趟高，绝不会掉头，这一点有人证明过。乙比 0.45 高了一截，主要怪第 5 袋：7 正 3 反，它自己也说不准，四成记给了乙。',
+ f:()=>['\\text{甲} = \\frac{\\text{记给甲的正面}}{\\text{记给甲的全部}}',{say:`第 <b>${Q.t}</b> 趟：甲 <b>${f2(Q.a)}</b>，乙 <b>${f2(Q.b)}</b>`},{say:`得分 <b>${fmt(Q.l,3)}</b>，越高越好`}],
+ fw:'第15层分母算不动的时候，也是先按住一边调另一边，再换过来，来回走。'},
+{t:'三座山，自己挪到位',on:['tab','peng','hill','pole'],cfg:{t:999,c:999},run:'hill',code:['load','hill','like','em','miss'],own:'hill',inset:'score',cam:()=>PG.fit(X.S,[B.h],DT,TALL?{t:.25,r:.05}:{l:.06,t:.1}),
+ d:'换成企鹅，看嘴长和嘴厚。两枚硬币换成三座山，就是第5层那种：在哪，多胖，往哪边斜，占几成。随便抓三只，把山堆在它们脚下，这回三只全是金图，偏得厉害。还是那两步：每只像每座山几分，照这几分把山重新堆一遍。山先塌下去，再一点点分开，来回 55 趟停住。没有人告诉过它谁是哪一种，342 只里，只有 12 只和真品种对不上。',
+ f:()=>['\\text{像第 k 座几分} = \\frac{\\text{占几成}_k \\times \\text{山高}_k}{\\text{三座的加起来}}',{say:`来回 <b>${cfg.t}</b> 趟，得分 <b>${fmt(Q.l,1)}</b>`},{say:`对不上 ${badN()}；九成五以上把握的 <b>${sure()}</b> 只`}],
+ fw:'几座山混成一片，书上叫高斯混合。第16层雾里的企鹅，走在哪一格也是藏着的，每走一步，都要算一遍它在每一格几分。'},
+{t:'几分像，改成是或不是',on:()=>['tab','peng','cut','pole','bad',...(cfg.soft?['oval']:['tie'])],cfg:{t:999},run:'km',code:['load','km','miss2'],own:'soft',inset:'sse',cam:()=>PG.fit(X.S,[B.h],DT,TALL?{t:.25,r:.05}:{l:.06,t:.1}),
+ d:'嫌几分几分的麻烦，可以改成一句话：离哪个中心近，整只就归哪个。中心再挪到自己人的正中间，6 趟就停了。这叫 k 均值，又快又省事，342 只里 25 只和真品种对不上，是三座山的两倍。差在哪？它只认远近，等于说每一群都是圆的，一样胖，边界也就只能是直直的中垂线。可是金图和帽带都是斜着的长条，一头伸出去，就划到别人家去了。',
+ f:()=>[{say:cfg.soft?'三座山来回 <b>55</b> 趟，分界线能拐弯':`走了 <b>${cfg.t}</b> 趟，离中心的平方和 <b>${fmt(Q.J,1)}</b>`},{say:`和真品种对不上：${badN()}`}],
+ fw:'把三座山都捏成一样细的圆锥，几分像就只剩 0 和 1，EM 也就成了 k 均值。第8层问的是最近的邻居，这里问的是最近的中心。'},
+{t:'分几群合适',on:['tab','peng','hill','pole'],cfg:{k:3,seed:BEST[3],t:999,c:999},play:['k',[1,2,3,4,5,6,3],1.35],code:['load','hill','like','em','bic'],own:'k',inset:'k',cam:()=>PG.fit(X.S,[B.h],DT,TALL?{t:.25,r:.05}:{l:.06,t:.1}),
+ d:'三座是我们说的。要是不知道有几群呢？从 1 座试到 6 座，每种都多试些起点，挑得分最高的。山越多，得分总会越高：一只企鹅一座山，又细又尖，得分能冲上天。这是第2层的弯过头，换了个样子。所以要扣分：一座山 6 个数，多用一个数，扣 2.9 分。扣完再比，三座最高。这个扣法叫 BIC，它估的是第3层那个分母：把山所有的摆法都算上，平均配得上数据几分。',
+ f:()=>['\\text{剩下} = \\text{得分} - \\frac{\\text{几个数}}{2}\\ln 342',{say:`<b>${cfg.k}</b> 座山，${6*cfg.k-1} 个数：<b>${fmt(Q.l,1)}</b> − <b>${fmt(fine(cfg.k),1)}</b> = <b>${fmt(rest(),1)}</b>`}],
+ fw:'第0层说分母只管把总和变成 1，第3层拿它比谁配得上数据，这里拿它定分几群。第15层，它就算不动了。'},
+{t:'揭一半谜底',on:()=>['tab','peng','line',...(cfg.tag?['bad']:[])],cfg:{},code:['load','hill','like','em','slope'],own:'tag',cam:()=>PG.fit(X.S,[B.t],DT,TALL?{t:.05,r:.05}:{t:.05,b:.03}),
+ d:'第1层留了个谜：342 只一起画线，嘴越长，嘴越薄。现在照它自己分的三群，一群画一条，还是第一行代码，K 换成像这一群几分。三条全往上走：嘴越长，嘴越厚。毛病出在混在一起：阿德利嘴短而厚，金图嘴长而薄，两群的中心一高一低，就把每一群自己的方向盖住了。掀开标签看看，只有 12 只换了颜色，三条线照样往上。品种凭什么能把关系翻过来？另一半谜底，在第13层。',
+ f:()=>[{say:`一起画：嘴长多 1 毫米，嘴厚 <b>${sg(Q.all[1])}</b> 毫米`},{say:`一群一条：蓝 <b>${sg(Q.w[0][1])}</b>，紫 <b>${sg(Q.w[1][1])}</b>，橙 <b>${sg(Q.w[2][1])}</b>`}],
+ fw:'第13层画出谁影响谁：品种一头连着嘴长，一头连着嘴厚。知道了品种，两个才说真话。'}
+];
+const EXPS={
+same:{t:'起点一模一样，永远分不开',no:1,step:3,on:['lane','post','rib'],code:['coin','guess','share','count','loop','say1','say2'],own:'same',inset:'bias',run:'coin',cfg:{a0:.5,b0:.5,h:80},cam:()=>PG.fit(X.S,B.c,DC,TALL?{t:.27}:{t:.2}),
+ d:'甲和乙都从 0.50 猜起，每一袋像甲像乙，就都是一半一半；正面反面对半分，重新一数，两边还是一样，都是 0.66。再走一万趟，也分不开。只要拨开一丁点，甲 0.51，乙 0.50，10 趟就分开了；只差百万分之一，也不过 32 趟。要是一开始把甲猜得比乙低，走完以后，甲乙的名字就对调了：它只管分成两堆，哪一堆叫甲，它不在乎。',
+ f:()=>[{say:`起点：甲 <b>${start(cfg.a0)}</b>，乙 <b>${start(cfg.b0)}</b>`},{say:`第 <b>${Q.t}</b> 趟：甲 <b>${f2(Q.a)}</b>，乙 <b>${f2(Q.b)}</b>`}],
+ fw:'神经网络一开始要把参数随机撒开，不能全从 0 出发，也是这个道理：起点一样，永远一样。'},
+stuck:{t:'起点不好，停在半路',no:2,step:4,on:['tab','peng','hill','pole'],code:['load','hill','like','em','miss'],own:'stuck',inset:'score',run:'hill',cfg:{seed:33,t:999,c:999},cam:()=>PG.fit(X.S,[B.h],DT,TALL?{t:.25,r:.05}:{l:.06,t:.1}),
+ d:'换三只企鹅，把山堆在它们脚下。这回一座山盖住了阿德利和帽带，另外两座把金图劈成了两半。得分停在 −860.8，比最好的 −822.0 低得多，可是从这里往哪边挪一点，都不会更高，它就不动了，116 只对不上。EM 只保证一趟比一趟好，不保证最好。办法很笨：多抓几次，挑得分最高的。抓 200 次，157 次走到了最好的那里。',
+ f:()=>[{say:`来回 <b>${cfg.t}</b> 趟，得分 <b>${fmt(Q.l,1)}</b>，最好的是 −822.0`},{say:`和真品种对不上：${badN()}`}],
+ fw:'第4层的碗只有一个底，从哪出发都一样。这里坑坑洼洼，起点就要紧了。'},
+moon:{t:'两个月牙，要牵着手找',no:3,step:5,on:()=>['moon',...(cfg.way==='hand'?['hand']:['mark'])],code:()=>cfg.way==='hand'?['dice','moon','hand']:['dice','moon',cfg.way==='km'?'mkm':'mhill','mmiss'],own:'way',inset:()=>cfg.way==='hand'?'join':'',cfg:{},cam:()=>PG.fit(X.S,[B.m],DM,TALL?{t:.27}:cfg.way==='hand'?{l:.13,t:.12}:{t:.06}),
+ d:'200 只企鹅站成两个月牙，互相扣着。k 均值错 47 只，两座山错 51 只：它们找的都是一团一团的，月牙不是一团。换个办法：不找中心，只看邻居，够得着的就牵上手，牵成一串的算一群。手长 2 米，正好牵成两串，一只不错。手短了，碎成十几串；手长到 3 米，两串又连成了一串。这样不用先说分几群，可是得先说手有多长。',
+ f:()=>[{say:cfg.way==='hand'?`够得着 <b>${fmt(cfg.e,1)}</b> 米，牵成 <b>${Q.n}</b> 串`:cfg.way==='km'?'k 均值：离哪个中心近，就归哪个':'两座山：像哪座几分，挑大的'},{say:Q.err===null?(Q.n<2?'两个月牙连成了一群':'月牙碎了，数不出两群'):`200 只里分错 <b>${Q.err}</b> 只`}],
+ fw:'手从短到长慢慢放，谁先牵上谁，一路记下来是一棵树，叫层次聚类。只许身边够挤的企鹅牵别人，就是 DBSCAN。'}
+};
+const start=v=>v===.5||Math.abs(v-.5)>1e-4?f2(v):'0.500001';
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),SITE='https://wuliubao.github.io/coin-to-graph/data/',py=v=>v===.5||Math.abs(v-.5)>1e-4?v.toFixed(2):v.toFixed(6);
+  if(isCoin()){
+    add('imp','import numpy as np');add('coin','正 = np.array([5, 9, 8, 4, 7])','# 五袋，每袋抛 10 次，几次正面');
+    if(X.is(1)){if(!cfg.lab){add('known','print(正.mean() / 10)','# 标签撕了，只知道五袋一起偏多少 → 0.66',1);return O}add('known','是甲 = np.array([0, 1, 1, 0, 1])','# 标签还在：哪几袋是甲抛的');add('known','print(正[是甲 == 1].mean() / 10)','# 甲偏多少 → 0.80',1);add('known','print(正[是甲 == 0].mean() / 10)','# 乙偏多少 → 0.45',1);return O}
+    add('guess',`甲, 乙 = ${py(cfg.a0)}, ${py(cfg.b0)}`,'# 随便猜一个');add('sec','');add('share','def 像甲(甲, 乙):','# 第二行代码：抓到哪枚都是一半机会，先验约掉了');add('share','    a, b = (p ** 正 * (1 - p) ** (10 - 正) for p in (甲, 乙))','# 两枚各抛得出这一袋的机会');add('share','    return a / (a + b)','# 除以总和');
+    add('count','def 数一数(r):','# 第一行代码：Φ 只剩一列 1，K 是像几分，解出来就是加权平均');add('count','    return (r * 正).sum() / (r * 10).sum()','# 记过来的正面 ÷ 记过来的全部');add('sec','');
+    if(Q.t){add('loop',`for _ in range(${Q.t}):`);add('loop','    r = 像甲(甲, 乙)','# 猜：每一袋像谁几分');add('loop','    甲, 乙 = 数一数(r), 数一数(1 - r)','# 算：照这几分记账，重新数')}if(cfg.h%2)add('last','r = 像甲(甲, 乙)',Q.t?'# 再猜半趟':'# 猜：每一袋像谁几分');
+    if(cfg.h)add('say1','print(r)',`# 像甲几分 → ${Q.r.map(v=>f2(v)).join(', ')}`,1);add('say2','print(甲, 乙)',`# 现在的偏法 → ${f2(Q.a)}, ${f2(Q.b)}`,1);
+    if(X.is(3)||X.is('same')){add('sec','');add('score','from math import comb');add('score','机会 = [comb(10, h) * sum(p ** h * (1 - p) ** (10 - h) / 2 for p in (甲, 乙)) for h in 正.tolist()]');add('score','print(np.log(机会).sum())',`# 得分 → ${fmt(Q.l,3)}`,1)}return O;
+  }
+  if(isMoon()){
+    add('imp','import numpy as np');if(cfg.way!=='hand')add('imp','from sklearn.'+(cfg.way==='km'?'cluster import KMeans':'mixture import GaussianMixture'));add('imp','from math import cos, sin, pi, log, sqrt');add('sec','');add('dice','def 骰子(s):','# 和页面上同一串随机数');add('dice','    while True:');add('dice','        s = s + 0x6D2B79F5 & 0xffffffff; t = (s ^ s >> 15) * (1 | s) & 0xffffffff');add('dice','        t = t + ((t ^ t >> 7) * (61 | t) & 0xffffffff) & 0xffffffff ^ t; yield (t ^ t >> 14) / 2 ** 32');
+    add('dice','r = 骰子(1); 钟 = lambda: sqrt(-2 * log(next(r))) * cos(2 * pi * next(r))');add('sec','');add('moon','M = []');add('moon','for i in range(200):','# 两个月牙，半径 10 米，轮流站一只');add('moon','    t = pi * next(r); x, y = (1 - cos(t), .5 - sin(t)) if i % 2 else (cos(t), sin(t))');add('moon','    M.append((10 * (x + .08 * 钟()), 10 * (y + .08 * 钟())))');add('moon','M = np.array(M); 真 = np.arange(200) % 2');add('sec','');
+    if(cfg.way==='hand'){add('hand','远 = np.sqrt(((M[:, None] - M) ** 2).sum(-1)); 群 = np.arange(200)','# 一开始各站各的');add('hand',`for i, j in np.argwhere(远 <= ${fmt(cfg.e,1)}):`,'# 够得着的就牵手');add('hand','    群[群 == 群[j]] = 群[i]','# 两串并成一串');add('hand','print(len(set(群)))',`# 牵成几串 → ${Q.n}`,1);if(Q.err!==null){add('hand','错 = ((群 == 群[0]) != (真 == 0)).sum()');add('hand','print(min(错, 200 - 错))',`# 分错几只 → ${Q.err}`,1)}}
+    else{if(cfg.way==='km')add('mkm','群 = KMeans(2, n_init=10, random_state=0).fit_predict(M)','# 离哪个中心近，就归哪个');else{add('mhill',"山 = GaussianMixture(2, n_init=20, init_params='random_from_data', random_state=0, tol=1e-8, max_iter=999)");add('mhill','群 = 山.fit_predict(M)','# 像哪座几分，挑大的')}add('mmiss','错 = (群 != 真).sum()');add('mmiss','print(min(错, 200 - 错))',`# 分错几只 → ${Q.err}`,1)}return O;
+  }
+  const I=cfg.at?null:drop(cfg.seed,cfg.k),K=isLine()||isKm()&&cfg.soft?3:cfg.k,need=!isKm()||cfg.soft;
+  add('imp','import numpy as np');if(!X.is(6)&&!isLine())add('imp','from itertools import permutations');add('load',`url = '${SITE}penguins.csv'`);add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str); d = d[d[:, 5] != 'NA']",'# 342 只');add('load','X = d[:, 2:4].astype(float); Φ = (X - X.mean(0)) / X.std(0)','# 嘴长、嘴厚，统一单位');add('sec','');
+  const st=isLine()||isKm()&&cfg.soft?`Φ[[${drop(SEED).join(', ')}]]`:cfg.at?`np.array([${cfg.at.map(p=>`[${p.map(v=>v.toFixed(2)).join(', ')}]`).join(', ')}])`:`Φ[[${I.join(', ')}]]`,sm=isLine()||isKm()&&cfg.soft?55:cfg.t,num=['','一','两','三','四','五','六'][K];
+  if(need){
+    add('hill','def 山(x, m, S):','# 第5层的山：在哪、多胖、往哪边斜');add('hill','    u = x - m; 高 = np.exp(-(u @ np.linalg.inv(S) * u).sum(1) / 2)');add('hill','    return 高 / np.sqrt(np.linalg.det(2 * np.pi * S))');add('sec','');
+    add('like','def 像几分():','# 第二行代码：先验是占几成，似然是山高');add('like','    r = 占 * np.column_stack([山(Φ, m, S) for m, S in zip(中心, 胖瘦)])');add('like','    s = r.sum(1, keepdims=True); return r / s, np.log(s).sum()','# 除以总和；得分');add('sec','');
+    add('em',`中心 = ${st}; 胖瘦 = [np.eye(2) / 4] * ${K}; 占 = np.full(${K}, 1 / ${K})`,cfg.at?'':`# 随便抓${num}只`);
+    if(sm){add('em',`for _ in range(${sm}):`);add('em','    r, _ = 像几分()','# 猜：每只像每座山几分');add('em','    占 = r.mean(0); 中心 = [np.average(Φ, 0, k) for k in r.T]','# 算：照这几分，重新堆山');add('em','    胖瘦 = [np.cov(Φ.T, aweights=k, bias=True) + 1e-6 * np.eye(2) for k in r.T]')}
+    add('em','r, 得分 = 像几分()');if(!isKm()&&!isLine()){add('em','print(得分)',`# → ${fmt(Q.l,1)}`,1)}
+  }else{
+    add('km',`中心 = ${st}`,cfg.at?'':'# 随便抓三只');add('km',`for _ in range(${cfg.t}):`);add('km','    群 = ((Φ[:, None] - 中心) ** 2).sum(-1).argmin(1)','# 是或不是：离谁近就归谁');add('km','    中心 = np.array([Φ[群 == k].mean(0) for k in range(3)])','# 中心挪到正中间');add('km','远 = ((Φ[:, None] - 中心) ** 2).sum(-1); 群 = 远.argmin(1)');add('km','print(远.min(1).sum())',`# 离中心的平方和 → ${fmt(Q.J,1)}`,1);
+  }
+  if(X.is(6)){add('sec','');add('bic',`print(得分 - ${6*cfg.k-1} / 2 * np.log(342))`,`# 一座山 6 个数，占几成加起来是 1，省一个；扣完剩 → ${fmt(rest(),1)}`,1);return O}
+  if(isLine()){const nm=[0,1,2].map(s=>done().name.indexOf(s));add('sec','');add('slope','F = np.column_stack([np.ones(342), X[:, 0]]); y = X[:, 1]','# 拿嘴长猜嘴厚');add('slope','斜 = lambda K: np.linalg.solve(F.T @ (K[:, None] * F), F.T @ (K * y))[1]','# 第一行代码');add('slope','print(斜(np.ones(342)))',`# 一起画：嘴长多 1 毫米，嘴厚多多少 → ${fmt(Q.all[1],3)}`,1);
+    if(cfg.tag){add('slope',"print([斜((d[:, 0] == s) * 1.) for s in ('Adelie', 'Chinstrap', 'Gentoo')])",`# 照真的品种，一群一条 → ${Q.w.map(w=>fmt(w[1],3)).join(', ')}`,1)}else add('slope',`print([斜(r[:, k]) for k in (${nm.join(', ')})])`,`# 一群一条，K 是像这一群几分 → ${Q.w.map(w=>fmt(w[1],3)).join(', ')}`,1);return O}
+  const ms=need?'miss':'miss2';add('sec','');if(need)add(ms,'群 = r.argmax(1)');add(ms,'种 = np.unique(d[:, 0], return_inverse=True)[1]','# 掀开标签：0 阿德利，1 帽带，2 金图');add(ms,'错 = [(np.array(p)[群] != 种).sum() for p in permutations(range(3))]','# 群的名字是随便起的，六种起法都试');add(ms,'print(min(错))',`# 对不上几只 → ${match(need?Q.H?Q.H[cfg.t].r.map(top):Q.r.map(top):Q.z).bad.length}`,1);return O;
+}
+const two=()=>X.is(1)?{line:1,on:['Φ','y'],note1:cfg.lab?'Φ 只剩一列 1，解出来就是平均：数一数正面':'不知道谁抛的，只能混在一起数',note2:''}:X.is(2)?(cfg.h%2?{line:2,on:['似然','分母'],note1:'',note2:'似然：甲、乙各抛得出这一袋的机会。算完就是像谁几分'}:cfg.h?{line:1,on:['K','Φ'],note1:'K 换成像谁几分，Φ 只剩一列 1：解出来是加权平均',note2:''}:{line:3,on:['K','似然','分母'],note1:'等着第二行算出几分，当 K',note2:'先算这一行'}):isMoon()?(cfg.way==='hand'?{line:3,on:[],note1:'这个办法两行都用不上：不找中心，也不堆山',note2:''}:cfg.way==='km'?{line:3,on:['K','分母'],note1:'K 只剩 0 和 1：照样取平均',note2:'不算几分，直接挑最近的'}:{line:3,on:['K','先验','似然','分母'],note1:'照这几分重新堆山',note2:'每只像哪座山几分'}):X.is(6)?{line:2,on:['分母'],note1:'',note2:'换个座数，分母就变了：谁大，谁更配得上数据'}:isLine()?{line:1,on:['K'],note1:'K 换成像这一群几分，一群解一次',note2:''}:isKm()&&!cfg.soft?{line:3,on:['K','分母'],note1:'K 只剩 0 和 1：照样取平均',note2:'不算几分，直接挑最近的'}:{line:3,on:['K','先验','似然','分母'],note1:'照这几分重新算：K 是像谁几分',note2:'猜每一个像谁几分。两行轮流跑，就是 EM'};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,btns=(...a)=>`<div class="btns">${a.join('')}</div>`;
+const own={
+  lab:()=>seg('标签',[[1,'贴着'],[0,'撕掉']],cfg.lab,'lab'),
+  half:()=>btns(btn('half',cfg.h%2?'算：照这几分记账':'猜：像谁几分',1),btn('zero','从头来')),
+  coin:()=>btns(btn('round','再来一趟',1),btn('rerun','从头跑')),
+  hill:()=>btns(btn('step',cfg.c<cfg.t?'猜：重新染色':'算：重新堆山',1),btn('rerun','从头跑'),btn('end','跑到底')),
+  soft:()=>seg('怎么分',[[0,'是或不是'],[1,'几分像']],cfg.soft,'soft')+(cfg.soft?'':btns(btn('kstep','走一趟',1),btn('rerun','从头跑'))),
+  k:()=>seg('几座山',[1,2,3,4,5,6].map(k=>[k,k]),cfg.k,'k'),
+  tag:()=>seg('颜色',[[0,'它自己分的'],[1,'真的品种']],cfg.tag,'tag')+seg('画线',[['one','一起一条'],['three','一群一条'],['both','都画']],cfg.ln,'ln'),
+  same:()=>seg('起点差',[[0,'一点不差'],[.01,'0.01'],[.000001,'百万分之一']],Math.round((cfg.a0-cfg.b0)*1e6)/1e6,'gap'),
+  stuck:()=>btns(btn('again','换三只再跑',1),btn('good','放在好起点'),btn('bad','放回坏起点')),
+  way:()=>seg('怎么分',[['hand','牵手'],['km','k 均值'],['em','两座山']],cfg.way,'way')
+};
+function status(){
+  if(X.is(1))return cfg.lab?'<b>标签还在：一袋一袋倒过去，数一数就行。</b> 每根柱子，蓝的是正面占几成，橙的是反面占几成。':'<b>标签撕了：每一袋都不知道该倒给谁。</b> 两根柱子也就量不出来了。';
+  if(isCoin())return E.run?`<b>第 ${Q.t} 趟。</b> 靠左是像甲，靠右是像乙，越靠边越有把握。`:cfg.h%2?`<b>猜完了：每一袋挪到了自己像谁的位置。</b> 靠左像甲，靠右像乙。点一袋，左上角的小图就换成它的。`:cfg.h?`<b>算完了：甲 ${f2(Q.a)}，乙 ${f2(Q.b)}。</b> 带子越粗，记过去的越多。拖柱子上的绿环，换个起点再猜。`:`<b>还没猜。</b> 五袋都停在正中间。绿环是现在猜的偏法，能拖。`;
+  if(X.is(0)||X.is(4)||X.is('stuck'))return cfg.c<0?'<b>企鹅还是灰的，山刚堆好。</b> 绿球压着的，就是山顶在哪。':cfg.c<cfg.t?`<b>第 ${cfg.t} 趟：山照上一次的几分重新堆好了。</b> 企鹅的颜色还没跟上。`:`<b>${E.run?'正在走':'走了'} ${cfg.t} 趟${!E.run&&cfg.t>=Q.T?'，停住了':''}。</b> 颜色越纯，越有把握；发灰的，像两座山。${X.is(0)?'':'拖山顶的球，把山搬走再看。'}`;
+  if(isKm())return cfg.soft?'<b>几分像：分界线拐弯，椭圆有胖有瘦。</b> 头上有红球的，和真品种对不上。':`<b>走了 ${cfg.t} 趟${cfg.t>=Q.T&&!E.run?'，停住了':''}。</b> 每只牵一根线到自己的中心，绿线是分界。头上有红球的，和真品种对不上。`;
+  if(X.is(6))return `<b>${cfg.k} 座山，剩 ${fmt(rest(),1)} 分${cfg.k===3?'，最高':''}。</b> ${cfg.k===1?'一座山盖住了所有的企鹅，又矮又胖。':cfg.k===2?'山不够，蓝的那座底下挤着两群。':cfg.k===3?'再多一座，得分涨 10.9，要扣 17.5，不划算。':cfg.k>4?'有一座只管得住几只，又小又尖。':'多出来的一座，插在两群中间。'}`;
+  if(isLine())return cfg.tag?'<b>掀开标签：头上有红球的 12 只换了颜色。</b> 三条线还是往上走。':'<b>白线是 342 只一起画的，往下走；三条彩线是一群一条，往上走。</b>';
+  return cfg.way==='hand'?`<b>够得着 ${fmt(cfg.e,1)} 米，牵成 ${Q.n} 串。</b> 拖滑块，把手放长收短。绿圈是一只企鹅够得着的地方，指到谁，圈就跟到谁。`:cfg.way==='km'?'<b>分界线是直的，把两个月牙都切成了两截。</b>':'<b>两个椭圆横在中间，各占了两个月牙的一截。</b>';
+}
+function ui(){
+  const R=(k,n,t)=>{$('#n'+k).textContent=n;$('#r'+k).textContent=t},no=['—','—'],bad=Q.bad?Q.bad.length+' 只':'—';let L;
+  if(isCoin())L=[['甲偏',Q.a===null?'？':f2(Q.a)],['乙偏',Q.b===null?'？':f2(Q.b)],['得分',X.is(1)?'—':fmt(Q.l,3)],['来回',X.is(1)?'—':Q.t+(cfg.h%2?' 趟半':' 趟')]];
+  else if(X.is(6))L=[['剩下',fmt(rest(),1)],['得分',fmt(Q.l,1)],['扣掉',fmt(fine(cfg.k),1)],['几个数',6*cfg.k-1+' 个']];
+  else if(isHill())L=[['对不上',bad],['得分',fmt(Q.l,1)],['来回',cfg.t+' 趟'],['有把握',sure()+' 只']];
+  else if(isKm())L=[['对不上',bad],['平方和',cfg.soft?'—':fmt(Q.J,1)],['走了',cfg.soft?'55 趟':cfg.t+' 趟'],no];
+  else if(isLine())L=[['一起画',sg(Q.all[1])],['蓝的',sg(Q.w[0][1])],['紫的',sg(Q.w[1][1])],['橙的',sg(Q.w[2][1])]];
+  else L=[['分错',Q.err===null?'—':Q.err+' 只'],['分成',Q.n+(cfg.way==='hand'?' 串':' 群')],['够得着',cfg.way==='hand'?fmt(cfg.e,1)+' 米':'—'],no];
+  L.forEach((q,i)=>R(i+1,...q));
+  const set=(id,on,v,t,o)=>{const e=$('#s'+id);if(o)Object.assign(e,o);e.value=v;e.disabled=!on;$('#v'+id).textContent=on?t:'—'},co=isCoin()&&!X.is(1),hl=X.is(0)||X.is(4)||X.is('stuck'),km=isKm()&&!cfg.soft;
+  set('A',co,cfg.a0,start(cfg.a0));set('B',co,cfg.b0,start(cfg.b0));set('T',co||hl||km,co?cfg.h/2:cfg.t,co?Q.t+(cfg.h%2?' 趟半':' 趟'):cfg.t+' 趟',{min:0,max:co?far():hl||km?Q.T:10,step:co?.5:1});set('E',isMoon()&&cfg.way==='hand',cfg.e,fmt(cfg.e,1)+' 米');$('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const G='#00F2A9',B1='#7DD3FC',GR='#94A3B8';
+  if(k==='like'){const h=HEAD[cfg.bag],q=Q.H[(Math.max(1,cfg.h)-1)>>1],u=toss(q.a,h),v=toss(q.b,h),m=toss(h/TOSS,h),hi=Math.min(m*1.15,Math.max(u,v)*1.3),p=[[]],f=x=>fmt(x,4),w=q.a>=q.b;for(let x=0;x<=1.0001;x+=.01){const y=toss(x,h);if(y<=hi)p[p.length-1].push([x,y]);else if(p[p.length-1].length)p.push([])}tt.innerHTML=`${TALL?`${cfg.bag+1} 袋：`:`抛得出第 ${cfg.bag+1} 袋：`}<span style="color:${TH[0]}">甲 ${f(u)}</span>，<span style="color:${TH[1]}">乙 ${f(v)}</span>`;
+    PG.chart(sv,{h:118,l:14,x:[0,1],y:[0,hi],xt:TALL?[[0,'0'],[.5,'0.5'],[1,'偏 1']]:[[0,'偏 0'],[.25,'0.25'],[.5,'0.5'],[.75,'0.75'],[1,'1']],lines:p.filter(s=>s.length>1).map(s=>({p:s,c:GR,w:1.6})),segs:[],vs:[],bars:[{x0:q.a-.012,x1:q.a+.012,y:u,c:TH[0],o:.85},{x0:q.b-.012,x1:q.b+.012,y:v,c:TH[1],o:.85}],dots:[{x:q.a,y:u,c:TH[0],r:4.5},{x:q.b,y:v,c:TH[1],r:4.5}]})}
+  else if(k==='bias'){const T=far(),L=[...Array(T+1).keys()];tt.innerHTML=TALL?'来回几趟，两枚各偏多少':'两枚各偏多少（虚线：标签还在时）';PG.chart(sv,{h:118,x:[0,T],y:[.3,1],xt:TALL||T>10?[0,T/2,[T,T+' 趟']]:[0,2,4,6,8,[T,T+' 趟']],yt:[[.4,'0.4'],[.6,'0.6'],[.8,'0.8']],grid:1,lines:[{p:[[0,.8],[T,.8]],c:TH[0],w:1.1,dash:'3 3',o:.7},{p:[[0,.45],[T,.45]],c:TH[1],w:1.1,dash:'3 3',o:.7},{p:L.map(t=>[t,Q.H[t].a]),c:TH[0],w:1.9},{p:L.map(t=>[t,Q.H[t].b]),c:TH[1],w:1.9}],vs:[{x:Q.t,c:G}],dots:[{x:Q.t,y:Q.a,c:TH[0],r:4},{x:Q.t,y:Q.b,c:TH[1],r:4}]})}
+  else if(k==='score'){const T=Q.T;tt.innerHTML=TALL?'来回几趟，得分多少':'来回几趟，得分多少（虚线是最好的）';PG.chart(sv,{h:118,l:38,x:[0,T],y:[-960,-810],xt:[0,Math.round(T/2),[T,T+' 趟']],yt:[[-950,'−950'],[-900,'−900'],[-850,'−850']],grid:1,lines:[{p:[[0,-821.97],[T,-821.97]],c:GR,w:1.2,dash:'3 3'},{p:Q.H.map((h,t)=>[t,h.l]),c:B1,w:1.8}],vs:[{x:cfg.t,c:G}],dots:[{x:cfg.t,y:Q.l,c:G,r:4}]})}
+  else if(k==='sse'){if(cfg.soft){const T=done().length-1,H=done();tt.innerHTML='三座山：来回几趟，得分多少';PG.chart(sv,{h:118,l:38,x:[0,T],y:[-960,-810],xt:[0,30,[T,T+' 趟']],yt:[[-950,'−950'],[-900,'−900'],[-850,'−850']],grid:1,lines:[{p:H.map((h,t)=>[t,h.l]),c:B1,w:1.8}],dots:[{x:T,y:H[T].l,c:G,r:4}]});return}
+    const T=Q.T;tt.innerHTML=TALL?'走几趟，平方和多少':'走几趟，离中心的平方和多少';PG.chart(sv,{h:118,l:38,x:[0,T],y:[0,1300],xt:[...Array(T).keys(),[T,T+' 趟']].filter((_,i)=>T<9||i%3===0||i===T),yt:[0,500,[1000,'1,000']],grid:1,lines:[{p:Q.K.map((h,t)=>[t,h.J]),c:B1,w:1.8}],vs:[{x:cfg.t,c:G}],dots:[{x:cfg.t,y:Q.J,c:G,r:4}]})}
+  else if(k==='k'){const L=memo('six',()=>[1,2,3,4,5,6].map(n=>{const H=em(drop(BEST[n],n).map(i=>X2[i]),X2,600,1e-7);return H[H.length-1].l}));tt.innerHTML=`<span style="color:${B1}">得分</span>，<span style="color:#FDE68A">扣完剩下</span>：几座山最高`;PG.chart(sv,{h:118,l:38,x:[.7,6.3],y:[-990,-780],xt:[1,2,3,4,5,[6,'6 座']],yt:[[-950,'−950'],[-900,'−900'],[-850,'−850'],[-800,'−800']],grid:1,lines:[{p:L.map((l,i)=>[i+1,l]),c:B1,w:1.8},{p:L.map((l,i)=>[i+1,l-fine(i+1)]),c:'#FDE68A',w:1.8}],vs:[{x:cfg.k,c:G}],dots:[...L.flatMap((l,i)=>[{x:i+1,y:l,c:B1,r:2.4},{x:i+1,y:l-fine(i+1),c:'#FDE68A',r:2.4}]),{x:cfg.k,y:rest(),c:G,r:4.4}]})}
+  else{const p=[];for(let e=.8;e<=3.201;e+=.02)p.push([e,Math.min(30,strings(e))]);tt.innerHTML=TALL?'手多长，牵成几串':'够得着几米，牵成几串';PG.chart(sv,{h:118,x:[.8,3.2],y:[0,30],xt:[1,1.5,2,2.5,[3,'3 米']],yt:[[0,'0'],[10,'10'],[20,'20'],[30,'30']],grid:1,lines:[{p:[[.8,2],[3.2,2]],c:GR,w:1.1,dash:'3 3'},{p,c:B1,w:1.8}],vs:[{x:cfg.e,c:G}],dots:[{x:cfg.e,y:Math.min(30,Q.n),c:G,r:4}]})}
+}
+
+/* ---------- 3D ---------- */
+const TALL=PG.tall(),E={},MINT=0x00F2A9,RED=0xF43F5E,ICE=0xF0F9FF,GREYP=[.56,.63,.74],DT=PG.dir(.03,TALL?1.2:.92,1),DC=PG.dir(.03,TALL?1.3:1.2,1),DM=PG.dir(0,TALL?1.9:1.3,1);
+const TW=TALL?6.6:8.8,TD=TALL?5.8:6,NX=TALL?43:58,NZ=TALL?38:40,HM=TALL?1.6:1.9,HTOP=TALL?2.45:3,PTOP=1.45,AX0={...PG.AX[0],lo:31,hi:61,step:TALL?10:5},AX1={...PG.AX[1],lo:12.4,hi:22.4,step:2};
+const CO=TALL?{L:5.1,dz:.86,r:.108,n:10,px:2.16,pz:3.75,H:1.8,W:.76}:{L:6.7,dz:1.3,r:.178,n:5,px:4.85,pz:0,H:2.8,W:.82};CO.st=2*CO.r+(TALL?.04:.05);CO.tw=CO.n*CO.st+.12;CO.td=TOSS/CO.n*CO.st+.1;CO.x=j=>(j%CO.n-(CO.n-1)/2)*CO.st;CO.z=j=>(Math.floor(j/CO.n)-(TOSS/CO.n-1)/2)*CO.st;      // 五条道多长、隔多远，硬币多大，两根柱子在哪
+const MS=TALL?.196:.27,MW=TALL?7.3:9.8,MD=TALL?4.7:6,lz=i=>(i-2)*CO.dz,tx=r=>(CO.L-CO.tw)/2*(1-2*(r===null?.5:r)),mx=p=>V3((p[0]-5.3)*MS,0,-(p[1]-2.3)*MS);
+const B={h:PG.b3(-TW/2-(TALL?1.5:1.2),TW/2+.25,-.4,HTOP+.35,-TD/2,TD/2+1.05),t:PG.b3(-TW/2-(TALL?1.5:1.2),TW/2+.25,-.4,.9,-TD/2,TD/2+1.05),c:TALL?[PG.b3(-2.85,2.85,-.2,.5,-2.35,2.7),PG.b3(-2.85,2.85,-.3,1.9,3.1,4.75)]:[PG.b3(-5.7,5.7,-.3,2.8,-3.35,3.75)],m:PG.b3(-MW/2,MW/2,-.2,.7,-MD/2,MD/2)};
+const c0=new THREE.Color(),c1=new THREE.Color(),RGB=PAL.map(h=>[h>>16&255,h>>8&255,h&255].map(v=>v/255)),blend=(r,nm)=>{const c=[0,0,0];r.forEach((w,k)=>{const q=RGB[nm[k]];for(let a=0;a<3;a++)c[a]+=w*q[a]});return c},mixT=r=>c1.set(TWOC[1]).lerp(c0.set(TWOC[0]),r).getHex();
+const spot=(m,y=0)=>E.T.at(MU[0]+m[0]*SD[0],MU[1]+m[1]*SD[1],y),home=i=>E.T.at(V[i][0],V[i][1]),peak=(H,x,y)=>{let t=-1e9;H.forEach(h=>t=Math.max(t,high(h,x,y)));return Math.min(HM*1.35,Math.exp(t)/.28*HM)};      // 山画多高：几座里挑最高的那座
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-7:-2.4,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  const T=E.T=PG.table(S,{group:'tab',w:TW,d:TD,ax:AX0,az:{...AX1,pad:TALL?.18:0}});E.F=PG.flock(S,{group:'peng',data:D,size:.37});E.err=PG.balls(S,{group:'bad',n:200,r:.075,color:RED,glow:true});
+  E.hill=PG.field(S,{group:'hill',table:T,nx:NX,nz:NZ,gap:.97,speed:6.5});E.hx=[...Array(NX)].map((_,i)=>(E.hill.a(i)-MU[0])/SD[0]);E.hz=[...Array(NZ)].map((_,j)=>(E.hill.b(j)-MU[1])/SD[1]);E.cc=new Float32Array(N*3);E.ct=new Float32Array(N*3);
+  // 山顶的球：下面一根柱子，后面拖着走过的路
+  E.pp=PG.bars(S,{group:'pole',n:6,size:.045});E.pb=PG.balls(S,{group:'pole',n:6,r:.16,glow:true});E.tr=PG.bars(S,{group:'pole',n:480,size:.03,opacity:.75});E.lb=[...Array(6)].map((_,k)=>S.label('',[0,-9,0],{group:'pole',cls:'num',when:()=>!E.hide||!E.hide[k]}));E.po=[...Array(6)].map(()=>V3(0,0,0));E.pt=E.po.map(()=>V3(0,0,0));E.np=0;
+  E.gp=new THREE.InstancedMesh(new THREE.SphereGeometry(TALL?.5:.36,8,6),new THREE.MeshBasicMaterial({visible:false}),6);E.gp.frustumCulled=false;S.add('pole',E.gp);
+  E.tie=PG.bars(S,{group:'tie',n:N,size:.016,opacity:.55});E.cut=PG.bars(S,{group:'cut',n:700,size:.07,color:MINT});E.ov=PG.bars(S,{group:'oval',n:144,size:.05});E.ln=PG.bars(S,{group:'line',n:4,size:.11});E.ll=[0,1,2,3].map(()=>S.label('',[0,-9,0],{group:'line'}));
+  lanes(S);moons(S);
+  const mr=E.hr=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),new THREE.MeshBasicMaterial({color:MINT}));mr.rotation.x=Math.PI/2;mr.userData.nvManual=true;mr.visible=false;S.add('peng',mr);E.hov=-1;S.box('all',{x:0,y:1.4,w:14,h:9});MV.stars(S);S.hover(hover);drags(S);S.onFrame(frame);return S;
+}
+/* 五条道，一条一袋：往左是像甲，往右是像乙。两头两根柱子，是两枚硬币 */
+function lanes(S){
+  const C=CO,st=new THREE.MeshLambertMaterial({color:0x566689});MV.island(S,{group:'lane',x:0,y:-.05,z:0,w:C.L+.5,d:C.dz*5+.16});HEAD.forEach((_,i)=>S.add('lane',MV.boxMesh(C.L,.05,C.td+.04,st,0,.015,lz(i))));
+  const zf=C.dz*2.5+.02;E.tk=PG.bars(S,{group:'lane',n:3,size:.03,color:0x94A3B8});[-1,0,1].forEach((s,k)=>E.tk.set(k,V3(s*(C.L-C.tw)/2,.035,-zf),V3(s*(C.L-C.tw)/2,.035,zf)));E.tk.end(3);[[TALL?'准是甲':'一定是甲',-1],['一半一半',0],[TALL?'准是乙':'一定是乙',1]].forEach(([t,s])=>S.label(t,[s*((C.L-C.tw)/2-(TALL?.12:0)),-.05,zf+.42],{group:'lane',cls:'sm'}));
+  E.ty=new THREE.InstancedMesh(new THREE.BoxGeometry(C.tw,.12,C.td),new THREE.MeshLambertMaterial({color:0xffffff}),5);E.ty.frustumCulled=false;for(let i=0;i<5;i++)E.ty.setColorAt(i,c0.set(0x334155));S.add('lane',E.ty);E.sel=PG.bars(S,{group:'lane',n:4,size:.045,color:MINT});
+  const face=(ch,bg)=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),fg='#0B1220';x.fillStyle=bg;x.fillRect(0,0,128,128);x.strokeStyle=fg;x.lineWidth=6;x.beginPath();x.arc(64,64,52,0,7);x.stroke();x.fillStyle=fg;x.font='900 66px "Noto Sans SC","Noto Sans CJK SC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,64,68);const t=new THREE.CanvasTexture(cv);t.center.set(.5,.5);t.rotation=Math.PI/2;return t},lam=(c,m)=>new THREE.MeshLambertMaterial({color:c,map:m||null,emissive:c,emissiveIntensity:m?.12:.18}),geo=new THREE.CylinderGeometry(C.r,C.r,.07,26),mk=(ch,bg,side,n)=>{const t=face(ch,bg),m=new THREE.InstancedMesh(geo,[lam(side),lam(0xffffff,t),lam(0xffffff,t)],n);m.frustumCulled=false;S.add('lane',m);return m};
+  E.cn=[mk('正','#7CCBF7',0x38BDF8,33),mk('反','#F9A866',0xF97316,17)];E.tg=HEAD.map(()=>S.label('',[0,-9,0],{group:'lane'}));E.px=HEAD.map(()=>0);E.pg=HEAD.map(()=>0);
+  E.post=[0,1].map(s=>{const x=(s?1:-1)*C.px,z=C.pz,box=(w,c)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,1,w).translate(0,.5,0),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,0,z);S.add('post',m);return m};MV.island(S,{group:'post',x,y:-.05,z,w:C.W+.7,d:C.W+.7});
+    const p={x,z,s,b:box(C.W,0x38BDF8),o:box(C.W,0xF97316),g:box(C.W*.98,0x3B4862),cur:.5,to:null},gm=new THREE.MeshBasicMaterial({color:MINT}),w=C.W+.14,r=p.r=new THREE.Group();[[0,w/2,w,.07],[0,-w/2,w,.07],[w/2,0,.07,w],[-w/2,0,.07,w]].forEach(([a,b,c,d])=>r.add(MV.boxMesh(c,.06,d,gm,a,0,b)));r.position.set(x,0,z);r.userData.nvManual=true;r.visible=false;S.add('post',r);
+    p.nl=S.label(`<b style="color:${TH[s]};font-size:${TALL?14:17}px">${s?'乙':'甲'}</b>`,[x,-.02,z+C.W/2+(TALL?.5:.62)],{group:'post'});p.vl=S.label('',TALL?[x-(s?1:-1)*(C.W/2+.62),1,z+.2]:[x,C.H+.3,z-C.W/2-.1],{group:'post',cls:'ac'});p.hl=S.label('',[x,-9,z+C.W/2+.02],{group:'post',cls:'num'});p.tl=S.label('',[x,-9,z+C.W/2+.02],{group:'post',cls:'num'});return p});
+  E.rib=PG.bars(S,{group:'rib',n:200,opacity:.85});E.fl=PG.balls(S,{group:'lane',n:100,r:C.r*.8,glow:true});
+}
+// 从第 i 袋到第 s 根柱子，走到 u 成
+const way=(i,s,u)=>{const C=CO,g=s?1:-1,x=E.px[i],a=V3(x+g*C.tw/2,.16,lz(i)),b=TALL?V3(g*(C.px+(i-2)*.14),1,C.pz-C.W/2):V3(g*(C.px-C.W/2),.4+(4-i)*.34,(i-2)*.16),m=TALL?V3(g*(C.L/2+.62),.3,a.z+.2):V3(a.x+(b.x-a.x)*.6,.25+(b.y-.2)*.8,a.z+(b.z-a.z)*.25);return a.multiplyScalar((1-u)**2).addScaledVector(m,2*u*(1-u)).addScaledVector(b,u*u)};
+/* 两个月牙 */
+function moons(S){
+  MV.island(S,{group:'moon',x:0,y:-.05,z:0,w:MW,d:MD});const v=[44,17,200,4200];E.M=PG.flock(S,{group:'moon',data:MOON.map((_,i)=>({i,sp:0,isl:0,sex:1,v})),st:E.F.st,seed:9,size:TALL?.26:.34});MOON.forEach((p,i)=>E.M.put(i,mx(p)));
+  E.hn=PG.bars(S,{group:'hand',n:2100,size:.035,opacity:.8});const g=E.rg=new THREE.Mesh(new THREE.TorusGeometry(1,.05,6,72),new THREE.MeshBasicMaterial({color:MINT}));g.rotation.x=Math.PI/2;S.add('hand',g);E.mk=PG.bars(S,{group:'mark',n:220,size:.07});E.mb=PG.balls(S,{group:'mark',n:2,r:.19,glow:true});
+}
+/* 一个一个画 */
+function drawLane(){
+  const r=Q.r,C=CO,torn=X.is(1)&&!cfg.lab;HEAD.forEach((h,i)=>{E.pg[i]=tx(r?r[i]:.5);if(NV.RM||E.snap)E.px[i]=E.pg[i];E.ty.setColorAt(i,c0.set(r?mixT(r[i]):0x64748B).multiplyScalar(.62));E.tg[i].el.innerHTML=(TALL?`第${i+1}袋 `:`第 ${i+1} 袋　`)+(X.is(1)?(cfg.lab?`<b style="color:${TH[REAL[i]?0:1]}">${REAL[i]?'甲':'乙'}</b>`:'<b>？</b>'):r?`${TALL?'':'像甲 '}<b style="color:#00F2A9">${pc(r[i])}</b>`:'<b>？</b>')});E.ty.instanceColor.needsUpdate=true;E.mv=true;
+  E.post.forEach((p,s)=>{const v=s?Q.b:Q.a;p.to=v;if(v!==null&&(NV.RM||E.snap||p.cur===null))p.cur=v;p.say=[v===null?'<b>？</b>':`${X.is(1)||cfg.h>1?'偏':'猜'} <b>${cfg.a0!==.5&&Math.abs(v-.5)<1e-4&&!s?start(v):f2(v)}</b>`,Q.s?`正 ${fmt(Q.s[2*s],X.is(1)?0:1)}`:'',Q.s?`反 ${fmt(Q.s[2*s+1],X.is(1)?0:1)}`:''];p.k=v!==null});
+}
+function putLane(){                                                 // 托盘、硬币、带子，跟着现在的位置走
+  const C=CO,M=new THREE.Matrix4(),n=[0,0];HEAD.forEach((h,i)=>{const x=E.px[i],z=lz(i);E.ty.setMatrixAt(i,M.makeTranslation(x,.1,z));for(let j=0;j<TOSS;j++){const s=j<h?0:1;E.cn[s].setMatrixAt(n[s]++,M.makeTranslation(x+C.x(j),.2,z+C.z(j)))}E.tg[i].p.set(x,.3,z-C.td/2-(TALL?.1:.12))});E.ty.instanceMatrix.needsUpdate=true;E.cn.forEach(m=>m.instanceMatrix.needsUpdate=true);
+  if(X.is(1)){E.sel.end(0)}else{const i=cfg.bag,x=E.px[i],z=lz(i),w=C.tw/2,d=C.td/2;[[-w,-d,w,-d],[w,-d,w,d],[w,d,-w,d],[-w,d,-w,-d]].forEach((q,k)=>E.sel.set(k,V3(x+q[0],.17,z+q[1]),V3(x+q[2],.17,z+q[3])));E.sel.end(4)}
+  let k=0;if(X.vis('rib')&&Q.r)HEAD.forEach((_,i)=>[0,1].forEach(s=>{const v=s?1-Q.r[i]:Q.r[i];if(v<.004)return;let a=way(i,s,0);for(let q=1;q<=20;q++){const b=way(i,s,q/20);E.rib.set(k++,a,b,TWOC[s],.012+(TALL?.1:.17)*v);a=b}}));E.rib.end(k);
+}
+function putPost(){E.post.forEach(p=>{if(p.say){[p.vl,p.hl,p.tl].forEach((l,q)=>l.el.innerHTML=p.say[q]);p.say=null}const H=CO.H,v=p.cur===null?.5:p.cur,z=X.S.visible('post')&&p.k;const w=p.k?1:.001;p.g.scale.set(1.001-w,p.k?.001:H,1.001-w);p.b.scale.set(w,Math.max(.001,H*v),w);p.o.scale.set(w,Math.max(.001,H*(1-v)),w);p.o.position.y=H*v;p.r.visible=z;p.r.position.y=H*v;p.hl.p.y=H*v/2-.08;if(TALL)p.vl.p.y=p.k?H*v+.05:H/2;p.tl.p.y=H*(1+v)/2-.08})}
+function drawHill(){
+  const H=Q.q.map(hill),nm=Q.name;E.hill.set((i,j)=>{const x=E.hx[i],y=E.hz[j],L=H.map(h=>high(h,x,y)),t=Math.max(...L),e=L.map(v=>Math.exp(v-t)),s=e.reduce((a,b)=>a+b,0),h=Math.min(HM*1.35,Math.exp(t)/.28*HM),u=.26+.74*Math.pow(clamp(h/HM,0,1),.5),c=blend(e.map(v=>v/s),nm);return [h+.02,c0.setRGB(.13+(c[0]-.13)*u*.92,.17+(c[1]-.17)*u*.92,.27+(c[2]-.27)*u*.92)]},E.snap);
+}
+function drawPole(){                                               // 球在山顶上空，柱子落到地上
+  const hl=isHill(),L=hl||cfg.soft?Q.q.map(q=>q[1]):Q.m,P=hl?Q.H.slice(0,cfg.t+1).map(h=>h.q.map(q=>q[1])):cfg.soft?[]:Q.K.slice(0,cfg.t+1).map(h=>h.m),y=hl?HTOP:PTOP,H=hl?Q.q.map(hill):null,snap=NV.RM||E.snap||E.np!==L.length;E.np=L.length;E.hide=[];
+  L.forEach((m,k)=>{E.pt[k].copy(spot(m,y));if(snap)E.po[k].copy(E.pt[k]);E.po[k].y=E.pt[k].y=y;E.lb[k].el.innerHTML=hl||cfg.soft?`占 <b>${pc(Q.q[k][0])}</b>`:`<b>${Q.z.filter(z=>z===k).length}</b> 只`;E.hide[k]=L.some((o,j)=>j<k&&Math.hypot((o[0]-m[0])*SD[0]/30*TW,(o[1]-m[1])*SD[1]/10*TD)<(TALL?1.05:.95))});for(let k=L.length;k<6;k++)E.hide[k]=true;
+  E.pf=k=>hl?peak(H,L[k][0],L[k][1]):0;let n=0;if(!X.is(6))L.forEach((_,k)=>{let a=null;P.forEach((q,t)=>{const b=spot(q[k],y);if(!a){a=b;return}if((a.distanceTo(b)>.05||t===P.length-1)&&n<480){E.tr.set(n++,a,b,c0.set(PAL[Q.name[k]]).lerp(c1.set(0x0B1220),.25).getHex());a=b}})});E.tr.end(n);E.pm=true;
+}
+function putPole(){const M=new THREE.Matrix4();for(let k=0;k<E.np;k++){const p=E.po[k],c=PAL[Q.name[k]];E.pp.set(k,V3(p.x,E.pf(k),p.z),p,c);E.pb.set(k,p,c);E.gp.setMatrixAt(k,M.makeTranslation(p.x,p.y,p.z));E.lb[k].p.set(p.x,p.y+.34,p.z)}for(let k=E.np;k<6;k++)E.gp.setMatrixAt(k,M.makeTranslation(0,-99,0));E.pp.end(E.np);E.pb.end(E.np);E.gp.instanceMatrix.needsUpdate=true}
+function drawKm(){
+  const nm=Q.name,T=E.T,H=cfg.soft?Q.q.map(hill):null,un=(a,b)=>[(a-MU[0])/SD[0],(b-MU[1])/SD[1]],f=(a,b)=>{const [x,y]=un(a,b);return H?H.map(h=>high(h,x,y)):Q.m.map(m=>-((x-m[0])**2+(y-m[1])**2))};let n=0;
+  for(const c of [0,2])for(const q of PG.contour(T,(a,b)=>{const l=f(a,b);return l[c]-Math.max(...l.filter((_,j)=>j!==c))},0,60,46)){if(n<700)E.cut.set(n++,V3(T.X(q[0]),.09,T.Z(q[1])),V3(T.X(q[2]),.09,T.Z(q[3])))}E.cut.end(n);
+  if(cfg.soft){let k=0;Q.q.forEach(([,m,S],g)=>oval(m,S,p=>spot(p,.12)).forEach(([a,b])=>E.ov.set(k++,a,b,PAL[nm[g]])));E.ov.end(k)}else{ALL.forEach(i=>E.tie.set(i,home(i).setY(.05),spot(Q.m[Q.z[i]],.05),PAL[nm[Q.z[i]]]));E.tie.end(N)}
+}
+// 两个标准差的那一圈
+const oval=(m,S,at)=>{const a=Math.sqrt(S[0]),b=S[1]/a,c=Math.sqrt(Math.max(1e-9,S[2]-b*b)),P=[...Array(49)].map((_,i)=>{const t=i/48*2*Math.PI,u=2*Math.cos(t),v=2*Math.sin(t);return at([m[0]+a*u,m[1]+b*u+c*v])});return P.slice(1).map((p,i)=>[P[i],p])};
+function drawLine(){
+  const T=E.T,y=.42,seg3=(k,w,a,b,col,sz,t,on)=>{const f=x=>w[0]+w[1]*x;if(!on){E.ln.set(k,V3(0,-9,0),V3(0,-9,.01),col,.001);E.ll[k].p.set(0,-99,0);E.ll[k].el.textContent='';return}const p=T.at(a,f(a),y),q=T.at(b,f(b),y);E.ln.set(k,p,q,col,sz);E.ll[k].p.copy(q).add(V3(k?.36:.42,.3,k?0:.3));E.ll[k].el.innerHTML=`<b style="color:${t}">${sg(w[1])}</b>`},one=cfg.ln!=='three',three=cfg.ln!=='one';
+  seg3(0,Q.all,31.6,60.4,ICE,.09,'#F0F9FF',one);[0,1,2].forEach(s=>{const K=Q.K[s],n=K.reduce((a,b)=>a+b,0),m=K.reduce((a,k,i)=>a+k*V[i][0],0)/n,d=Math.sqrt(K.reduce((a,k,i)=>a+k*(V[i][0]-m)**2,0)/n);seg3(s+1,Q.w[s],m-2.1*d,m+2.1*d,PAL[s],.13,HC[s],three)});E.ln.end(4);
+}
+function drawMoon(){
+  const z=Q.z,cnt={};z.forEach(k=>cnt[k]=(cnt[k]||0)+1);const L=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a-b),PM=[0x3FB6F2,0xF58A3C,0x34D399,0xF472B6,0xFACC15,0xA78BFA],col=k=>{const i=L.indexOf(String(k));return cnt[k]<4||i>=12?0x94A3B8:i<6?PM[i]:c0.set(PM[i-6]).lerp(c1.set(0xffffff),.45).getHex()},flip=cfg.way!=='hand'&&z.filter((v,i)=>v!==HALF[i]).length>100,cl=cfg.way==='hand'?z.map(col):z.map(v=>PM[flip?1-v:v]);cl.forEach((c,i)=>{E.M.color(i,c)});
+  if(cfg.way==='hand'){let n=0;for(let i=0;i<200;i++)for(let j=0;j<i;j++)if(n<2100&&gapM(i,j)<=cfg.e)E.hn.set(n++,mx(MOON[i]).setY(.2),mx(MOON[j]).setY(.2),cl[i],cfg.e>2.5?.02:.032);E.hn.end(n);const p=mx(MOON[cfg.who]);E.rg.position.set(p.x,.08,p.z);E.rg.scale.setScalar(cfg.e*MS);return}
+  let k=0;const g=Q.g,c=flip?[PM[1],PM[0]]:[PM[0],PM[1]],at=p=>mx(p).setY(.13);if(cfg.way==='km'){const [a,b]=g.m,m=[(a[0]+b[0])/2,(a[1]+b[1])/2],u=[-(b[1]-a[1]),b[0]-a[0]],l=Math.hypot(...u),lim=MD/2/MS*.97,q=s=>[m[0]+u[0]/l*s,m[1]+u[1]/l*s];let s0=0,s1=0;while(Math.abs(mx(q(s1)).x)<MW/2-.1&&Math.abs(mx(q(s1)).z)<MD/2-.1)s1+=.05;while(Math.abs(mx(q(s0)).x)<MW/2-.1&&Math.abs(mx(q(s0)).z)<MD/2-.1)s0-=.05;E.mk.set(k++,at(q(s0)),at(q(s1)),MINT,.09);[a,b].forEach((p,i)=>E.mk.set(k++,at(p).setY(0),at(p).setY(1),c[i],.05));[a,b].forEach((p,i)=>E.mb.set(i,at(p).setY(1.05),c[i]));E.mb.end(2)}
+  else{g.q.forEach(([,m,S],i)=>oval(m,S,at).forEach(([a,b])=>E.mk.set(k++,a,b,c[i],.07)));g.q.forEach(([,m],i)=>{E.mk.set(k++,at(m).setY(0),at(m).setY(1),c[i],.05);E.mb.set(i,at(m).setY(1.05),c[i])});E.mb.end(2)}E.mk.end(k);
+}
+/* 企鹅：站在哪，多高，什么颜色 */
+function tint(now){ALL.forEach(i=>{const c=isLine()?RGB[cfg.tag?SP[i]:Q.name[top(Q.r[i])]]:Q.r?blend(Q.r[i],Q.name):GREYP;for(let a=0;a<3;a++)E.ct[i*3+a]=c[a]});if(now||NV.RM){E.cc.set(E.ct);ALL.forEach(i=>E.F.color(i,c0.setRGB(E.cc[i*3],E.cc[i*3+1],E.cc[i*3+2]).getHex()));E.cl=false}else E.cl=true}
+function seat(how){
+  if(isCoin()||isMoon())return;const F=E.F,H=isHill()?Q.q.map(hill):null,k=isHill()?.86:isLine()?.7:.85;ALL.forEach(i=>{const p=home(i);if(how==='in'){F.put(i,V3(p.x,0,TD/2+1.6+(i%7)*.12));F.walk(i,[p],{delay:.1+(i%60)*.012,dur:1.3})}else if(!F.s[i].path&&F.s[i].p.distanceTo(p)>.01)F.put(i,p);F.look(i,{k,dim:0,lift:H?peak(H,X2[i][0],X2[i][1]):0},!how)});tint(!how);
+}
+/* 指到什么，说一句 */
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;
+  if(S.visible('lane')){const h=S.pick(e,[E.ty,...E.cn]);if(h){let i=h.instanceId;if(h.object!==E.ty){const w=E.cn.indexOf(h.object);let n=0;i=HEAD.findIndex(v=>{n+=w?TOSS-v:v;return h.instanceId<n})}const v=HEAD[i];if(X.is(1))return {html:`第 ${i+1} 袋：${v} 正 ${TOSS-v} 反`};const t=Math.max(0,(cfg.h-1)>>1),a=Q.H[t].a,b=Q.H[t].b;return {html:`第 ${i+1} 袋：${v} 正 ${TOSS-v} 反<br>甲（${f2(a)}）抛得出的机会 <b>${fmt(toss(a,v),5)}</b><br>乙（${f2(b)}）抛得出的机会 <b>${fmt(toss(b,v),5)}</b>`}}}
+  if(S.visible('post')&&!X.is(1)){const h=S.pick(e,E.post.flatMap(p=>[p.b,p.o]));if(h){const p=E.post.find(q=>q.b===h.object||q.o===h.object);return {html:`${p.s?'乙':'甲'}：正面占 <b>${pc(p.s?Q.b:Q.a)}</b><br>拖一拖，换个起点`}}}
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0){E.hov=i;const v=V[i],r=Q.r&&Q.r[i],o=r?r.map((w,k)=>[w,Q.name[k]]).sort((a,b)=>b[0]-a[0]).filter(q=>q[0]>.005):[];return {html:`嘴长 ${fmt(v[0],1)}、嘴厚 ${fmt(v[1],1)} 毫米<br>`+(!r?'还不知道像谁':isKm()&&!cfg.soft?`归<b>${CN[o[0][1]]}</b>的`:`像${o.map(q=>`<b>${CN[q[1]]}</b>的 ${pc(q[0])}`).join('，')}`)+(isKm()||isLine()&&cfg.tag?`<br>真的品种：${SN[SP[i]]}`:'')}}}
+  if(S.visible('moon')){const i=E.M.pick(e);if(i>=0){if(cfg.way==='hand'&&cfg.who!==i){cfg.who=i;drawMoon()}const n=MOON.filter((_,j)=>j!==i&&gapM(i,j)<=cfg.e).length;return {html:cfg.way==='hand'?`够得着 <b>${n}</b> 只，这一串 <b>${Q.z.filter(v=>v===Q.z[i]).length}</b> 只`:`归 ${Q.z.filter(v=>v===Q.z[i]).length} 只的那一群`}}}
+  return null;
+}
+/* 拖：柱子上的绿环改起点；山顶的球搬山；点一袋看它的机会 */
+function drags(S){
+  const lvl=(e,p)=>{const h=PG.hit(S,e,0,V3(0,0,1),V3(0,0,p.z+CO.W/2));return h?clamp(Math.round(h.y/CO.H*50)/50,.06,.94):null},hot=()=>X.is(0)||X.is(4)||X.is('stuck')||isKm()&&!cfg.soft;
+  E.drag=PG.drag(S,{
+    pick:e=>{if(isCoin()&&!X.is(1)){const h=S.pick(e,E.post.flatMap(p=>[p.b,p.o]));if(h)return {k:'post',p:E.post.find(q=>q.b===h.object||q.o===h.object)};const t=S.pick(e,[E.ty]);if(t)return {k:'bag',i:t.instanceId}}
+      if(hot()&&S.visible('pole')){const h=S.pick(e,[E.gp]);if(h&&h.instanceId<E.np)return {k:'top',i:h.instanceId}}return null},
+    start:h=>{fin();if(h.k==='bag'){cfg.bag=h.i;E.mv=true;X.refresh(true)}if(h.k==='top')h.L=(isKm()?Q.m:Q.q.map(q=>q[1])).map(m=>m.map(v=>Math.round(v*100)/100))},
+    move:(h,e)=>{
+      if(h.k==='post'){const v=lvl(e,h.p);if(v===null)return;cfg[h.p.s?'b0':'a0']=v;cfg.h=0;recalc();E.post.forEach(p=>p.cur=p.s?Q.b:Q.a);X.shows(true);X.refresh();h.go=1}
+      else if(h.k==='top'){const y=isKm()?PTOP:HTOP,p=PG.hit(S,e,y);if(!p)return;const v=E.T.inv(p);h.L=h.L.map((m,k)=>k===h.i?[0,1].map(a=>Math.round((v[a]-MU[a])/SD[a]*100)/100):m);cfg.at=h.L;cfg.t=0;cfg.c=isKm()?0:-1;recalc();E.po[h.i].copy(spot(h.L[h.i],y));seat('go');X.refresh();h.go=1}},
+    end:h=>{if(!h.go)return;if(h.k==='top')launch(isKm()?'km':'hill',.5);else launch(X.is(2)?'half':'coin',.6);X.refresh(true)}
+  });
+}
+function draw(){
+  const S=X.S;if(!S)return;const v=X.vis;if(v('lane')){drawLane();E.dp=true}if(v('hill')&&isHill())drawHill();if(v('pole')&&(isHill()||isKm()))drawPole();if(v('cut')&&isKm())drawKm();if(v('line')&&isLine())drawLine();if(v('moon')&&isMoon())drawMoon();
+}
+function frame(now,dt){
+  const S=X.S,f=NV.RM?1:Math.min(1,dt*6);if(E.run&&now>=E.rw)advance(now);
+  if(X.vis('lane')){let m=0;HEAD.forEach((_,i)=>{const d=E.pg[i]-E.px[i];m=Math.max(m,Math.abs(d));E.px[i]=Math.abs(d)<.002?E.pg[i]:E.px[i]+d*Math.min(1,f*.8)});if(m>0||E.mv){E.mv=m>0;putLane()}
+    if(now>(E.hold||0)){let c=E.dp;E.post.forEach(p=>{if(p.to===null){return}const d=p.to-(p.cur===null?p.to:p.cur);if(Math.abs(d)>1e-5){p.cur=Math.abs(d)<.0008?p.to:p.cur+d*f;c=true}});if(c||E.post[0].r.visible!==(S.visible('post')&&!!E.post[0].k)){E.dp=false;putPost()}}
+    if(E.fly){const t=now-E.fly,P=V3(0,0,0);let n=0,on=false;HEAD.forEach((h,i)=>{for(let j=0;j<TOSS;j++)for(let s=0;s<2;s++){const u=(t-i*.09-j*.03)/.75,w=s?1-Q.r[i]:Q.r[i];if(u<1)on=true;if(u<=0||u>=1||w<.02)continue;const a=V3(E.px[i]+CO.x(j),.26,lz(i)+CO.z(j)),b=way(i,s,1),k=u*u*(3-2*u);P.copy(way(i,s,k)).lerp(a,(1-k)**3);P.y+=.35*Math.sin(Math.PI*k);E.fl.set(n++,P,j<h?0x7CCBF7:0xF9A866,Math.cbrt(w))}});E.fl.end(n);if(!on)E.fly=0}}
+  else if(E.post[0].r.visible)E.post.forEach(p=>p.r.visible=false);
+  if(X.vis('pole')&&Q.name){let m=0;for(let k=0;k<E.np;k++){const d=E.po[k].distanceTo(E.pt[k]);m=Math.max(m,d);E.po[k].lerp(E.pt[k],d<.003?1:f)}if(m>0||E.pm){E.pm=m>0;putPole()}}
+  if(E.cl){let m=0;for(let q=0;q<N*3;q++){const d=E.ct[q]-E.cc[q];m=Math.max(m,Math.abs(d));E.cc[q]+=d*Math.min(1,f*.8)}if(m<.004){E.cc.set(E.ct);E.cl=false}ALL.forEach(i=>E.F.color(i,c0.setRGB(E.cc[i*3],E.cc[i*3+1],E.cc[i*3+2]).getHex()))}
+  if(X.vis('bad')){let n=0;(Q.bad||[]).forEach(i=>{const p=E.F.top(i);p.y+=.1;E.err.set(n++,p)});E.err.end(n)}
+  const r=E.hr,i=E.hov;if(i>=0&&S.visible('peng')){const s=E.F.s[i];r.visible=true;r.position.set(s.p.x,s.p.y+s.lift+.05,s.p.z)}else r.visible=false;
+}
+// 往前一格；到头返回 0，没到头返回隔几秒走下一格
+function next(k){
+  if(k==='half'){cfg.h=Math.min(2,cfg.h+1);return cfg.h>=2?0:2.7}
+  if(k==='coin'){cfg.h=Math.min(2*far(),(cfg.h&~1)+2);return cfg.h>=2*far()?0:X.is('same')?.16:.75}
+  if(k==='km'){cfg.t++;recalc();return cfg.t>=Q.T?0:.95}
+  const T=hills().length-1,go=T>3?clamp(6.4/(T-3),.016,.3):.3;if(cfg.c<cfg.t)cfg.c=cfg.t;else{cfg.t++;if(cfg.t>2)cfg.c=cfg.t}return cfg.t>=T&&cfg.c>=T?0:cfg.t<3?.72:go;
+}
+function advance(now){let d=1,n=0;while(E.run&&now>=E.rw&&n++<40){d=next(E.run);if(!d){E.run=null;break}E.rw+=d;if(E.rw<now-1)E.rw=now}after();if(!E.run)X.refresh(true)}
+function after(){recalc();if(!X.S)return;if(isCoin()&&cfg.h===2&&(X.is(2)||E.run==='half'))flyNow();X.shows(true);seat('go');X.refresh()}
+const flyNow=()=>{if(NV.RM)return;E.fly=NV.clock()+.05;E.hold=E.fly+.8};
+function launch(k,wait=1.5){                                       // 从头走：减少动画时一口气走完
+  E.run=null;if(k==='half')cfg.h=0;else if(k==='coin')cfg.h=X.is('same')||cfg.b0!==.5||cfg.a0!==.6?0:2;else{cfg.t=0;cfg.c=k==='km'?0:-1}recalc();if(NV.RM||!X.S){while(next(k));recalc();if(X.S){X.shows(true);seat('')}return}E.run=k;E.rw=NV.clock()+wait;X.shows(true);seat('go');
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  const mv=anim&&!NV.RM&&!!X.S;Object.assign(cfg,DEF,s.cfg);E.run=null;E.fly=E.hold=0;E.hov=-1;const pl=s.play&&mv;if(pl)cfg[s.play[0]]=s.play[1][0];if(s.run&&mv){if(s.run==='half')cfg.h=0;else if(s.run==='coin')cfg.h=X.is('same')?0:2;else{cfg.t=0;cfg.c=s.run==='km'?0:-1}}recalc();if(!X.S)return;
+  E.snap=!anim||!X.vis(isCoin()?'lane':'tab');seat(intro?'in':anim&&X.vis('peng')?'go':'');if(s.run&&mv){E.run=s.run;E.rw=NV.clock()+(intro?3:X.is(2)?2.2:1.7)}
+  E.pl=null;if(pl){const [k,L,dt]=s.play;let q=0;E.pl=[k,L[L.length-1]];const go=()=>{if(++q>=L.length){E.pl=null;return}cfg[k]=L[q];cfg.t=cfg.c=999;recalc();seat('go');X.refresh(true);X.at(go,dt)};X.at(go,1.9)}
+}
+const X=PG.lesson({n:12,steps:STEPS,exps:EXPS,base:['tab','peng','lane','post','moon'],delay:g=>({hill:.3,pole:.5,rib:.4,tie:.3,cut:.5,oval:.4,line:.4,bad:.7,hand:.4,mark:.4})[g]||0,groups:['tab','peng','hill','pole','tie','cut','oval','line','bad','lane','post','rib','moon','hand','mark'],build,enter,draw,ui,code,two,own,inset,after:()=>{E.snap=false},stop:()=>{E.run=null;E.fly=0;E.hold=0}});
+const fin=()=>{X.clear();if(E.pl){cfg[E.pl[0]]=E.pl[1];E.pl=null;cfg.t=cfg.c=999;recalc()}},change=(f,cam)=>{fin();E.snap=false;f();recalc();if(X.S){X.shows(true);seat('go');if(cam)X.S.fly(X.sc().cam())}X.refresh(true)};
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+const live=f=>{fin();f();recalc();if(X.S){X.shows(true);seat('go')}X.refresh()},near0=()=>drop(cfg.seed,cfg.k);
+$('#sA').addEventListener('input',e=>live(()=>{cfg.a0=+e.target.value;cfg.h=0}));$('#sB').addEventListener('input',e=>live(()=>{cfg.b0=+e.target.value;cfg.h=0}));$('#sT').addEventListener('input',e=>live(()=>{const v=+e.target.value;if(isCoin())cfg.h=Math.round(v*2);else cfg.t=cfg.c=v}));$('#sE').addEventListener('input',e=>live(()=>cfg.e=+e.target.value));
+const from0=k=>{fin();launch(k,.6);X.refresh(true)},DO={
+  half:()=>{fin();cfg.h=Math.min(2*far(),cfg.h+1);recalc();if(X.S){if(cfg.h%2===0)flyNow();X.shows(true)}X.refresh(true)},zero:()=>change(()=>{cfg.h=0;cfg.a0=.6;cfg.b0=.5}),round:()=>change(()=>cfg.h=Math.min(2*far(),(cfg.h&~1)+2)),
+  rerun:()=>from0(isCoin()?'coin':isKm()?'km':'hill'),step:()=>change(()=>{if(cfg.c<cfg.t)cfg.c=cfg.t;else if(cfg.t<Q.T)cfg.t++}),end:()=>change(()=>cfg.t=cfg.c=999),kstep:()=>change(()=>cfg.t=cfg.t>=Q.T?0:cfg.t+1),
+  again:()=>{fin();cfg.at=null;cfg.seed=cfg.seed%200+1;launch('hill',.6);X.refresh(true)},good:()=>{fin();cfg.at=null;cfg.seed=SEED;launch('hill',.6);X.refresh(true)},bad:()=>{fin();cfg.at=null;cfg.seed=33;launch('hill',.6);X.refresh(true)}};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.lab)change(()=>cfg.lab=+d.lab);else if(d.soft)change(()=>{cfg.soft=+d.soft;cfg.at=null;cfg.t=999});else if(d.k)change(()=>{cfg.k=+d.k;cfg.t=cfg.c=999});else if(d.tag)change(()=>cfg.tag=+d.tag);else if(d.ln)change(()=>cfg.ln=d.ln);else if(d.gap){fin();cfg.b0=.5;cfg.a0=.5+ +d.gap;launch('coin',.5);X.refresh(true)}else if(d.way)change(()=>cfg.way=d.way,1);
+});
+window.ML12={cfg,D,V,X2,MU,SD,HEAD,REAL,share,book,count,coins,hill,high,like,heap,drop,em,kmeans,match,top,SEED,BEST,fine,line,MOON,HALF,chain,JOIN,strings,half,done,moonK,moonH,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X,seat,spot,mx};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
