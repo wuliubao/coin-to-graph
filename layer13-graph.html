@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第13层 画成图</title>
+<meta name="description" content="晚上到家没带钥匙，门灯亮着，没听见狗叫，家里有没有人？五件事画成五座岛，谁影响谁就画一根箭头：32 种晚上只用 10 个数；点亮线索倒着推；三种接法，知道了中间，有的断开，有的反而连上；一座一座消掉，算得快；最后揭开“嘴越长，嘴越薄”的另一半谜底。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+<style>.cpt{border-collapse:collapse;font-size:13px;width:100%}.cpt th,.cpt td{border-bottom:1px solid var(--line,#1E293B);padding:5px 8px 5px 0;text-align:left;font-weight:400}.cpt th{color:#94A3B8}.cpt b{color:#00F2A9}
+.ctrl .ev{margin:0 0 6px}.ctrl .ev>span{min-width:62px}.ctrl .ev button:disabled{opacity:.45;cursor:default}</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第13层：画成图</h1>
+<p>晚上到家没带钥匙，门灯亮着，没听见狗叫，家里有没有人？好几件事缠在一起，就画成图：一件事一座岛，谁影响谁，画一根箭头。看看图怎么省力气，怎么倒着推，再拿它去揭第1层那个谜的另一半。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">一座岛是一件事，箭头从原因指向结果。岛上的玻璃杯装着它是“是”的把握，<i class="dot" style="background:#CBE3FA"></i>浅色是猜的，<i class="dot" style="background:#00F2A9"></i>绿的是已经知道的，细灰圈是什么都不知道时的高度。道具越实，把握越大。前面板上一格是一种晚上：<i style="background:#5BA8F5"></i>家里没人，<i style="background:#FFD977"></i>家里有人。岛和板上的柱子都能点。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="n1">家里没人</span><output id="r1">—</output></div><div><span id="n2">对得上的</span><output id="r2">—</output></div><div><span id="n3">加起来</span><output id="r3">—</output></div><div><span id="n4">一开始</span><output id="r4">—</output></div></div>
+    <div>
+      <div class="seg ev" role="group" aria-label="家里没人"><span>家里没人</span><button type="button" data-ev="0:-">不知道</button><button type="button" data-ev="0:1">是</button><button type="button" data-ev="0:0">不是</button></div>
+      <div class="seg ev" role="group" aria-label="狗闹肚子"><span>狗闹肚子</span><button type="button" data-ev="1:-">不知道</button><button type="button" data-ev="1:1">是</button><button type="button" data-ev="1:0">不是</button></div>
+      <div class="seg ev" role="group" aria-label="门灯亮着"><span>门灯亮着</span><button type="button" data-ev="2:-">不知道</button><button type="button" data-ev="2:1">是</button><button type="button" data-ev="2:0">不是</button></div>
+      <div class="seg ev" role="group" aria-label="狗在院子"><span>狗在院子</span><button type="button" data-ev="3:-">不知道</button><button type="button" data-ev="3:1">是</button><button type="button" data-ev="3:0">不是</button></div>
+      <div class="seg ev" role="group" aria-label="听见狗叫"><span>听见狗叫</span><button type="button" data-ev="4:-">不知道</button><button type="button" data-ev="4:1">是</button><button type="button" data-ev="4:0">不是</button></div>
+    </div>
+    <div>
+      <label class="row" for="sN"><span>造几晚</span><input type="range" id="sN" min="0" max="1000" step="1" value="0" aria-label="照着图造几个晚上"><output id="vN">—</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="贝叶斯网络的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>反着画，箭头越画越多</b>从结果往原因画，写出来的机会一样对，可是要 9 根箭头、23 个数。顺着画，4 根、10 个数。</span><button type="button" data-try="back">设好这个场景</button></li>
+    <li><span><b>没见过的格子，数不出来</b>造 100 晚当数据，重新数那几张小表：有一格数成了 100%，有两格一晚也没碰上。</span><button type="button" data-try="count">设好这个场景</button></li>
+    <li><span><b>围住一座岛，外面就不用管了</b>只要知道围着它的一圈，外面的岛怎么变，它一动不动。</span><button type="button" data-try="ring">设好这个场景</button></li>
+  </ol>
+  <p class="note">没带钥匙的房子，数出自 Charniak 1991 年的文章，故事换成了企鹅。造晚上用的是固定的随机数，第 3 步和小实验 2 是同一批晚上。最后一步用嘴长、嘴厚、品种和雌雄；雌雄有 9 只没记，“知道雌雄”那一档只用 333 只。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>箭头</b><span>第14层把箭头拿掉，只说谁和谁是邻居。</span></div>
+    <div><b>小表连着乘</b><span>第14层的表不用凑满 1，只说“合不合拍”，于是多出一个难算的分母。</span></div>
+    <div><b>一座一座消</b><span>第15层碰上怎么消都消不动的图，只好改成一步一步地走，边走边数。</span></div>
+    <div><b>一个传一个</b><span>第16层把一座岛一格一格往后接，雾里的企鹅就走起来了。</span></div>
+    <div><b>知道了，就断开</b><span>第17层隔着一个人传话，协方差倒过来看，那一格正好是 0。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>箭头就是因果</b>箭头只说谁的表里用得到谁，反着画一样写得对。品种和雌雄那张图能当因果讲，是因为我们知道它们在先，嘴是后来长的。</div>
+    <div><b>没有箭头相连，就是不相干</b>灯和狗之间没有箭头，可是灯一亮，狗在院子的机会就从 40% 升到 71%。相不相干，要看中间那条路断没断。</div>
+    <div><b>知道得越多，事情之间越分得开</b>要看怎么接。两个原因本来谁也不管谁，一知道结果，反而扯上了关系。</div>
+    <div><b>没听见叫，就是狗不在院子</b>灯亮着、没听见叫的时候，狗在院子的机会还有 43%：它在院子里，也有三成的时候不出声。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer13.py 逐行对应） ---------- */
+// 五件事，每件是或不是。PA 是箭头从谁那儿指过来；TB 是小表：前头是那样的时候，它“是”的机会，一格一个数
+const OUT=0,SICK=1,LAMP=2,YARD=3,BARK=4,NAME=['家里没人','狗闹肚子','门灯亮着','狗在院子','听见狗叫'],SHORT=['没人','闹肚子','灯亮','在院子','听见叫'],PA=[[],[],[OUT],[OUT,SICK],[YARD]],TB=[[.15],[.01],[.05,.60],[.30,.97,.90,.99],[.01,.70]];
+const F5=[0,1,2,3,4],ALL=[...Array(32)].map((_,n)=>F5.map(i=>n>>4-i&1)),idx=x=>x.reduce((a,v)=>a*2+v,0),cell=(i,x)=>PA[i].reduce((a,j)=>a*2+x[j],0),one=(i,x)=>{const q=TB[i][cell(i,x)];return x[i]?q:1-q},JOINT=ALL.map(x=>F5.reduce((p,i)=>p*one(i,x),1));      // 32 种晚上；从第 i 张表里取一个数；一种晚上的机会，五个数乘起来
+const fits=(x,e)=>e.every((v,i)=>v===null||v===undefined||x[i]===v);
+function ask(e){let z=0;const b=ALL.map((x,n)=>{const p=fits(x,e)?JOINT[n]:0;z+=p;return p});b.forEach((p,n)=>b[n]=p/z);return {z,b,p:F5.map(i=>b.reduce((s,p,n)=>s+(ALL[n][i]?p:0),0))}}      // 划掉对不上的，除以总和
+const night=r=>{const x=[];F5.forEach(i=>x.push(+(r()<TB[i][cell(i,x)])));return x},SEED=12,WS=[],wr=NV.rng(SEED),nights=m=>{while(WS.length<m)WS.push(night(wr));return WS.slice(0,m)},tally=m=>{const c=new Array(32).fill(0);nights(m).forEach(x=>c[idx(x)]++);return c};      // 顺着箭头造晚上：轮到谁，就照它那张表掷一次
+function learn(m,pad=0){const W=nights(m);return F5.map(i=>TB[i].map((_,k)=>{let n=2*pad,s=pad;W.forEach(x=>{if(cell(i,x)===k){n++;s+=x[i]}});return {v:n?s/n:null,n:n-2*pad}}))}      // 表是数出来的；pad 是每格先垫一晚是、一晚不是
+// 一个一个消掉。小表是 {v: 管哪几件, t: 一格一个数}
+const bitsOf=(n,k)=>[...Array(k)].map((_,a)=>n>>k-1-a&1);
+function tables(e){return F5.map(i=>{let v=[...PA[i],i],t=[...Array(2**v.length)].map((_,n)=>{const x=[];bitsOf(n,v.length).forEach((b,a)=>x[v[a]]=b);return one(i,x)});v.filter(a=>e[a]===0||e[a]===1).forEach(a=>{const k=v.indexOf(a),K=v.length;t=t.filter((_,n)=>bitsOf(n,K)[k]===e[a]);v=v.filter(b=>b!==a)});return {v,t}})}
+function kill(F,i=null){                                           // 把管着 i 的小表乘到一起，再把 i 加掉；i 是 null 就全乘起来
+  const G=F.filter(f=>i===null||f.v.includes(i)),v=[...new Set(G.flatMap(f=>f.v))].sort((a,b)=>a-b),K=v.length,t=[...Array(2**K)].map((_,n)=>{const b=bitsOf(n,K);return G.reduce((p,f)=>p*f.t[f.v.reduce((a,w)=>a*2+b[v.indexOf(w)],0)],1)}),n=(G.length-1)*2**K;
+  if(i===null)return {F:[{v,t}],n};const k=v.indexOf(i),w=v.filter(a=>a!==i),s=new Array(2**(K-1)).fill(0);t.forEach((p,m)=>{const b=bitsOf(m,K);b.splice(k,1);s[b.reduce((a,c)=>a*2+c,0)]+=p});return {F:[...F.filter(f=>!f.v.includes(i)),{v:w,t:s}],n};
+}
+function ask2(e,order){let F=tables(e),n=0;order.forEach(i=>{const r=kill(F,i);F=r.F;n+=r.n});const r=kill(F),z=r.F[0].t.reduce((a,b)=>a+b,0);return {b:r.F[0].t.map(v=>v/z),n:n+r.n,F}}
+const chain=n=>[2**n*(n-1),4*(n-1)];                               // n 件事排成一串，问最后一件：硬算乘几次，一个一个消乘几次
+// 反着画：每来一件，从已经画好的里头，最少要谁指过来才写得对
+function given(i,S){const d={};ALL.forEach((x,n)=>{const k=S.map(j=>x[j]).join(''),a=d[k]=d[k]||[0,0];a[0]+=JOINT[n];a[1]+=JOINT[n]*x[i]});Object.keys(d).forEach(k=>d[k]=d[k][1]/d[k][0]);return d}
+const subs=(L,m)=>m?L.flatMap((a,k)=>subs(L.slice(k+1),m-1).map(s=>[a,...s])):[[]];
+function need(i,before){const B=[...before].sort((a,b)=>a-b),full=given(i,B);for(let m=0;m<=B.length;m++)for(const S of subs(B,m)){const g=given(i,S);if(Object.keys(full).every(k=>Math.abs(full[k]-g[S.map(j=>k[B.indexOf(j)]).join('')])<1e-9))return S}}
+const trace=o=>o.map((i,k)=>[i,need(i,o.slice(0,k))]),size=P=>[P.reduce((a,[,s])=>a+2**s.length,0),P.reduce((a,[,s])=>a+s.length,0)];      // 谁指着谁；要写几个数、几根箭头
+const ringOf=i=>[...new Set([...PA[i],...F5.filter(j=>PA[j].includes(i)),...F5.filter(j=>PA[j].includes(i)).flatMap(j=>PA[j])])].filter(j=>j!==i).sort((a,b)=>a-b);      // 围住 i 的一圈
+// 另一半谜底
+const D=PG.data(),N=D.length,ALLP=D.map(p=>p.i),SP=D.map(p=>p.sp),SEX=D.map(p=>p.sex),V=D.map(p=>p.v),MU=[0,1].map(k=>PG.mean(V.map(v=>v[k]))),SD=[0,1].map(k=>PG.sd(V.map(v=>v[k])));
+function know(k){const L=D.filter(p=>k<2||p.sex>=0),w=PG.solve(L.map(p=>[1,p.v[0],...(k?[+(p.sp===1),+(p.sp===2)]:[]),...(k>1?[+(p.sex===1)]:[])]),L.map(p=>p.v[1])).w;return {w,n:L.length,at:(s,x)=>w[0]+(k?(s===1?w[2]:s===2?w[3]:0):0)+(k>1&&x===1?w[4]:0)}}      // 第一行代码：Φ 多几列，就是按住那几样
+const split=()=>{const Z=V.map(v=>[0,1].map(k=>(v[k]-MU[k])/SD[k])),avg=f=>{const d={};Z.forEach((z,i)=>{const k=f(i),a=d[k]=d[k]||[0,0,0];a[0]++;a[1]+=z[0];a[2]+=z[1]});return Z.map((_,i)=>{const a=d[f(i)];return [a[1]/a[0],a[2]/a[0]]})},A=avg(i=>SP[i]),C=avg(i=>SP[i]+'_'+SEX[i]),m=f=>PG.mean(Z.map((_,i)=>f(i,0)*f(i,1)));return [m((i,k)=>Z[i][k]),m((i,k)=>A[i][k]),m((i,k)=>C[i][k]-A[i][k]),m((i,k)=>Z[i][k]-C[i][k])]};
+
+/* ---------- 现在的场景 ---------- */
+const U=null,TONIGHT=[U,U,1,U,0],FREE=[U,U,U,U,U],TON=[[LAMP,1],[BARK,0]],STEAL=[[YARD,1],[SICK,1]],eOf=q=>{const e=[...FREE];q.forEach(([i,v])=>e[i]=v);return e},DEF={q:[],sel:YARD,x:[1,0,1,1,0],n:0,j:0,way:'fork',mid:0,flip:1,k:3,know:2,ord:[0,1,2,3,4],m:1000,pad:0,cen:YARD,vis:F5},cfg={...DEF},MEM={},memo=(k,f)=>MEM[k]||(MEM[k]=f()),SN=PG.SP;let Q=null;
+const isTon=()=>X.is(0)||X.is(4),isJ=()=>X.is(5),isSteal=()=>X.is(6),isKill=()=>X.is(7),isPeng=()=>X.is(8),isNet=()=>!isPeng(),JW={fork:{a:LAMP,b:OUT,c:YARD,on:[OUT,LAMP,YARD]},pass:{a:OUT,b:YARD,c:BARK,on:[OUT,YARD,BARK]}};      // a 拨的那头，b 中间，c 看的那头
+const HOME=()=>F5.flatMap(j=>PA[j].map(i=>[i,j]));
+function recalc(){
+  Q={on:F5,arr:HOME(),e:FREE,p:FREE,p0:ask(FREE).p};
+  if(isPeng()){Q.on=[];Q.arr=[];Q.f=know(cfg.know);Q.s=memo('split',split);return}
+  if(isTon()||isSteal()){const e=eOf(cfg.q),a=ask(e);Q.e=e;Q.p=a.p;Q.hist=[...Array(cfg.q.length+1)].map((_,k)=>[k?SAY1(...cfg.q[k-1]):'一开始',ask(eOf(cfg.q.slice(0,k))).p[0]]);Q.z=a.z;Q.b=a.b;if(isSteal()){Q.on=[OUT,SICK,YARD];Q.arr=[[OUT,YARD],[SICK,YARD]]}return}
+  if(X.is(1)){Q.p=Q.p0;return}
+  if(X.is(2)){Q.b=JOINT;Q.e=cfg.x;Q.p=cfg.x;Q.fac=F5.map(i=>one(i,cfg.x));Q.pr=JOINT[idx(cfg.x)];return}
+  if(X.is(3)){const c=Q.c=tally(cfg.n),W=nights(cfg.n+1),t=x=>x[LAMP]===1&&x[BARK]===0;Q.b=c.map(v=>cfg.n?v/cfg.n:0);Q.hit=c.reduce((s,v,n)=>s+(t(ALL[n])?v:0),0);Q.out=c.reduce((s,v,n)=>s+(t(ALL[n])&&ALL[n][0]?v:0),0);Q.now=W[cfg.n];Q.p=cfg.j?F5.map(i=>i<cfg.j?Q.now[i]:U):cfg.n&&!(E.run&&cfg.n<3)?F5.map(i=>c.reduce((s,v,n)=>s+(ALL[n][i]?v:0),0)/cfg.n):FREE;Q.e=cfg.j?Q.p:FREE;return}
+  if(isJ()){const w=JW[cfg.way],e=[...FREE];if(cfg.mid)e[w.b]=1;Q.w=w;Q.two=[0,1].map(v=>{const q=[...e];q[w.a]=v;return ask(q).p[w.c]});e[w.a]=cfg.flip;Q.e=e;Q.p=ask(e).p;Q.on=w.on;Q.arr=HOME().filter(([i,j])=>w.on.includes(i)&&w.on.includes(j));Q.cut=!!cfg.mid;return}
+  if(isKill()){const F=tables(TONIGHT),a=kill(F,SICK),b=kill(a.F,YARD),c=kill(b.F),t=c.F[0].t,z=t[0]+t[1],pick=(F,v)=>F.find(f=>f.v.length===v.length&&f.v.every((x,i)=>x===v[i]));Q.e=TONIGHT;Q.q1=pick(a.F,[OUT,YARD]).t;Q.q2=b.F[b.F.length-1].t;Q.t=t;Q.n=[0,a.n,a.n+b.n,a.n+b.n+c.n][cfg.k];Q.on=F5.filter(i=>!(cfg.k>0&&i===SICK)&&!(cfg.k>1&&i===YARD));Q.arr=cfg.k>1?[[OUT,LAMP],[OUT,BARK]]:HOME().filter(([i])=>Q.on.includes(i));Q.p=[cfg.k>2?t[1]/z:U,U,1,U,0];return}
+  if(X.is('back')){Q.tr=trace(cfg.ord);Q.on=cfg.ord;Q.arr=Q.tr.flatMap(([i,S])=>S.map(j=>[j,i]));[Q.nn,Q.na]=size(Q.tr);return}
+  if(X.is('count')){Q.t=memo('l'+cfg.m+'_'+cfg.pad,()=>learn(cfg.m,cfg.pad));Q.p=Q.p0;return}
+  const R=ringOf(cfg.cen),e=[...FREE];R.forEach(j=>e[j]=cfg.x[j]);Q.ring=R;Q.far=F5.filter(j=>j!==cfg.cen&&!R.includes(j));const v=ask(e).p[cfg.cen];Q.far.forEach(j=>e[j]=cfg.flip);Q.e=e;Q.p=ask(e).p;Q.v=v;
+}
+const pc=v=>v>0&&v<.0095||v>.9905&&v<1?fmt(v*100,1)+'%':fmt(v*100,0)+'%',f2=v=>fmt(v,2),sg=v=>(v<0?'−':'+')+fmt(Math.abs(v),2),yn=v=>v===U?'不知道':v?'是':'不是',tell=(i,v)=>v?NAME[i]:['家里有人','狗没闹肚子','门灯灭着','狗不在院子','没听见叫'][i],SAY1=(i,v)=>v?SHORT[i]:['有人','没闹','灯灭','不在院子','没叫'][i],clues=e=>{const L=F5.filter(i=>e[i]!==U).map(i=>tell(i,e[i]));return L.length?L.join('，'):'什么都不知道'};
+
+/* ---------- 步骤 ---------- */
+const STEPS=[
+{t:'全程总览',on:['net','board'],cfg:{q:TON},run:'ton',code:['tab','one','all','ask'],inset:()=>TALL?'':'steps',cam:()=>PG.fit(X.S,B.nb,DN,TALL?{t:.04,b:.03}:{t:.05,b:.02,l:.23,r:.01}),
+ d:'夜里，一只企鹅走到家门口，才发现没带钥匙。门灯亮着，没听见狗叫，家里到底有没有人？五件事一件连着一件，光靠脑子绕不清。这一层把它们画成图：一件事一座岛，谁影响谁，就画一根箭头。有了图，32 种晚上只要 10 个数就说得清；点亮一条线索，别的岛跟着变；算的时候，一座一座消掉就行。最后拿同样的图，去揭第1层那个谜的另一半。',
+ f:()=>[{say:`知道了：<b>${clues(Q.e)}</b>`},{say:`家里没人的机会：<b>${pc(Q.p[0])}</b>`}],
+ fw:'这种图叫贝叶斯网络。第14层把箭头去掉，只留邻居；第16层把它一格一格往后接，变成会动的图。'},
+{t:'谁影响谁，画根箭头',on:['net','cpt'],cfg:{},code:['tab'],own:'tab',cam:()=>PG.fit(X.S,B.n,DN,{t:.05}),
+ d:'家里没人的时候，多半会给它留一盏门灯，也会把狗放到院子里；狗闹肚子，也得放院子里；狗在院子里，才听得见叫，偶尔也会听岔，那是邻居家的狗。影响谁，就往谁画一根箭头。每座岛上立着一张小表：箭头那头是什么样，它有几成的机会是“是”。没有箭头指过来的，就一个数：没人 15%，闹肚子 1%。点一座岛，看它的表。',
+ f:()=>[{say:PA[cfg.sel].length?`${NAME[cfg.sel]}，要看<b>${PA[cfg.sel].map(i=>i===OUT?'家里有没有人':i===SICK?'狗闹不闹肚子':'狗在不在院子').join('、')}</b>`:`${NAME[cfg.sel]}，没有箭头指过来，就一个数 <b>${pc(TB[cfg.sel][0])}</b>`}],
+ fw:'这张小表是第5层“每种企鹅长什么样”换了个写法：先说是哪一种，再说会看到什么。'},
+{t:'32\u00a0种晚上，10\u00a0个数',on:['net','cpt','board'],cfg:{},code:['tab','one','all'],own:'x',cam:()=>PG.fit(X.S,B.nb,DN,TALL?{t:.04,b:.03}:{t:.05,b:.02,l:.23,r:.01}),
+ d:'五件事，每件是或不是，一共 32 种晚上，前面这块板上一格一种，柱子多高就是有多常见。不画图，就得一种一种去量，31 个数。画了图，只要五张小表，10 个数：想知道哪种晚上的机会，照着箭头，从每座岛的表里取一个数，乘起来。少画一根箭头，就是说一句“这件事不直接管那件事”，省下来的全靠它。三十件事，全写下来要十亿多个数；一座岛最多两根箭头指过来的话，120 个就够。',
+ f:()=>['p(\\text{一种晚上}) = \\prod_{\\text{每座岛}} p(\\text{它} \\mid \\text{指着它的})',{say:`<b>${Q.fac.map(f2).join(' × ')}</b>`},{say:`= <b>${fmt(Q.pr*100,Q.pr<.001?4:2)}%</b>`}],
+ fw:'第10层是很多棵小树凑成一片林子，这里是很多张小表乘成一张大表。'},
+{t:'顺着箭头，造一千晚',on:['net','board'],cfg:{n:1000},run:'nights',code:['dice','tab','make'],own:'make',inset:()=>TALL?'':'freq',cam:()=>PG.fit(X.S,B.nb,DN,TALL?{t:.04,b:.03}:{t:.05,b:.02,l:.23,r:.01}),
+ d:'有了表，就能自己造晚上。先从没有箭头指着的岛开始，照它的表掷一次，是，还是不是；轮到下一座，先看指着它的岛掷出了什么，再照那一格掷。五座岛掷完，就是一晚，往前面板上它那一格添一块。造 1,000 晚，有 65 晚是灯亮着、又没听见叫，正是企鹅今晚碰上的。这 65 晚里，32 晚家里没人，差不多一半一半。',
+ f:()=>[{say:`造了 <b>${PG.th(cfg.n)}</b> 晚，灯亮又没叫的 <b>${Q.hit}</b> 晚`},{say:`这里头家里没人的 <b>${Q.out}</b> 晚${Q.hit?`，占 <b>${pc(Q.out/Q.hit)}</b>`:''}`}],
+ fw:'第15层分母算不动的时候，靠的就是造。只是到了那时候，连顺着箭头造都不行了，得换个走法。'},
+{t:'点亮线索，倒着推',on:['net','board'],cfg:{q:TON},run:'ton',code:['tab','one','all','ask'],own:'ev',inset:()=>TALL?'':'steps',cam:()=>PG.fit(X.S,B.nb,DN,TALL?{t:.04,b:.03}:{t:.05,b:.02,l:.23,r:.01}),
+ d:'不用真造，直接算。灯亮着、没听见叫，对不上的晚上全划掉，32 种只剩 8 种，加起来才 0.066；除以它，重新凑满 1。没人的那 4 种合起来，正好五成。这就是第二行代码：先验乘似然，再除以总和。没人的把握一开始 15%，看见灯亮，升到 68%，没听见叫，落回 50%。箭头从原因指向结果，推的时候却可以倒着走。点一座岛试试：是，不是，不知道。',
+ f:()=>['p(\\text{没人} \\mid \\text{线索}) = \\frac{\\text{对得上、又没人的}}{\\text{对得上的}}',{say:`对得上的晚上 <b>${ALL.filter(x=>fits(x,Q.e)).length}</b> 种，加起来 <b>${fmt(Q.z,3)}</b>`},{say:`家里没人：<b>${pc(Q.p[0])}</b>`}],
+ fw:'分母又来了：要把对得上的全加一遍。五件事是 8 种，五十件事就是天文数字，后面第 7 步先想个省力的加法。'},
+{t:'知道了中间，两头就断开',on:['net','gate'],cfg:{mid:1},run:'mid',code:['tab','one','all','ways'],own:'way',inset:'three',cam:()=>PG.fit(X.S,B[cfg.way],DN,TALL?{t:.27}:cfg.way==='fork'?{t:.08,l:.2}:{t:.06,l:.27,r:.02}),
+ d:'灯和狗之间没有箭头，可是有牵连：灯亮着，狗在院子的机会是 71%，灯灭着只有 35%，因为两头有同一个原因。要是早知道家里没人呢？灯亮不亮，狗都是 90% 在院子，一点不差，路断了。传话也一样：没人，狗就在院子，在院子就听得见叫；只要知道狗在院子，家里有没有人，就跟听不听得见没关系了。这叫条件独立：知道了中间那个，两头各管各的。',
+ f:()=>[{say:`${cfg.mid?`知道了${tell(Q.w.b,1)}`:'不知道中间那个'}，拨一拨${cfg.way==='fork'?'灯':'家里有没有人'}：`},{say:`${NAME[Q.w.c]}　<b>${pc(Q.two[0])}</b> ↔ <b>${pc(Q.two[1])}</b>，${Math.abs(Q.two[0]-Q.two[1])<1e-9?'<b>一点不动</b>':'跟着动'}`}],
+ fw:'第5层的朴素贝叶斯，说的就是“知道了品种，嘴长和嘴厚各管各的”。画成图，就是一个原因指着好几个结果。'},
+{t:'两个原因，抢一个功劳',on:['net'],cfg:{q:STEAL},run:'steal',code:['tab','one','all','steal'],own:'steal',inset:'steps',cam:()=>PG.fit(X.S,B.steal,DN,TALL?{t:.27}:{t:.08,l:.2}),
+ d:'第三种接法正好反过来。没人和闹肚子，本来谁也不管谁。可是一看见狗在院子里，它俩就扯上了关系：总得有个缘由。没人的把握先从 15% 升到 34%；再一打听，狗今天闹肚子，缘由有着落了，没人又掉回 15%。结果一知道，两个原因就抢起功劳来。所以两件不相干的事，也会因为你知道了别的事，变得相干。',
+ f:()=>[{say:`知道了：<b>${clues(Q.e)}</b>`},{say:`家里没人的机会：<b>${pc(Q.p[0])}</b>`}],
+ fw:'医生也这么想：一种病已经说得通了，另一种病的嫌疑就小了。第0层的查病，再多一种病，就是这张图。'},
+{t:'一座一座消掉',on:['net','cpt'],cfg:{k:3},play:['k',[0,1,2,3],2.6],code:['tab2','kill','ans'],own:'kill',inset:'cost',cam:()=>PG.fit(X.S,B.n,DN,TALL?{t:.27}:{t:.05,l:.2,r:.01}),
+ d:'32 种全列出来再加，太笨。换个次序：先消闹肚子，它只跟院子那张表有关，四格并成两格；再消狗在院子，“没听见叫”就直接挂到了家里有没有人上面。剩下三张小表，对着乘：没人 0.15 × 0.60 × 0.37，有人 0.85 × 0.05 × 0.78，一边高，又变回了第0层那一行。硬算要乘 32 次，这样只要 16 次。看着没省多少，可要是三十件事排成一串，硬算是三百多亿次，一座一座消，116 次。',
+ f:()=>KSAY[cfg.k]().map(say=>({say})),
+ fw:'这叫变量消除。先消谁很要紧：先消牵连最多的，会冒出一张特别大的表。有的图怎么消都躲不开，那就轮到第15层。'},
+{t:'揭另一半谜底',on:['tab','peng','line','mini'],cfg:{know:2},play:['know',[0,1,2],3.4],code:['load','know','say'],own:'know',inset:'split',cam:()=>PG.fit(X.S,B.p,DP,TALL?{t:.28,r:.05}:{t:.05,l:.1}),
+ d:'品种管着嘴长，也管着嘴厚；雌雄也是。什么都不知道，嘴长一变，多半是换了品种，嘴厚就反着走：342 只一起看，越长越薄。知道了品种，这条路就断了，只剩雌雄那条：雄的嘴又长又厚，雌的又短又薄，于是越长越厚。再知道雌雄，两条路都断了，嘴长多 1 毫米，嘴厚只多 0.07，几乎各管各的。第1层那条线没有画错，它只是把两条路的账，记到了嘴长头上。',
+ f:()=>[{say:`知道${['不了别的','了品种','了品种和雌雄'][cfg.know]}：嘴长多 1 毫米，嘴厚 <b>${sg(Q.f.w[1])}</b> 毫米`},{say:`两样一起走的程度 ${sg(Q.s[0])} = 品种 <b>${sg(Q.s[1])}</b> 雌雄 <b>${sg(Q.s[2])}</b> 剩下 <b>${sg(Q.s[3])}</b>`}],
+ fw:'这个谜从第1层埋到这里：关系会骗人，要看背后是谁牵着它们。支线「图也能学出来」，反过来从数据里猜箭头。'}
+];
+const EXPS={
+back:{t:'反着画，箭头越画越多',no:1,step:2,on:['net'],code:['tab','one','all','need','back'],own:'ord',inset:'orders',cfg:{ord:[4,2,1,3,0]},cam:()=>PG.fit(X.S,B.n,DN,TALL?{t:.27}:{t:.05,l:.2,r:.01}),
+ d:'箭头非得从原因指向结果吗？不一定。换个次序，先画听见叫，再画灯，最后才画家里没人：每来一座岛，就从已经画好的里头，挑出非知道不可的指过来，写出来的机会一样对，一个也不差。只是从结果往回画，要 9 根箭头、23 个数；顺着因果画，4 根、10 个数就够。120 种次序里，10 种只要 10 个数：7 种是原因全画在前头，另外 3 种把灯画在了没人前头，也一样省。',
+ f:()=>[{say:`画的次序：<b>${cfg.ord.map(i=>SHORT[i]).join(' → ')||'还没画'}</b>`},{say:`<b>${Q.na}</b> 根箭头，<b>${Q.nn}</b> 个数`}],
+ fw:'灯和没人，箭头往哪头指都一样对，一样省：光看数据，分不出谁因谁果。支线「图也能学出来」会碰上同一堵墙。'},
+count:{t:'没见过的格子，数不出来',no:2,step:3,on:['net','cpt'],code:['dice','tab','learn'],own:'count',cfg:{m:1000},cam:()=>PG.fit(X.S,B.n,DN,{t:.05}),
+ d:'表里的数从哪来？数出来的。把造好的晚上拿来，当作不知道表，重新数：没人又没闹肚子的晚上里，狗有几成在院子？100 晚里碰上 19 晚，晚晚都在，就说成了 100%，其实是 90%；1,000 晚数到 91%，1 万晚 92%。没人、又赶上狗闹肚子的，1,000 晚才碰上 1 晚，100 晚一次也没有，那一格就是空的。办法还是第0层的先验：每格先垫上一晚是、一晚不是。',
+ f:()=>{const t=Q.t[YARD],s=k=>t[k].v===null?'<b>没见过</b>':`<b>${pc(t[k].v)}</b>（${PG.th(t[k].n)} 晚）`;return [{say:`没人，没闹肚子：${s(2)}，真的是 90%`},{say:`没人，又闹肚子：${s(3)}，真的是 99%`}]},
+ fw:'表能一张一张分开数，是因为有箭头。第14层没有箭头，所有的数被一个分母绑在一起，就不能分开数了。'},
+ring:{t:'围住一座岛，外面就不用管了',no:3,step:5,on:['net'],code:['tab','one','all','ring'],own:'ring',run:'flip',cfg:{cen:YARD,flip:1},cam:()=>PG.fit(X.S,B.n,DN,{t:.05}),
+ d:'想知道一座岛，要打听多少别的岛？只要围着它的一圈：指着它的，它指着的，还有和它一起指着别人的。问狗在不在院子，打听没人、闹肚子、听见叫，三样就够；再告诉你灯亮着还是灭着，把握一点也不动。问听不听得见叫，更省事，只要知道狗在不在院子。图再大，也只看身边这一圈。',
+ f:()=>[{say:`围着${NAME[cfg.cen]}的：<b>${Q.ring.map(i=>SHORT[i]).join('、')}</b>`},{say:`外面的（${Q.far.map(i=>SHORT[i]).join('、')}）怎么变，它都是 <b>${pc(Q.v)}</b>`}],
+ fw:'这一圈叫马尔可夫毯。第14层连箭头也不要了，只剩下这一圈邻居。'}
+};
+const KSAY=[
+()=>['还没消。灯亮、没听见叫已经定了，小表里只留对得上的那几格','接着要做的：把“闹不闹肚子”加掉'],
+()=>[`没人：0.01 × 0.99 + 0.99 × 0.90 = <b>${fmt(Q.q1[3],3)}</b>`,`有人：0.01 × 0.97 + 0.99 × 0.30 = <b>${fmt(Q.q1[1],3)}</b>`,`闹肚子消掉了，乘了 <b>${Q.n}</b> 次`],
+()=>[`没人：${fmt(Q.q1[3],3)} × 0.30 + ${fmt(Q.q1[2],3)} × 0.99 = <b>${fmt(Q.q2[1],3)}</b>`,`有人：${fmt(Q.q1[1],3)} × 0.30 + ${fmt(Q.q1[0],3)} × 0.99 = <b>${fmt(Q.q2[0],3)}</b>`,`在院子也消掉了，一共乘了 <b>${Q.n}</b> 次`],
+()=>[`没人：0.15 × 0.60 × ${fmt(Q.q2[1],3)} = <b>${fmt(Q.t[1],4)}</b>`,`有人：0.85 × 0.05 × ${fmt(Q.q2[0],3)} = <b>${fmt(Q.t[0],4)}</b>`,`除以总和，家里没人 <b>${pc(Q.p[0])}</b>，一共乘了 <b>${Q.n}</b> 次`]
+];
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),SITE='https://wuliubao.github.io/coin-to-graph/data/',KW=['没人','闹','灯','院','叫'];
+  const dice=()=>{add('sec','');add('dice','def 骰子(s):','# 和页面上同一串随机数');add('dice','    while True:');add('dice','        s = s + 0x6D2B79F5 & 0xffffffff; t = (s ^ s >> 15) * (1 | s) & 0xffffffff');add('dice','        t = t + ((t ^ t >> 7) * (61 | t) & 0xffffffff) & 0xffffffff ^ t; yield (t ^ t >> 14) / 2 ** 32')};
+  const tab=()=>{add('tab','没人, 闹 = .15, .01','# 没有箭头指过来的，就一个数');add('tab','灯 = {1: .60, 0: .05}','# 没人、有人的时候，灯亮的机会');add('tab','院 = {(1, 1): .99, (1, 0): .90, (0, 1): .97, (0, 0): .30}','# (没人, 闹肚子) 是那样的时候，狗在院子');add('tab','叫 = {1: .70, 0: .01}','# 在院子、不在的时候，听得见叫')};
+  const all=()=>{add('sec','');add('one','def 一晚(a, b, l, d, h):','# 没人、闹肚子、灯亮、在院子、听见叫，1 是“是”');add('one','    取 = lambda p, x: p if x else 1 - p','# 从小表里取一个数');add('one','    return 取(没人, a) * 取(闹, b) * 取(灯[a], l) * 取(院[a, b], d) * 取(叫[d], h)');add('sec','');add('all','全部 = {x: 一晚(*x) for x in product((0, 1), repeat=5)}','# 32 种晚上')};
+  const put=(k,e,w)=>{const c=F5.filter(i=>e[i]!==U).map(i=>`x[${i}] == ${e[i]}`);add(k,`${w} = {x: p for x, p in 全部.items()${c.length?` if ${c.join(' and ')}`:''}}`,`# ${c.length?'只留对得上的晚上':'什么线索也没有，全留着'}`)};
+  if(isPeng()){
+    const k=cfg.know;add('imp','import numpy as np');add('load',`url = '${SITE}penguins.csv'`);add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str); d = d[d[:, 5] != 'NA']",'# 342 只');if(k>1)add('load',"d = d[d[:, 6] != 'NA']",'# 记了雌雄的 333 只');add('load','X, y = d[:, 2].astype(float), d[:, 3].astype(float)','# 嘴长、嘴厚');add('sec','');
+    const L=['np.ones(len(X))','X'];if(k)L.push("d[:, 0] == 'Chinstrap'","d[:, 0] == 'Gentoo'");if(k>1)L.push("d[:, 6] == 'male'");
+    if(k){add('know',`Φ = np.column_stack([${L.slice(0,4).join(', ')}${k>1?',':'])'}`,k>1?'':'# 多两列品种，就是按住品种');if(k>1)add('know',`                     ${L[4]}])`,'# 多几列品种和雌雄，就是按住它们')}else add('know',`Φ = np.column_stack([${L.join(', ')}])`,'# 只有嘴长，别的什么都不知道');
+    add('know','w = np.linalg.solve(Φ.T @ Φ, Φ.T @ y)','# 第一行代码');add('say','print(w[1])',`# 嘴长多 1 毫米，嘴厚多多少 → ${fmt(Q.f.w[1],3)}`,1);return O;
+  }
+  if(isKill()){
+    const k=cfg.k,q=Q.q1,r=Q.q2;add('imp','import numpy as np');add('sec','');add('tab2','# 每行两个数：有人，没人');add('tab2','先验 = np.array([.85, .15]); 灯亮 = np.array([.05, .60])');add('tab2','院 = np.array([[.30, .97], [.90, .99]]); 闹 = np.array([.99, .01])','# 院[没人, 闹肚子]：狗在院子的机会');add('tab2','没叫 = np.array([.99, .30])','# 不在院子、在院子的时候，听不见叫的机会');
+    if(k>0){add('sec','');add('kill','院2 = 院 @ 闹','# 消掉闹肚子：四格并成两格');add('kill','print(院2)',`# 有人、没人的时候，狗在院子 → ${fmt(q[1],3)}, ${fmt(q[3],3)}`,1)}
+    if(k>1){add('kill','没叫2 = 院2 * 没叫[1] + (1 - 院2) * 没叫[0]','# 消掉在院子：没叫直接挂到没人上面');add('kill','print(没叫2)',`# → ${fmt(r[0],3)}, ${fmt(r[1],3)}`,1)}
+    if(k>2){add('sec','');add('ans','b = 先验 * 灯亮 * 没叫2','# 第二行代码：先验 * 似然');add('ans','b = b / b.sum()','# 除以总和');add('ans','print(b[1])',`# 家里没人 → ${fmt(Q.p[0],3)}`,1)}return O;
+  }
+  if(!X.is(1)){add('imp',X.is(3)||X.is('count')?'from collections import Counter':X.is('back')?'from itertools import combinations, product':'from itertools import product');add('sec','')}tab();
+  if(X.is(1)){add('sec','');const i=cfg.sel,s=[['没人','.15'],['闹','.01'],['灯[1], 灯[0]','.60, .05'],['院[1, 0], 院[0, 0]','.90, .30'],['叫[1], 叫[0]','.70, .01']][i],w=['没人','闹肚子','没人、有人的时候，灯亮','没闹肚子，没人、有人的时候，狗在院子','在院子、不在的时候，听见叫'][i];add('tab',`print(${s[0]})`,`# ${w} → ${s[1].split(', ').map(v=>'0'+v).join(', ')}`,1);return O}
+  if(X.is(3)||X.is('count')){
+    const n=X.is(3)?cfg.n:cfg.m,run=X.is(3);dice();add('sec','');add('make',`r = 骰子(${SEED}); 本 = Counter()`);add('make',`for _ in range(${n}):`,'# 顺着箭头，一晚一晚造');add('make','    a = next(r) < 没人; b = next(r) < 闹','# 没有箭头指着的，先掷');add('make','    l = next(r) < 灯[a]; d = next(r) < 院[a, b]; h = next(r) < 叫[d]','# 再看前头是什么，照那一格掷');add('make','    本[a, b, l, d, h] += 1');add('sec','');
+    if(run){if(!n){add('make','print(sum(本.values()))','# 造了几晚 → 0',1);return O}add('make','对上 = sum(n for x, n in 本.items() if x[2] and not x[4])','# 灯亮着，又没听见叫');add('make','没人的 = sum(n for x, n in 本.items() if x[2] and not x[4] and x[0])');add('make','print(对上, 没人的)',`# → ${Q.hit}, ${Q.out}`,1);return O}
+    O.filter(l=>l[3]==='make').forEach(l=>l[3]='dice');const p=cfg.pad;add('learn','def 数一数(*前头):','# 前头是那样的晚上里，狗有几成在院子');add('learn','    共 = sum(n for x, n in 本.items() if x[:2] == 前头)','# 碰上几晚');add('learn','    在 = sum(n for x, n in 本.items() if x[:2] == 前头 and x[3])');add('learn',p?'    return (在 + 1) / (共 + 2), 共':"    return 在 / 共 if 共 else float('nan'), 共",p?'# 先垫一晚是，一晚不是':'# 一晚也没碰上，就没法数');
+    [[[1,0],2,'没人，没闹肚子'],[[1,1],3,'没人，又闹肚子'],[[0,0],0,'有人，没闹肚子']].forEach(([a,k,s])=>{const c=Q.t[YARD][k];add('learn',`print(数一数(${a.join(', ')})${c.v===null?'[1]':''})`,c.v===null?`# ${s}：碰上几晚 → 0`:`# ${s}：几成，碰上几晚 → ${fmt(c.v,3)}, ${c.n}`,1)});return O;
+  }
+  all();const TT=k=>put(k,Q.e,'留');
+  if(X.is(2)){add('all','print(len(全部), sum(全部.values()))','# 几种，加起来 → 32, 1.0',1);add('all',`print(全部[${cfg.x.join(', ')}])`,`# ${cfg.x.map((v,i)=>SAY1(i,v)).join('、')} → ${fmt(Q.pr,6)}`,1);return O}
+  if(isTon()){TT('ask');add('ask','总 = sum(留.values())','# 分母：对得上的，加起来');add('ask','print(len(留), 总)',`# 剩几种，加起来 → ${ALL.filter(x=>fits(x,Q.e)).length}, ${fmt(Q.z,4)}`,1);add('ask','print(sum(p for x, p in 留.items() if x[0]) / 总)',`# 家里没人 → ${fmt(Q.p[0],4)}`,1);return O}
+  add('sec','');add('all','def 问(i, 线索):','# 知道线索以后，第 i 件事是“是”的机会');add('all','    留 = {x: p for x, p in 全部.items() if all(x[k] == v for k, v in 线索.items())}');add('all','    return sum(p for x, p in 留.items() if x[i]) / sum(留.values())');add('sec','');
+  if(isJ()){const {a,b,c}=Q.w,m=cfg.mid?`, ${b}: 1`:'';add('ways',`print(问(${c}, {${a}: 1${m}}), 问(${c}, {${a}: 0${m}}))`,`# ${SAY1(a,1)}、${SAY1(a,0)}的时候，${SHORT[c]} → ${fmt(Q.two[1],4)}, ${fmt(Q.two[0],4)}`,1);return O}
+  if(isSteal()){[...Array(cfg.q.length+1)].forEach((_,k)=>{const e=cfg.q.slice(0,k);add('steal',`print(问(0, {${e.map(([i,v])=>`${i}: ${v}`).join(', ')}}))`,`# ${e.length?'知道'+e.map(q=>SAY1(...q)).join('、'):'一开始'}，家里没人 → ${fmt(Q.hist[k][1],4)}`,1)});return O}
+  if(X.is('ring')){const e=i=>`{${F5.filter(j=>Q.ring.includes(j)).map(j=>`${j}: ${cfg.x[j]}`).concat(i===U?[]:Q.far.map(j=>`${j}: ${i}`)).join(', ')}}`;add('ring',`print(问(${cfg.cen}, ${e(U)}))`,`# 只知道围着它的一圈，${SHORT[cfg.cen]} → ${fmt(Q.v,4)}`,1);[1,0].forEach(v=>add('ring',`print(问(${cfg.cen}, ${e(v)}))`,`# 外面的全${v?'“是”':'“不是”'}，一点不动 → ${fmt(Q.v,4)}`,1));return O}
+  add('need','def 要谁(i, 画好的):','# 最少要谁指过来，写出来才一样对');add('need','    for m in range(len(画好的) + 1):');add('need','        for S in combinations(sorted(画好的), m):');add('need','            全 = lambda v: 问(i, dict(zip(画好的, v)))','# 画好的全知道');add('need','            少 = lambda v: 问(i, {k: x for k, x in zip(画好的, v) if k in S})','# 只知道 S 里那几件');add('need','            if all(abs(全(v) - 少(v)) < 1e-9 for v in product((0, 1), repeat=len(画好的))): return S');add('sec','');
+  add('back',`次序 = [${cfg.ord.join(', ')}]`,`# ${cfg.ord.map(i=>SHORT[i]).join('、')||'还没画'}`);add('back','图 = {i: 要谁(i, 次序[:k]) for k, i in enumerate(次序)}');add('back','print(sum(2 ** len(S) for S in 图.values()), sum(len(S) for S in 图.values()))',`# 几个数，几根箭头 → ${Q.nn}, ${Q.na}`,1);return O;
+}
+const two=()=>isPeng()?{line:1,on:['Φ'],note1:cfg.know?'Φ 多几列品种、雌雄，就是按住它们，再看嘴长':'只有嘴长一列，背后的原因全记到了它头上',note2:''}:X.is(1)?{line:2,on:['先验','似然'],note1:'',note2:'没有箭头指着的是先验，有箭头指着的是似然'}:X.is(2)||X.is('back')?{line:2,on:['先验','似然'],note1:'',note2:'先验 * 似然，拉长成五张小表连着乘'}:X.is(3)||X.is('count')?{line:2,on:['似然'],note1:'',note2:X.is(3)?'不算了，照小表一晚一晚造，再去数':'似然那几张小表，也是数出来的'}:isKill()?{line:2,on:cfg.k>2?['先验','似然','分母']:['分母'],note1:'',note2:cfg.k>2?'消完只剩一行：先验乘两张似然，除以总和':'先把不问的加掉，再除以总和'}:{line:2,on:['先验','似然','分母'],note1:'',note2:'对得上的留下，除以总和'};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,btns=(...a)=>`<div class="btns">${a.join('')}</div>`;
+const own={
+  tab:()=>{const i=cfg.sel,P=PA[i];return `<table class="cpt"><tr>${P.map(j=>`<th>${j===OUT?'家里':j===SICK?'狗的肚子':'狗'}</th>`).join('')}<th>${NAME[i]}</th></tr>${TB[i].map((v,k)=>`<tr>${bitsOf(k,P.length).map((b,a)=>`<td>${P[a]===OUT?b?'没人':'有人':P[a]===SICK?b?'闹肚子':'好好的':b?'在院子':'不在'}</td>`).join('')}<td><b>${pc(v)}</b></td></tr>`).join('')}</table>`},
+  x:()=>btns(btn('tonight','今晚这样',1),btn('common','最常见的'),btn('any','换一种')),
+  make:()=>btns(btn('one','造 1 晚',1),btn('hund','造 100 晚'),btn('thou','造到 1,000 晚'),btn('none','清空')),
+  ev:()=>btns(btn('ton','今晚：灯亮，没叫',1),btn('hear','灯亮，听见叫'),btn('free','全放开')),
+  way:()=>seg('接法',[['fork','同一个原因'],['pass','传话']],cfg.way,'way')+seg('中间',[[0,'不知道'],[1,'知道了']],cfg.mid,'mid'),
+  steal:()=>seg('知道',[['0','什么都不知道'],['1','狗在院子'],['2','再加：闹肚子'],['3','再加：没闹']],cfg.q.length<2?cfg.q.length:cfg.q[1][1]?2:3,'st'),
+  kill:()=>btns(btn('next',['消掉闹肚子','消掉在院子','乘起来','都消完了'][cfg.k],1),btn('zero','从头来')),
+  know:()=>seg('知道',[[0,'什么都不知道'],[1,'品种'],[2,'品种和雌雄']],cfg.know,'know'),
+  ord:()=>btns(btn('good','顺着画',1),btn('bad','倒着画'),btn('early','只把灯提前'),btn('mine','自己点次序')),
+  count:()=>seg('造几晚',[[100,'100'],[1000,'1,000'],[10000,'10,000']],cfg.m,'m')+seg('先垫一晚',[[0,'不垫'],[1,'垫']],cfg.pad,'pad'),
+  ring:()=>seg('问哪座岛',F5.map(i=>[i,SHORT[i]]),cfg.cen,'cen')
+};
+function status(){
+  if(isPeng())return ['<b>什么都不知道：342 只一锅看，白线往下走。</b> 两条路都通着，品种那条更粗。','<b>知道了品种：左边那条路断了。</b> 三条线一样斜，都往上走。','<b>雌雄也知道：两条路都断了。</b> 六条线差不多是平的。深的是雄，浅的是雌，没记雌雄的 9 只不算。'][cfg.know];
+  if(X.is(1))return `<b>点中的是${NAME[cfg.sel]}。</b> 前面的小柱子，一根一格，多高就是几成的机会。点别的岛，换一张表。`;
+  if(X.is(2))return `<b>${cfg.x.map((v,i)=>SAY1(i,v)).join('，')}：${fmt(Q.pr*100,Q.pr<.001?4:2)}%。</b> 绿的是从每座岛取出来的那一格。点岛改一件事，点板上的柱子换一种晚上。`;
+  if(X.is(3))return E.run?`<b>第 ${PG.th(cfg.n+1)} 晚。</b> 从没有箭头指着的岛开始，一座一座掷。`:`<b>造了 ${PG.th(cfg.n)} 晚。</b> 板上的绿线是算出来的高度，柱子是数出来的。亮着的八格，是灯亮又没听见叫。`;
+  if(isTon())return `<b>${clues(Q.e)}：家里没人 ${pc(Q.p[0])}。</b> 点一座岛：是，不是，不知道，轮着来。细灰圈是什么都不知道时的高度。`;
+  if(isJ())return cfg.mid?`<b>中间的已经知道了：拨这头，那头一动不动。</b>`:`<b>中间的不知道：拨这头，那头跟着动。</b> 绿球是消息，顺着箭头、倒着箭头都能走。`;
+  if(isSteal())return ['<b>什么都不知道：没人 15%，闹肚子 1%，谁也不管谁。</b>','<b>看见狗在院子里：两个原因的把握都升上来了。</b>',cfg.q[1]&&cfg.q[1][1]?'<b>狗闹肚子：在院子有了说法，没人又退回去了。</b>':'<b>狗没闹肚子：那就更可能是没人。</b>'][cfg.q.length];
+  if(isKill())return ['<b>还没开始消。</b> 小柱子是对得上今晚线索的那几格。','<b>闹肚子消掉了：院子那张表，四格并成两格。</b>','<b>在院子也消掉了：没人直接连到没听见叫。</b>','<b>只剩一行：三个数一乘，除以总和。</b>'][cfg.k];
+  if(X.is('back'))return cfg.ord.length<5?`<b>已经画了 ${cfg.ord.length} 座。</b> 接着点，点完五座为止。`:`<b>${Q.na} 根箭头，${Q.nn} 个数。</b> ${Q.nn>10?'次序一乱，箭头就多出来了。':cfg.ord.indexOf(LAMP)<cfg.ord.indexOf(OUT)?'灯和没人的箭头掉了个头，还是最省。':'原因在前、结果在后，最省。'}`;
+  if(X.is('count'))return `<b>造 ${PG.th(cfg.m)} 晚来数。</b> 柱子是数出来的，绿线是真的。${Q.t[YARD].some(c=>c.v===null)?'打问号的格子，一次也没见过。':''}`;
+  return `<b>带绿框的是围着它的一圈，已经都知道了。</b> 外面的岛一直在变，中间这座一动不动。点绿框的岛，换它的答案。`;
+}
+function ui(){
+  const R=(k,n,t)=>{$('#n'+k).textContent=n;$('#r'+k).textContent=t},no=['—','—'],p0=Q.p[0];let L;
+  if(isPeng())L=[['嘴长多 1 毫米',sg(Q.f.w[1])],['品种这条路',cfg.know>0?'断了':sg(Q.s[1])],['雌雄这条路',cfg.know>1?'断了':sg(Q.s[2])],['几只',Q.f.n+' 只']];
+  else if(X.is(1))L=[['这张表',TB[cfg.sel].length+' 个数'],['五张一共','10 个数'],['全写下来','31 个数'],no];
+  else if(X.is(2))L=[['这种晚上',fmt(Q.pr*100,Q.pr<.001?4:2)+'%'],['一共','32 种'],['画了图','10 个数'],['不画图','31 个数']];
+  else if(X.is(3))L=[['其中没人',Q.hit?pc(Q.out/Q.hit):'—'],['造了',PG.th(cfg.n)+' 晚'],['灯亮没叫',Q.hit+' 晚'],['没人的',Q.out+' 晚']];
+  else if(isTon()||isSteal())L=[['家里没人',pc(p0)],['对得上的',ALL.filter(x=>fits(x,Q.e)).length+' 种'],['加起来',fmt(Q.z,3)],['一开始','15%']];
+  else if(isJ())L=[[SHORT[Q.w.c],pc(Q.p[Q.w.c])],['拨到是',pc(Q.two[1])],['拨到不是',pc(Q.two[0])],['路',Q.cut?'断了':'通着']];
+  else if(isKill())L=[['家里没人',Q.p[0]===U?'？':pc(Q.p[0])],['乘了',Q.n+' 次'],['硬算要乘','32 次'],['还剩',5-Math.min(2,cfg.k)+' 座岛']];
+  else if(X.is('back'))L=[['要写',Q.nn+' 个数'],['箭头',Q.na+' 根'],['最省','10 个数'],['最费','23 个数']];
+  else if(X.is('count')){const t=Q.t[YARD];L=[['没人没闹',t[2].v===null?'？':pc(t[2].v)],['碰上',PG.th(t[2].n)+' 晚'],['没人又闹',t[3].v===null?'？':pc(t[3].v)],['碰上',PG.th(t[3].n)+' 晚']]}
+  else L=[[SHORT[cfg.cen],pc(Q.p[cfg.cen])],['围着的',Q.ring.length+' 座'],['外面的',Q.far.length+' 座'],no];
+  L.forEach((q,i)=>R(i+1,...q));
+  const ok=isTon()||X.is(2),e=X.is(2)?cfg.x:isPeng()?FREE:Q.e;$$('.ctrl [data-ev]').forEach(b=>{const [i,v]=b.dataset.ev.split(':'),w=v==='-'?U:+v;b.classList.toggle('on',(ok||isNet()&&e[i]!==U)&&e[i]===w);b.disabled=!ok||X.is(2)&&w===U});
+  const s=$('#sN');s.value=cfg.n;s.disabled=!X.is(3);$('#vN').textContent=X.is(3)?PG.th(cfg.n)+' 晚':'—';$('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const G='#00F2A9',B1='#7DD3FC',GR='#94A3B8',W=sv.clientWidth||280,H=Math.round(118*clamp(W/280,.7,1)),put=h=>{sv.setAttribute('viewBox',`0 0 ${W} ${H}`);sv.innerHTML=h},tx=(x,y,s,c=GR,a='middle',b='')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${c}" text-anchor="${a}"${b}>${s}</text>`;
+  if(k==='steps'){const L=Q.hist,n=Math.max(3,L.length),bw=Math.min(46,(W-20)/n*.56),b=H-17;tt.innerHTML=TALL?'家里没人的机会':'家里没人的机会，一条线索一条线索地变';put(`<line x1="8" x2="${W-8}" y1="${b}" y2="${b}" stroke="#334155"/>`+L.map(([s,v],i)=>{const x=10+(W-20)*(i+.5)/n,h=(b-20)*v,on=i===L.length-1;return `<rect x="${(x-bw/2).toFixed(1)}" y="${(b-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${on?G:B1}" fill-opacity="${on?1:.55}"/>`+tx(x,b-h-5,pc(v),on?G:'#CBD5E1')+tx(x,H-3,s)}).join(''))}
+  else if(k==='freq'){const p=[];let h=0,o=0;nights(cfg.n).forEach((x,i)=>{if(x[LAMP]===1&&x[BARK]===0){h++;o+=x[0];p.push([i+1,o/h])}});if(h)p.push([cfg.n,o/h]);tt.innerHTML='灯亮又没叫的那些晚上，没人的占几成';PG.chart(sv,{h:118,x:[0,1000],y:[0,1],xt:[0,250,500,750,[1000,'1,000 晚']],yt:[[0,'0'],[.5,'50%'],[1,'100%']],grid:1,lines:[{p:[[0,.5006],[1000,.5006]],c:GR,w:1.2,dash:'3 3'},{p,c:B1,w:1.8}],dots:p.length?[{x:p[p.length-1][0],y:p[p.length-1][1],c:G,r:4}]:[]})}
+  else if(k==='three'){                                              // 三种接法，通还是断
+    const R=[['同一个原因','fork',1,0],['传话','pass',1,0],['同一个结果','',0,1]],x0=W*.6,x1=W*.86;tt.innerHTML='三种接法，两头通不通';put(tx(x0,11,'不知道中间')+tx(x1,11,'知道了')+R.map(([s,w,a,b],i)=>{const y=34+i*(H-40)/2.6,on=w===cfg.way,d=(x,v,q)=>`<circle cx="${x}" cy="${y-4}" r="${on&&q?8:6}" fill="${v?G:'#1E293B'}" stroke="${v?G:'#64748B'}" stroke-width="1.4"/>`+tx(x+14,y,v?'通':'断',on&&q?G:'#CBD5E1','start');return tx(6,y,s,on?'#F0F9FF':GR,'start',on?' font-weight="700"':'')+d(x0-10,a,!cfg.mid)+d(x1-10,b,!!cfg.mid)}).join(''))}
+  else if(k==='cost'){tt.innerHTML=TALL?'几件事排成一串，乘几次':'几件事排成一串，要乘几次（一格一千倍）';const L=[...Array(29)].map((_,i)=>i+2),lg=Math.log10;PG.chart(sv,{h:118,l:40,x:[2,30],y:[0,11],xt:[5,10,20,[30,'30 件']],yt:[[0,'1'],[3,'1 千'],[6,'百万'],[9,'十亿']],grid:1,lines:[{p:L.map(n=>[n,lg(chain(n)[0])]),c:'#F58A3C',w:1.9},{p:L.map(n=>[n,lg(chain(n)[1])]),c:G,w:1.9}],vs:[],dots:[{x:30,y:lg(chain(30)[0]),c:'#F58A3C',r:3.4},{x:30,y:lg(chain(30)[1]),c:G,r:3.4}]})}
+  else if(k==='split'){const s=Q.s,L=[['品种',s[1],'#F97316',cfg.know>0],['雌雄',s[2],'#38BDF8',cfg.know>1],['剩下',s[3],GR,false]],m=H*.5,z=(H*.36)/.42;tt.innerHTML=TALL?'一起走的程度，三股':'嘴长和嘴厚一起走的程度，拆成三股';const left=L.reduce((a,q)=>a+(q[3]?0:q[1]),0);put(`<line x1="8" x2="${W-8}" y1="${m}" y2="${m}" stroke="#475569"/>`+L.map(([t,v,c,cut],i)=>{const x=W*((TALL?.17:.13)+i*(TALL?.23:.235)),h=Math.abs(v)*z;return `<rect x="${x-15}" y="${v>0?m-h:m}" width="30" height="${Math.max(1,h).toFixed(1)}" rx="2" fill="${c}" fill-opacity="${cut?.12:.9}" stroke="${c}" stroke-opacity="${cut?.6:0}" stroke-dasharray="3 3"/>`+tx(x,v>0?m+13:m-6,cut?TALL?'断了':`${t}（断）`:t,cut?'#64748B':'#CBD5E1')+tx(x,v>0?m-h-5:m+h+12,sg(v),cut?'#64748B':c)}).join('')+tx(W*.87,m-8,'还剩')+tx(W*.87,m+12,sg(left),G,'middle',' font-weight="700" style="font-size:15px"'))}
+  else{const c=memo('ord',()=>{const d={};const go=(a,r)=>{if(!r.length){const n=size(trace(a))[0];d[n]=(d[n]||0)+1;return}r.forEach(v=>go([...a,v],r.filter(w=>w!==v)))};go([],F5);return d});tt.innerHTML=TALL?'120 种次序，各要几个数':'120 种画的次序，各要写几个数';PG.chart(sv,{h:118,x:[9,24],y:[0,32],xt:[10,13,17,20,[23,'23 个']],yt:[[0,'0'],[10,'10'],[20,'20'],[30,'30 种']],l:40,bars:Object.keys(c).map(n=>({x0:+n-.42,x1:+n+.42,y:c[n],c:+n===Q.nn&&cfg.ord.length===5?G:B1,o:+n===Q.nn?1:.55}))})}
+}
+
+/* ---------- 3D ---------- */
+const TALL=PG.tall(),E={},MINT=0x00F2A9,RED=0xF43F5E,ICE=0xF0F9FF,WARM=0xFFD977,COLD=0x5BA8F5,STEEL=0x8FB4E8,DN=PG.dir(.04,TALL?.98:.74,1),DP=PG.dir(.03,TALL?1.05:.8,1),box=MV.boxMesh;
+const IW=TALL?1.8:2.25,ID=TALL?1.7:2,IP=(TALL?[[-1.55,1.5,-3.3],[1.75,1.5,-3.3],[-2.1,.7,-.35],[.8,.7,-.35],[2.05,0,2.55]]:[[-1.95,1.5,-2.7],[2.25,1.5,-2.7],[-4.1,.7,.35],[.35,.7,.35],[3.75,0,2.95]]).map(p=>V3(...p)),GH=TALL?1.05:1.2,GX=IW/2-.26,GZ=-.02,HC=TALL?.75:.9;      // 五座岛在哪；量杯多高、站在岛上哪；小柱子多高
+const BO=TALL?{w:4.6,d:2.1,x:0,z:4.95}:{w:4.5,d:2.15,x:-2.1,z:3.95},HB=TALL?2.5:2.8,TW=TALL?6.3:8.2,TD=TALL?4.4:4.6,TZ=TALL?1.2:.9,MP=[[-1.75,2.85,-3.5],[1.75,2.85,-3.5],[-1.75,1.15,-2.75],[1.75,1.15,-2.75]].map(p=>V3(...p)),MIW=1.7,MID=1.05;
+const b3=(i,h=1.75)=>PG.b3(IP[i].x-IW/2,IP[i].x+IW/2,IP[i].y-.5,IP[i].y+h,IP[i].z-ID/2,IP[i].z+ID/2+.35),NB=F5.map(i=>b3(i)),BB=PG.b3(BO.x-BO.w/2-(TALL?.35:.7),BO.x+BO.w/2+.15,-.4,1.2,BO.z-BO.d/2,BO.z+BO.d/2+.55),B={n:NB,nb:[...NB,BB],fork:[OUT,LAMP,YARD].map(i=>b3(i,2)),pass:[OUT,YARD,BARK].map(i=>b3(i,2)),steal:[OUT,SICK,YARD].map(i=>b3(i)),p:[PG.b3(-TW/2-1.1,TW/2+.3,-.4,1,TZ-TD/2,TZ+TD/2+1),PG.b3(-2.7,2.7,2,3.8,-4.1,-3)]};
+const c0=new THREE.Color(),c1=new THREE.Color(),lam=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}),flat=c=>new THREE.MeshBasicMaterial({color:c}),ease=k=>k<=0?0:k>=1?1:1-(1-k)**3;
+function slab(w,d){const g=new THREE.Group();g.add(box(w,.16,d,MV.mat('top'),0,-.08,0),box(w*.88,.36,d*.88,MV.mat('body'),0,-.34,0),box(w*.5,.26,d*.5,MV.mat('foot'),0,-.65,0));return g}
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-6:-2.4,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});const tex=NV.softTex(.4),glow=(c,s)=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:c,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));q.scale.setScalar(s);return q};
+  E.is=IP.map((p,i)=>{const g=slab(IW,ID);g.position.copy(p);g.userData.nvManual=true;g.visible=false;S.add('net',g);return {g,u:0,p:U,on:false}});const k=TALL?.86:1,L=-IW/2+.68*k,Z0=-.32,add=(i,...o)=>E.is[i].g.add(...o);
+  // 家：窗户亮着，就是有人
+  {const w=lam(0x93A6CB),r=lam(0x46578A),v=E.win=flat(0x1B2740),h=new THREE.Mesh(new THREE.ConeGeometry(.74,.46,4).rotateY(Math.PI/4),r);h.scale.set(1.12*k,k,.88*k);h.position.set(L,.92*k,Z0);add(OUT,box(1*k,.7*k,.76*k,w,L,.35*k,Z0),h,box(.12*k,.34*k,.12*k,r,L+.27*k,1.02*k,Z0-.08),box(.22*k,.4*k,.03,lam(0x2C3A5E),L,.2*k,Z0+.39*k),box(.2*k,.2*k,.03,v,L-.31*k,.4*k,Z0+.39*k),box(.2*k,.2*k,.03,v,L+.31*k,.4*k,Z0+.39*k));E.wg=glow(WARM,1.5*k);E.wg.position.set(L,.4*k,Z0+.6*k);add(OUT,E.wg)}
+  // 狗的饭碗和药盒：药盒亮出来，就是闹肚子
+  {const m=E.pill=lam(0xffffff,{transparent:true,opacity:.1}),q=E.cross=flat(0xF43F5E);q.transparent=true;const bw=new THREE.Mesh(new THREE.CylinderGeometry(.36*k,.27*k,.18*k,24),lam(0x7F93BC)),fd=new THREE.Mesh(new THREE.CylinderGeometry(.3*k,.3*k,.02,24),lam(0x8A5A36));bw.position.set(L-.05,.09*k,Z0+.12);fd.position.set(L-.05,.185*k,Z0+.12);const bn=lam(0xE8EEF9);add(SICK,bw,fd,box(.26*k,.06*k,.06*k,bn,L-.05,.25*k,Z0+.12));[[-.13,-.04],[-.13,.04],[.13,-.04],[.13,.04]].forEach(([a,b])=>{const s=new THREE.Mesh(new THREE.SphereGeometry(.05*k,8,6),bn);s.position.set(L-.05+a*k,.25*k,Z0+.12+b*k);add(SICK,s)});
+    const px=L+.62*k,pz=Z0-.12;add(SICK,box(.34*k,.42*k,.26*k,m,px,.21*k,pz),box(.2*k,.06*k,.02,q,px,.22*k,pz+.14*k),box(.06*k,.2*k,.02,q,px,.22*k,pz+.14*k))}
+  // 门灯
+  {const st=lam(0x64789F);E.bulb=flat(0x24324F);const cap=new THREE.Mesh(new THREE.ConeGeometry(.24*k,.18*k,4).rotateY(Math.PI/4),st);cap.position.set(L+.1,1.32*k,Z0);add(LAMP,box(.34*k,.08,.34*k,st,L+.1,.04,Z0),box(.07*k,.95*k,.07*k,st,L+.1,.5*k,Z0),box(.24*k,.26*k,.24*k,E.bulb,L+.1,1.1*k,Z0),cap);E.lg=glow(WARM,2.6*k);E.lg.position.set(L+.1,1.12*k,Z0+.05);const gd=E.lf=new THREE.Mesh(new THREE.CircleGeometry(.62*k,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:WARM,map:tex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));gd.scale.set(1.5,1,1.35);gd.position.set(L+.1,.012,Z0+.1);add(LAMP,E.lg,gd)}
+  // 院子和狗
+  {const f=lam(0x7C8FB8),m=E.dog=lam(0xD59A5F,{transparent:true,opacity:.1}),n=E.dog2=lam(0x7A4E2C,{transparent:true,opacity:.1}),x0=-IW/2+.14,x1=IW/2-.62,z0=-ID/2+.13;for(let a=0;a<5;a++)add(YARD,box(.05,.36*k,.05,f,x0+(x1-x0)*a/4,.18*k,z0));add(YARD,box(x1-x0,.045,.03,f,(x0+x1)/2,.27*k,z0),box(x1-x0,.045,.03,f,(x0+x1)/2,.13*k,z0));for(let a=1;a<4;a++)add(YARD,box(.05,.36*k,.05,f,x0,.18*k,z0+a*.3*k));add(YARD,box(.03,.045,.9*k,f,x0,.27*k,z0+.45*k),box(.03,.045,.9*k,f,x0,.13*k,z0+.45*k));
+    const dx=L+.12,dz=Z0+.12;add(YARD,box(.56*k,.27*k,.25*k,m,dx,.34*k,dz),box(.27*k,.27*k,.25*k,m,dx+.36*k,.55*k,dz+.02),box(.15*k,.12*k,.15*k,n,dx+.54*k,.5*k,dz+.02),box(.06*k,.15*k,.05*k,n,dx+.28*k,.72*k,dz-.08*k),box(.06*k,.15*k,.05*k,n,dx+.28*k,.72*k,dz+.12*k));[[-.2,-.08],[-.2,.08],[.2,-.08],[.2,.08]].forEach(([a,b])=>add(YARD,box(.08*k,.22*k,.08*k,n,dx+a*k,.11*k,dz+b*k)));const t=box(.06*k,.26*k,.06*k,m,dx-.32*k,.52*k,dz);t.rotation.z=.5;add(YARD,t);E.dgy=[t]}
+  // 站在外面听的那只，和传过来的叫声
+  E.arc=[0,1,2].map(a=>{const m=new THREE.Mesh(new THREE.TorusGeometry((.34+a*.19)*k,.028*k,6,22,1.7),new THREE.MeshBasicMaterial({color:ICE,transparent:true,opacity:0,depthWrite:false}));m.rotation.z=Math.PI/2+.72-.85+.35;m.position.set(L+.12,.74*k,Z0+.12);add(BARK,m);return m});
+  E.me=PG.flock(S,{group:'net',data:[{i:0,sp:0,isl:0,sex:1,v:[44,18,200,4300]}],size:.62*k,seed:4});E.me.color(0,MINT);E.me.s[0].rest=E.me.s[0].yaw=-.5;E.me.put(0,IP[BARK].clone().add(V3(L+.16,0,Z0+.16)));E.fam=PG.flock(S,{group:'net',data:[0,1].map(i=>({i,sp:i*2,isl:0,sex:1,v:[44,18,200,4300]})),st:E.me.st,size:.36*k,seed:6});[[.62,.12],[.92,.34]].forEach(([a,b],i)=>E.fam.put(i,IP[OUT].clone().add(V3(L+a*k,0,Z0+b*k+.08))));
+  // 量杯、边框、箭头、消息
+  E.sh=PG.bars(S,{group:'net',n:5,size:.3,color:0x7DD3FC,opacity:.13});E.fi=PG.bars(S,{group:'net',n:5,size:.24});E.r0=PG.bars(S,{group:'net',n:20,size:.022,color:0x94A3B8});E.rim=PG.bars(S,{group:'net',n:24,size:.05,color:MINT});E.t2=PG.bars(S,{group:'net',n:8,size:.045,color:ICE});E.ab=PG.bars(S,{group:'net',n:200,size:.075});E.ah=new THREE.InstancedMesh(new THREE.ConeGeometry(.15,.34,16),new THREE.MeshBasicMaterial({color:0xffffff}),12);E.ah.frustumCulled=false;for(let i=0;i<12;i++)E.ah.setColorAt(i,c0.set(STEEL));E.ah.count=0;S.add('net',E.ah);E.pu=PG.balls(S,{group:'net',n:80,r:.085,glow:true});E.ar=[];E.ms=[];
+  E.wall=new THREE.Mesh(new THREE.BoxGeometry(1,.62,.09),new THREE.MeshBasicMaterial({color:RED,transparent:true,opacity:.8}));E.wall.userData.nvManual=true;S.add('gate',E.wall);E.wl=S.label('<b style="color:#F43F5E">断</b>',[0,-9,0],{group:'gate',when:()=>!!Q.cut});
+  E.nl=IP.map((p,i)=>S.label(`<b>${TALL?SHORT[i]:NAME[i]}</b>`,[p.x,p.y-.06,p.z+ID/2+.2],{group:'net',when:()=>E.is[i].u>.7}));E.vl=IP.map((p,i)=>S.label('',[p.x+GX,p.y+GH+.28,p.z+GZ],{group:'net',when:()=>E.is[i].u>.7}));E.tl=[0,1].map(()=>S.label('',[0,-9,0],{group:'net',cls:'num',when:()=>isJ()}));
+  E.hit=new THREE.InstancedMesh(new THREE.BoxGeometry(IW,1.5,ID).translate(0,.6,0),new THREE.MeshBasicMaterial({visible:false}),5);E.hit.frustumCulled=false;const M=new THREE.Matrix4();IP.forEach((p,i)=>E.hit.setMatrixAt(i,M.makeTranslation(p.x,p.y,p.z)));S.add('net',E.hit);
+  // 小表：一格一根柱子
+  E.cb=PG.bars(S,{group:'cpt',n:20,size:.26});E.ck=PG.bars(S,{group:'cpt',n:20,size:.05,color:MINT});E.cn=F5.map(i=>[0,1,2,3].map(()=>S.label('',[0,-9,0],{group:'cpt',cls:'num',when:()=>E.is[i].u>.8})));E.cs=F5.map(i=>[0,1,2,3].map(()=>S.label('',[0,-9,0],{group:'cpt',cls:'sm',when:()=>E.is[i].u>.8})));E.cg=['有人','没人'].map((s,k)=>S.label(`<b style="color:${HX(WC[k])}">${s}</b>`,[0,-9,0],{group:'cpt',cls:'sm',when:()=>E.is[YARD].u>.8}));E.cv=F5.map(()=>[0,0,0,0]);E.cd=F5.map(()=>[]);
+  // 32 种晚上
+  MV.island(S,{group:'board',x:BO.x,y:-.05,z:BO.z,w:BO.w+.3,d:BO.d+.3});E.bd=PG.field(S,{group:'board',nx:8,nz:4,w:BO.w,d:BO.d,x:BO.x,y:0,z:BO.z,gap:.8,speed:6});E.bt=PG.bars(S,{group:'board',n:32,size:.035,color:MINT});E.bs=PG.bars(S,{group:'board',n:4,size:.045,color:MINT});E.fl=PG.balls(S,{group:'board',n:4,r:.12,glow:true});
+  [['没人',BO.x-BO.w/2-(TALL?.32:.5),BO.z+BO.d/4,HX(COLD)],['有人',BO.x-BO.w/2-(TALL?.32:.5),BO.z-BO.d/4,HX(WARM)]].forEach(([t,x,z,c])=>S.label(`<b style="color:${c}">${t}</b>`,[x,.05,z],{group:'board',cls:TALL?'sm':''}));[['灯灭',-.25],['灯亮',.25]].forEach(([t,s])=>S.label(t,[BO.x+BO.w*s,-.05,BO.z+BO.d/2+.42],{group:'board',cls:'sm'}));
+  puzzle(S);
+  {const m=new THREE.Mesh(new THREE.SphereGeometry(TALL?.34:.42,24,16),flat(0xF4EBD0)),g=glow(0xCFE0FF,TALL?2.6:3.4);m.position.set(...(TALL?[3,2.3,-5.6]:[6.2,2.1,-5.2]));g.position.copy(m.position);g.material.opacity=.5;S.add('net',m,g)}
+  const mr=E.hr=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),flat(MINT));mr.rotation.x=Math.PI/2;mr.userData.nvManual=true;mr.visible=false;S.add('peng',mr);E.hov=-1;S.box('all',{x:0,y:1.4,w:14,h:9});MV.stars(S);S.hover(hover);drags(S);S.onFrame(frame);return S;
+}
+const bare=()=>X.is(1)||X.is('back')||X.is('count'),same2=()=>Math.abs(Q.two[0]-Q.two[1])<1e-9;      // 这几步不摆量杯
+const HX=c=>'#'+c.toString(16).padStart(6,'0');
+/* 另一半谜底：企鹅站在嘴长、嘴厚的台子上，后面是四座小岛画成的图 */
+function puzzle(S){
+  E.T=PG.table(S,{group:'tab',w:TW,d:TD,z:TZ,ax:{...PG.AX[0],lo:31,hi:61,step:TALL?10:5},az:{...PG.AX[1],lo:12.4,hi:22.4,step:2,pad:TALL?.18:0}});E.F=PG.flock(S,{group:'peng',data:D,size:.33});ALLP.forEach(i=>E.F.put(i,E.T.at(V[i][0],V[i][1])));E.cc=new Float32Array(N*3);E.ct=new Float32Array(N*3);
+  E.ln=PG.bars(S,{group:'line',n:7,size:.1});E.ll=S.label('',[0,-9,0],{group:'line'});
+  MP.forEach((p,i)=>{const g=slab(MIW,MID);g.position.copy(p);MV.rise(S,'mini',g,i*.12);S.label(`<b>${['品种','雌雄','嘴长','嘴厚'][i]}</b>`,[p.x,p.y-.1,p.z+MID/2+.12],{group:'mini'})});
+  const av=k=>[0,1,2,3].map(a=>PG.mean(D.filter(p=>p.sp===k).map(p=>p.v[a]))),ad=x=>[0,1,2,3].map(a=>PG.mean(D.filter(p=>p.sp===0&&p.sex===x).map(p=>p.v[a])));E.mf=PG.flock(S,{group:'mini',data:[0,1,2].map(k=>({i:k,sp:k,isl:0,sex:1,v:av(k)})).concat([0,1].map(x=>({i:3+x,sp:0,isl:0,sex:x,v:ad(x)}))),st:E.F.st,size:.48,seed:8});[[0,-.5],[0,0],[0,.5],[1,-.26],[1,.28]].forEach(([a,x],i)=>{E.mf.put(i,MP[a].clone().add(V3(x,0,.05)));if(i>2)E.mf.look(i,{k:i===4?1.2:.92},true)});[3,4].forEach(i=>E.mf.color(i,i===4?0x2F7FB8:0xA8DBF8));
+  const bk=lam(0xFFC46B);[[2,.95,.2],[3,.55,.42]].forEach(([i,l,r])=>{const m=new THREE.Mesh(new THREE.ConeGeometry(.5,1,18).rotateZ(-Math.PI/2),bk);m.scale.set(l,r,r);m.position.copy(MP[i]).add(V3(0,.3,.05));MV.rise(S,'mini',m,.35)});
+  E.ma=PG.bars(S,{group:'mini',n:64,size:.07});E.mh=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.28,14),new THREE.MeshBasicMaterial({color:0xffffff}),4);E.mh.frustumCulled=false;for(let i=0;i<4;i++)E.mh.setColorAt(i,c0.set(STEEL));S.add('mini',E.mh);E.mr=PG.bars(S,{group:'mini',n:8,size:.05,color:MINT});E.mw=[0,1].map(()=>S.label('',[0,-9,0],{group:'mini',cls:'num'}));
+}
+// 从 a 岛到 b 岛的一道弯：两头停在岛边
+const bez=(a,m,b,u)=>a.clone().multiplyScalar((1-u)**2).addScaledVector(m,2*u*(1-u)).addScaledVector(b,u*u),rim=(p,q,w,d)=>{const x=q.x-p.x,z=q.z-p.z,L=Math.hypot(x,z)||1,tx=w/2/Math.max(1e-6,Math.abs(x/L)),tz=d/2/Math.max(1e-6,Math.abs(z/L)),t=Math.min(tx,tz)+.05,k=.45;return V3(p.x+x/L*t*(tz<tx?k:1),p.y+.03,p.z+z/L*t*(tz<tx?1:k))};
+const arc=(i,j)=>{const a=rim(IP[i],IP[j],IW,ID),b=rim(IP[j],IP[i],IW,ID),m=a.clone().add(b).multiplyScalar(.5);m.y=Math.max(a.y,b.y)+.2+a.distanceTo(b)*.13;return [a,m,b]};
+const M4=new THREE.Matrix4(),QT=new THREE.Quaternion(),UP=V3(0,1,0),ONE=V3(1,1,1);
+/* 网：岛升起来或沉下去，量杯、道具、箭头都跟着现在的数走 */
+function drawNet(){
+  F5.forEach(i=>{const s=E.is[i];s.on=Q.on.includes(i);const v=Q.p[i];s.to=v===U||v===undefined?U:v;if(E.snap||NV.RM){s.u=s.on?1:0;s.p=s.to}else if(s.p===U&&s.to!==U)s.p=i===OUT||isTon()?Q.p0[i]:s.to;const ev=Q.e[i]!==U&&Q.e[i]!==undefined&&(isTon()||isSteal()||isJ()||isKill()||X.is(2)||X.is('ring')||X.is(3)&&cfg.j>0);s.ev=ev;const l=E.vl[i];l.el.className='lb '+(ev?'ac':'');l.el.innerHTML=X.is('back')?`<b style="color:#00F2A9;font-size:${TALL?15:19}px">${cfg.ord.indexOf(i)+1}</b>`:bare()?'':isJ()&&i===Q.w.c&&same2()?`怎么拨都是 <b>${pc(v)}</b>`:v===U||v===undefined?'<b>？</b>':ev?`<b>${v?'是':'不是'}</b>`:`<b>${pc(v)}</b>`});
+  const key=Q.arr.map(a=>a.join('>')).join();if(E.ak!==key||E.snap){const old=E.ar;E.ak=key;E.ar=Q.arr.map(([i,j],k)=>{const o=old.find(a=>a.i===i&&a.j===j);return {i,j,w:arc(i,j),u:NV.RM||E.snap?1:o?o.u:-.12*k}})}E.nd=true;
+  const c=Q.cut?[Q.w.b,Q.w.c]:null;E.wall.visible=!!c&&X.vis('gate');if(c){const f=HOME().some(([i,j])=>i===c[0]&&j===c[1]),[a,m,b]=f?arc(c[0],c[1]):arc(c[1],c[0]),u=f?.3:.7,p=bez(a,m,b,u),q=bez(a,m,b,u+.02).sub(p);E.wall.position.copy(p).add(V3(0,.12,0));E.wall.rotation.set(0,Math.atan2(q.x,q.z),0);E.wl.p.copy(p).add(V3(0,.75,0))}
+}
+function putNet(){
+  let n=0,r=0;const H=GH;F5.forEach(i=>{const s=E.is[i],p=IP[i],y=p.y-(1-ease(s.u))*1.9,on=s.u>.02,v=s.p===U?0:s.p,ok=on&&!bare(),x=p.x+GX,z=p.z+GZ;s.g.visible=on&&X.S.visible('net');s.g.position.y=y;const hide=V3(0,-99,0);
+    E.sh.set(i,ok?V3(x,y,z):hide,ok?V3(x,y+H,z):hide);E.fi.set(i,ok&&v>0?V3(x,y+.01,z):hide,ok&&v>0?V3(x,y+.01+(H-.02)*v,z):hide,s.ev?MINT:0xCBE3FA);
+    if(ok&&Q.p0&&(isTon()||isSteal())){const q=y+H*Q.p0[i];[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]].forEach(([a,b,c,d])=>E.r0.set(r++,V3(x+a*.19,q,z+b*.19),V3(x+c*.19,q,z+d*.19)))}
+    const hot=s.ev&&!X.is(2)&&!X.is(3)||X.is(1)&&i===cfg.sel||X.is('ring')&&i===cfg.cen||X.is('back')&&cfg.ord.length<5&&i===cfg.ord[cfg.ord.length-1];if(on&&hot){const w=IW/2+.03,d=ID/2+.03,col=X.is('ring')&&i===cfg.cen?ICE:X.is('ring')&&Q.far.includes(i)?0x475569:MINT;[[-w,-d,w,-d],[w,-d,w,d],[w,d,-w,d],[-w,d,-w,-d]].forEach(q=>{if(n<24)E.rim.set(n++,V3(p.x+q[0],y+.02,p.z+q[1]),V3(p.x+q[2],y+.02,p.z+q[3]),col)})}
+    E.nl[i].p.y=y-.06;E.nl[i].p.z=p.z+ID/2+(X.vis('cpt')?i===YARD&&(E.cd[i]||[]).length===4?TALL?.98:.86:.62:.2);E.vl[i].p.set(X.is('back')?p.x:x,y+(X.is('back')?1.55:H+.28),z)});
+  E.sh.end(5);E.fi.end(5);E.r0.end(r);E.rim.end(n);n=0;let h=0;
+  if(isJ()){const s=E.is[Q.w.c],p=IP[Q.w.c],same=same2();[1,0].forEach((v,k)=>{const q=p.y+H*Q.two[v],x=p.x+GX,z=p.z+GZ;E.t2.set(k,V3(x-.24,q,z+.17),V3(x+.24,q,z+.17));E.tl[k].p.set(x+(TALL?.52:.66),q,z);E.tl[k].el.innerHTML=same?'':`${SAY1(Q.w.a,v)} <b>${pc(Q.two[v])}</b>`});E.t2.end(s.u>.7?2:0)}else E.t2.end(0);
+  E.ar.forEach(a=>{const u=clamp(a.u,0,1);if(u<=0||h>=12)return;const [p,m,q]=a.w,dim=Q.cut&&(a.i===Q.w.b&&a.j===Q.w.c||a.j===Q.w.b&&a.i===Q.w.c),col=dim?0x46546F:X.is(1)&&a.j===cfg.sel||X.is(7)&&cfg.k===2&&a.j===BARK?MINT:STEEL,e=u*.9;let t=p;for(let k=1;k<=14;k++){const b=bez(p,m,q,e*k/14);E.ab.set(n++,t,b,col,dim?.04:.07);t=b}const d=bez(p,m,q,u).sub(bez(p,m,q,u-.03)).normalize();QT.setFromUnitVectors(UP,d);E.ah.setMatrixAt(h,M4.compose(bez(p,m,q,Math.max(0,u-.07)),QT,ONE));E.ah.setColorAt(h++,c0.set(col))});
+  E.ab.end(n);E.ah.count=h;E.ah.instanceMatrix.needsUpdate=true;E.ah.instanceColor.needsUpdate=true;
+}
+function props(){                                                   // 屋里的灯、药盒、门灯、狗、叫声：有几成的机会，就有几分实
+  const q=i=>bare()?i===OUT?.5:1:E.is[i].p===U?.5:E.is[i].p,h=1-q(OUT);E.win.color.set(0x1B2740).lerp(c1.set(0xFFE3A0),Math.sqrt(h));E.wg.material.opacity=.55*h;E.fam.s.forEach((s,i)=>{const k=E.is[OUT].u>.95&&h>.03?.45+.55*h:0;if(Math.abs(s.kT-k)>.01||s.dimT!==(h<.5?.5:0))E.fam.look(i,{k,dim:h<.5?.5:0})});
+  const a=.1+.9*q(SICK);E.pill.opacity=a;E.cross.opacity=a;const l=q(LAMP);E.bulb.color.set(0x24324F).lerp(c1.set(0xFFF1C9),Math.sqrt(l));E.lg.material.opacity=.95*l;E.lf.material.opacity=.7*l;const d=.07+.93*q(YARD);E.dog.opacity=d;E.dog2.opacity=d;const m=E.me.s[0],k=E.is[BARK].u>.95?1:0;if(m.kT!==k)E.me.look(0,{k});
+}
+const WC=[WARM,COLD];
+function cols(i){                                                   // 这座岛的小表现在画哪几格：[多高, 底下的字, 亮不亮, 真的多高]
+  const n=TB[i].length,lb=[[''],[''],['有人','没人'],['好','闹','好','闹'],['不在','在院子']][i];
+  if(isKill()){const k=cfg.k,q=Q.q1,r=Q.q2;return [k>2?[[Q.t[0]/(Q.t[0]+Q.t[1]),'有人',1,,,2],[Q.t[1]/(Q.t[0]+Q.t[1]),'没人',1,,,2]]:[[.85,'有人'],[.15,'没人']],[[.99,'好'],[.01,'闹']],[[.05,'有人',k>2],[.60,'没人',k>2]],k?[[q[1],'有人',k===1],[q[3],'没人',k===1]]:TB[YARD].map((v,c)=>[v,lb[c]]),k>1?[[r[0],'有人',1],[r[1],'没人',1]]:[[.99,'不在'],[.30,'在院子']]][i]}
+  if(X.is('count'))return Q.t[i].map((c,k)=>[c.v===null?0:c.v,lb[k],0,TB[i][k],c.v===null]);
+  return TB[i].map((v,k)=>[v,lb[k],X.is(2)&&k===cell(i,cfg.x)]);
+}
+const tone=(i,k,m)=>i===YARD&&m===4?WC[k>>1]:i===LAMP||i===YARD||isKill()&&(i===OUT||i===BARK&&cfg.k>1)?WC[k]:0xB4CDEE;      // 这一格前头是有人还是没人
+function drawCpt(){F5.forEach(i=>{const L=cols(i);E.cd[i]=L;[0,1,2,3].forEach(k=>{const c=L[k];if(E.snap||NV.RM)E.cv[i][k]=c?c[0]:0;E.cn[i][k].el.innerHTML=c?c[4]?'<b>？</b>':fmt(c[0],c[5]||(isKill()&&Math.abs(c[0]*100-Math.round(c[0]*100))>1e-9?3:2)).replace(/^0(?=\.)/,TALL?'':'0'):'';E.cs[i][k].el.innerHTML=c?c[1]:''})});E.cm=true}
+function putCpt(){
+  let n=0,t=0;F5.forEach(i=>{const L=E.cd[i],p=IP[i],y=p.y-(1-ease(E.is[i].u))*1.9,m=L.length,w=TALL?.42:.5,z=p.z+ID/2-.3,on=E.is[i].u>.02,sz=TALL?.22:.27;L.forEach((c,k)=>{const x=p.x+(m===4?(k-1.5)*w+(TALL?0:k<2?-.06:.06):(k-(m-1)/2)*(w+(TALL?.2:.08))+(i===OUT||i===SICK?(TALL?.24:.34):i===YARD?0:.12)),h=HC*E.cv[i][k];if(on){E.cb.set(n++,V3(x,y,z),V3(x,y+Math.max(.012,h),z),c[2]?MINT:c[4]?0x475569:c0.set(tone(i,k,m)).multiplyScalar(X.is(2)?.6:.95).getHex(),sz);if(c[3]!==undefined)E.ck.set(t++,V3(x-.17,y+HC*c[3],z+.15),V3(x+.17,y+HC*c[3],z+.15))}E.cn[i][k].p.set(x,y+h+.16,z+.1);E.cs[i][k].p.set(x,y-.02,z+.36)});for(let k=m;k<4;k++){E.cn[i][k].p.y=-99;E.cs[i][k].p.y=-99}if(i===YARD)E.cg.forEach((l,k)=>l.p.set(p.x+(k?1:-1)*(w+.06),m===4?y-.02:-99,z+(TALL?.72:.66)))});E.cb.end(n);E.ck.end(t);
+}
+const slot=n=>{const x=ALL[n];return [x[2]*4+x[3]*2+x[4],(x[0]?0:2)+x[1]]};
+function drawBoard(){
+  const at=[];ALL.forEach((x,n)=>{const [i,j]=slot(n);at[j*8+i]=n});const tn=x=>x[LAMP]===1&&x[BARK]===0;E.bd.set((i,j)=>{const n=at[j*8+i],x=ALL[n],v=Q.b?Q.b[n]:0,off=isTon()&&!fits(x,Q.e)||X.is(3)&&!E.run&&!tn(x),hot=X.is(2)&&n===idx(cfg.x);return [v>0?Math.max(.02,v*HB):.012,off||v===0?0x2A3754:hot?MINT:c0.set(x[0]?COLD:WARM).multiplyScalar(X.is(2)?.62:.92).getHex()]},E.snap);
+  let t=0;if(X.is(3))ALL.forEach((x,n)=>{const [i,j]=slot(n),p=E.bd.top(i,j);if(JOINT[n]<.002)return;const y=JOINT[n]*HB,w=BO.w/8*.42;E.bt.set(t++,V3(p.x-w,y,p.z+BO.d/8+.01),V3(p.x+w,y,p.z+BO.d/8+.01))});E.bt.end(t);
+  if(X.is(2)){const [i,j]=slot(idx(cfg.x)),x=E.bd.px(i),z=E.bd.pz(j),w=BO.w/16,d=BO.d/8;[[-w,-d,w,-d],[w,-d,w,d],[w,d,-w,d],[-w,d,-w,-d]].forEach((q,k)=>E.bs.set(k,V3(x+q[0],.02,z+q[1]),V3(x+q[2],.02,z+q[3])));E.bs.end(4)}else E.bs.end(0);
+}
+function drawPuzzle(){
+  const k=cfg.know,T=E.T,w=Q.f,L=[],q=(s,x)=>D.filter(p=>(s<0||p.sp===s)&&(x<0||p.sex===x)).map(p=>p.v[0]);if(!k)L.push([0,-1,-1,ICE]);else for(let s=0;s<3;s++)if(k===1)L.push([1,s,-1,PG.COL[s]]);else for(let x=0;x<2;x++)L.push([2,s,x,shade(s,x)]);
+  L.forEach(([m,s,x,c],i)=>{const v=q(s,x),a=PG.mean(v),d=PG.sd(v),r=m?1.9:2.35,f=u=>w.at(s,x)+w.w[1]*u,u0=clamp(a-r*d,31.4,60.6),u1=clamp(a+r*d,31.4,60.6);E.ln.set(i,T.at(u0,f(u0),.4),T.at(u1,f(u1),.4),c,m===2?.085:m?.12:.1);if(i===L.length-1){E.ll.p.copy(T.at(u1,f(u1),.75));E.ll.p.x+=.35;E.ll.el.innerHTML=`<b style="color:#00F2A9">${sg(w.w[1])}</b>`}});E.ln.end(L.length);
+  let n=0,h=0,r=0;[[0,2],[0,3],[1,2],[1,3]].forEach(([i,j])=>{const cut=k>i,col=cut?0x3A4766:i?0x38BDF8:0xF97316,a=V3(0,0,0),b=V3(0,0,0);if(i===j-2){a.set(MP[i].x,MP[i].y-.55,MP[i].z+MID/2);b.set(MP[j].x,MP[j].y+.75,MP[j].z)}else{a.set(MP[i].x+(i?-1:1)*MIW/2,MP[i].y-.1,MP[i].z+.2);b.set(MP[j].x+(i?1:-1)*(MIW/2+.02),MP[j].y+.22,MP[j].z)}const m=a.clone().add(b).multiplyScalar(.5).add(V3(0,.12,.1));let t=a;const e=cut?.45:.92;for(let s=1;s<=16;s++){const p=bez(a,m,b,e*s/16);if(!cut||s%2)E.ma.set(n++,t,p,col,cut?.04:.075);t=p}QT.setFromUnitVectors(UP,bez(a,m,b,1).sub(bez(a,m,b,.93)).normalize());E.mh.setMatrixAt(h,cut?M4.makeScale(0,0,0):M4.compose(bez(a,m,b,.94),QT,ONE));E.mh.setColorAt(h++,c0.set(col))});E.ma.end(n);E.mh.instanceMatrix.needsUpdate=true;E.mh.instanceColor.needsUpdate=true;
+  [0,1].forEach(i=>{const p=MP[i],a=MIW/2+.03,d=MID/2+.03;if(k>i)[[-a,-d,a,-d],[a,-d,a,d],[a,d,-a,d],[-a,d,-a,-d]].forEach(q=>E.mr.set(r++,V3(p.x+q[0],p.y+.02,p.z+q[1]),V3(p.x+q[2],p.y+.02,p.z+q[3])));E.mw[i].p.set(p.x+(i?1:-1)*(MIW/2+.62),p.y+.25,p.z);E.mw[i].el.innerHTML=k>i?'<b style="color:#00F2A9">知道了</b>':`<b style="color:${i?'#38BDF8':'#F97316'}">${sg(Q.s[1+i])}</b>`});E.mr.end(r);
+}
+const shade=(s,x)=>c0.set(PG.COL[s]).lerp(c1.set(x?0x0B1220:0xffffff),x?.38:.45).getHex();
+function tint(now){ALLP.forEach(i=>{const k=cfg.know,c=c1.set(!k?0x8FA0BD:k===1?PG.COL[SP[i]]:SEX[i]<0?0x3C4862:shade(SP[i],SEX[i]));E.ct[i*3]=c.r;E.ct[i*3+1]=c.g;E.ct[i*3+2]=c.b;E.F.look(i,{k:k>1&&SEX[i]<0?.45:.72,dim:0},now)});if(now||NV.RM){E.cc.set(E.ct);ALLP.forEach(i=>E.F.color(i,c0.setRGB(E.cc[i*3],E.cc[i*3+1],E.cc[i*3+2]).getHex()));E.cl=false}else E.cl=true}
+/* 消息：从一座岛出发，沿着箭头往外走，走得到哪算哪。知道了的拦住，除非是两头指过来的 */
+function send(src){
+  if(NV.RM||!X.S)return;const e=Q.e,know=i=>e[i]!==U&&e[i]!==undefined,A=Q.arr,kids=i=>A.filter(a=>a[0]===i).map(a=>a[1]),pars=i=>A.filter(a=>a[1]===i).map(a=>a[0]),below=i=>know(i)||kids(i).some(below),t0=NV.clock()+.05,seen=new Set(),q=[[src,'',0]];
+  while(q.length){const [i,dir,lv]=q.shift(),go=(j,up)=>{const k=i+'>'+j;if(seen.has(k))return;seen.add(k);E.ms.push({w:up?arc(j,i):arc(i,j),up,t:t0+lv*.5});q.push([j,up?'up':'down',lv+1])};if(!dir||!know(i)&&dir==='up'){pars(i).forEach(j=>go(j,1));kids(i).forEach(j=>go(j,0))}else if(dir==='down'){if(!know(i))kids(i).forEach(j=>go(j,0));if(below(i))pars(i).forEach(j=>go(j,1))}}
+}
+/* 指到什么，说一句 */
+function hover(e){
+  const S=X.S;E.hov=-1;if(S.visible('board')){const h=S.pick(e,[E.bd.mesh]);if(h){const i=h.instanceId%8,j=h.instanceId>>3,n=ALL.findIndex((x,n)=>{const s=slot(n);return s[0]===i&&s[1]===j}),x=ALL[n];return {html:x.map((v,k)=>SAY1(k,v)).join('、')+`<br>${X.is(3)?`造出来 <b>${Q.c[n]}</b> 晚，算的是 ${fmt(JOINT[n]*cfg.n,1)} 晚`:`<b>${fmt(Q.b[n]*100,Q.b[n]<.001?3:1)}%</b>${isTon()&&cfg.q.length?`（原来 ${fmt(JOINT[n]*100,JOINT[n]<.001?3:1)}%）`:''}`}`}}}
+  if(S.visible('net')){const h=S.pick(e,[E.hit]);if(h&&E.is[h.instanceId].u>.7){const i=h.instanceId,P=Q.arr.filter(a=>a[1]===i).map(a=>SHORT[a[0]]);return {html:`<b>${NAME[i]}</b>${bare()||Q.p[i]===U||Q.p[i]===undefined?'':Q.e[i]===Q.p[i]?`：${yn(Q.p[i])}`:`：${pc(Q.p[i])}`}<br>${P.length?`指着它的：${P.join('、')}`:'没有箭头指着它'}`}}}
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0){E.hov=i;const k=cfg.know;return {html:`嘴长 ${fmt(V[i][0],1)}、嘴厚 ${fmt(V[i][1],1)} 毫米${k?`<br>${SN[SP[i]]}${k>1?SEX[i]<0?'，没记雌雄':SEX[i]?'，雄':'，雌':''}`:''}`}}}
+  return null;
+}
+function drags(S){E.drag=PG.drag(S,{pick:e=>{if(X.is(2)&&S.visible('board')){const h=S.pick(e,[E.bd.mesh]);if(h)return {k:'cell',i:h.instanceId%8,j:h.instanceId>>3}}const net=isTon()||X.is(1)||X.is(2)||X.is('back')||X.is('ring');if(net&&S.visible('net')){const h=S.pick(e,[E.hit]);if(h)return {k:'isl',i:h.instanceId}}return null},start:h=>{if(h.k==='cell')change(()=>cfg.x=[...ALL.find((x,n)=>{const s=slot(n);return s[0]===h.i&&s[1]===h.j})]);else tap(h.i)},move:()=>{},end:()=>{}})}
+function tap(i){                                                   // 点一座岛
+  if(X.is(1))change(()=>cfg.sel=i);else if(X.is(2)||X.is('ring')&&Q.ring.includes(i))change(()=>{cfg.x=[...cfg.x];cfg.x[i]=1-cfg.x[i]});else if(X.is('ring')){change(()=>cfg.cen=i);launch('flip',.4)}
+  else if(X.is('back')){if(cfg.ord.includes(i)&&cfg.ord.length<5)return;change(()=>cfg.ord=cfg.ord.length>4?[i]:[...cfg.ord,i])}else if(isTon()){const c=cfg.q.find(q=>q[0]===i);clue(c?c[1]?cfg.q.map(q=>q[0]===i?[i,0]:q):cfg.q.filter(q=>q[0]!==i):[...cfg.q,[i,1]],i)}
+}
+const clue=(q,i)=>{change(()=>cfg.q=q);if(i!==undefined)send(i)};
+function draw(){const S=X.S;if(!S)return;const v=X.vis;if(v('net')&&isNet())drawNet();if(v('cpt')&&isNet())drawCpt();if(v('board')&&Q.b)drawBoard();if(v('line')&&isPeng()){drawPuzzle();tint(E.snap)}}
+function frame(now,dt){
+  const S=X.S,f=NV.RM?1:Math.min(1,dt*6);if(E.run&&now>=E.rw)advance(now);
+  if(X.vis('net')&&isNet()&&S.visible('net')){let mv=E.nd;E.nd=false;E.is.forEach((s,i)=>{const u=s.on?1:0;if(s.u!==u){s.u=NV.RM?u:clamp(s.u+(u>s.u?1:-1)*dt/.7,0,1);mv=true}if(s.to===U||s.to===undefined){if(s.p!==U){s.p=U;mv=true}}else if(s.p!==s.to){s.p=s.p===U?s.to:Math.abs(s.to-s.p)<.002?s.to:s.p+(s.to-s.p)*Math.min(1,f*.8);mv=true}});E.ar.forEach(a=>{if(a.u<1){a.u=Math.min(1,a.u+dt/.7);mv=true}});if(mv){putNet();props();E.cm=true}
+    if(!NV.RM){const q=E.is[YARD].p,w=now*9;E.dgy[0].rotation.z=.5+Math.sin(w)*.25*(q||0);const b=bare()?1:E.is[BARK].p;E.arc.forEach((m,a)=>m.material.opacity=(b||0)*(.35+.65*Math.max(0,Math.sin(now*4-a*1.1))))}else E.arc.forEach(m=>m.material.opacity=.8*(bare()?1:E.is[BARK].p||0));
+    let n=0;E.ms=E.ms.filter(m=>{const u=(now-m.t)/.5;if(u>1.3)return false;for(let k=0;k<4;k++){const v=u-k*.09;if(v<=0||v>=1||n>=80)continue;E.pu.set(n++,bez(...m.w,m.up?1-v:v),MINT,1-k*.18)}return true});E.pu.end(n)}
+  else if(!X.vis('net')&&E.is[0])E.is.forEach(s=>{if(s.g.visible){s.g.visible=false;s.u=0}});
+  if(X.vis('cpt')&&isNet()){let m=0;E.cd.forEach((L,i)=>L.forEach((c,k)=>{const d=c[0]-E.cv[i][k];if(Math.abs(d)>.001){E.cv[i][k]+=d*f;m=1}else E.cv[i][k]=c[0]}));if(m||E.cm){E.cm=false;putCpt()}}
+  if(E.dropT){const u=(now-E.dropT.t)/.42;if(u>=1){E.dropT=null;E.fl.end(0)}else if(u>0){const a=IP[BARK].clone().add(V3(-.2,1,.2)),b=E.dropT.b,p=a.lerp(b,u);p.y+=Math.sin(Math.PI*u)*.9;E.fl.set(0,p,E.dropT.c);E.fl.end(1)}}
+  if(E.cl){let m=0;for(let q=0;q<N*3;q++){const d=E.ct[q]-E.cc[q];m=Math.max(m,Math.abs(d));E.cc[q]+=d*Math.min(1,f*.8)}if(m<.004){E.cc.set(E.ct);E.cl=false}ALLP.forEach(i=>E.F.color(i,c0.setRGB(E.cc[i*3],E.cc[i*3+1],E.cc[i*3+2]).getHex()))}
+  const r=E.hr,i=E.hov;if(i>=0&&S.visible('peng')){const s=E.F.s[i];r.visible=true;r.position.set(s.p.x,s.p.y+.05,s.p.z)}else r.visible=false;
+}
+// 往前一格；到头返回 0，没到头返回隔几秒走下一格
+function next(k){
+  if(k==='ton'||k==='steal'){const L=k==='ton'?TON:STEAL;cfg.q=L.slice(0,cfg.q.length+1);E.say=cfg.q[cfg.q.length-1][0];return cfg.q.length>=L.length?0:2.9}
+  if(k==='nights'){if(cfg.n<3){cfg.j++;if(cfg.j<6)return cfg.j===5?.42:.26;const x=nights(cfg.n+1)[cfg.n];cfg.n++;cfg.j=0;E.drop=x;return cfg.n<3?.42:.7}cfg.n=Math.min(1000,cfg.n+(cfg.n<40?1:cfg.n<200?4:12));return cfg.n>=1000?0:.03}
+  if(k==='mid'||k==='flip'){E.fn=(E.fn||0)+1;cfg.flip=1-cfg.flip;E.say=isJ()?JW[cfg.way].a:F5.find(j=>j!==cfg.cen&&!ringOf(cfg.cen).includes(j));if(k==='mid'&&E.fn===4){cfg.mid=1;return 1.5}return E.fn>=8?0:1.2}
+  return 0;
+}
+function advance(now){let d=1,n=0;E.say=E.drop=undefined;while(E.run&&now>=E.rw&&n++<30){d=next(E.run);if(!d){E.run=null;break}E.rw+=d;if(E.rw<now-1)E.rw=now;if(d>.1)break}recalc();X.shows(true);X.refresh();if(E.say!==undefined)send(E.say);if(E.drop){const [i,j]=slot(idx(E.drop));E.dropT={t:now,b:E.bd.top(i,j,.1),c:E.drop[0]?COLD:WARM}}if(!E.run)X.refresh(true)}
+function reset(k){if(k==='ton'||k==='steal')cfg.q=[];else if(k==='nights'){cfg.n=0;cfg.j=0}else{E.fn=0;cfg.flip=1;if(k==='mid')cfg.mid=0}}
+function launch(k,wait=1.5,keep){if(!keep)reset(k);E.run=null;if(NV.RM||!X.S){if(k==='flip'){recalc();X.refresh(true);return}while(next(k));if(k==='mid')cfg.flip=1;recalc();X.refresh(true);return}E.run=k;E.rw=NV.clock()+wait;recalc();X.shows(true);X.refresh(true)}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  const mv=anim&&!NV.RM&&!!X.S;Object.assign(cfg,DEF,s.cfg);E.run=null;E.ms=[];E.dropT=null;E.hov=-1;E.fn=0;const pl=s.play&&mv;if(pl)cfg[s.play[0]]=s.play[1][0];if(s.run&&mv)reset(s.run);recalc();if(!X.S)return;
+  const was=X.vis('net');E.snap=!anim||isPeng()&&!X.vis('peng');if(!was&&isNet()&&!E.snap){E.is.forEach(q=>q.u=0);E.ak=null;E.ar=[]}if(s.run&&mv){E.run=s.run;E.rw=NV.clock()+(intro?3:was?1.9:2.4)}
+  E.pl=null;if(pl){const [k,L,dt]=s.play;let q=0;E.pl=[k,L[L.length-1]];const go=()=>{if(++q>=L.length){E.pl=null;return}cfg[k]=L[q];recalc();X.shows(true);X.refresh(true);X.at(go,dt)};X.at(go,k==='know'?3.2:2.6)}
+}
+const X=PG.lesson({n:13,steps:STEPS,exps:EXPS,base:['net','tab','peng'],delay:g=>({board:.3,cpt:.6,gate:.2,line:.5,mini:.1})[g]||0,groups:['net','cpt','board','gate','tab','peng','line','mini'],build,enter,draw,ui,code,two,own,inset,after:()=>{E.snap=false},stop:()=>{E.run=null;E.ms=[];E.dropT=null;if(E.fl)E.fl.end(0);cfg.j=0}});
+const fin=()=>{X.clear();if(E.pl){cfg[E.pl[0]]=E.pl[1];E.pl=null}recalc()},change=(f,cam)=>{fin();E.snap=false;f();recalc();if(X.S){X.shows(true);if(cam)X.S.fly(X.sc().cam())}X.refresh(true)};
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+$('#sN').addEventListener('input',e=>{fin();cfg.n=+e.target.value;cfg.j=0;recalc();X.refresh()});
+const DO={tonight:()=>change(()=>cfg.x=[1,0,1,1,0]),common:()=>change(()=>cfg.x=[0,0,0,0,0]),any:()=>change(()=>{E.rx=(E.rx||0)+1;cfg.x=[...nights(400)[E.rx*7%400]]}),
+  one:()=>change(()=>cfg.n=Math.min(1000,cfg.n+1)),hund:()=>change(()=>cfg.n=Math.min(1000,cfg.n+100)),thou:()=>{fin();if(cfg.n>=1000||cfg.n<3)launch('nights',.3);else launch('nights',.2,1)},none:()=>change(()=>cfg.n=0),
+  ton:()=>{fin();launch('ton',.7)},hear:()=>clue([[LAMP,1],[BARK,1]],BARK),free:()=>clue([]),next:()=>change(()=>cfg.k=Math.min(3,cfg.k+1)),zero:()=>change(()=>cfg.k=0),good:()=>change(()=>cfg.ord=[0,1,2,3,4]),bad:()=>change(()=>cfg.ord=[4,2,1,3,0]),early:()=>change(()=>cfg.ord=[2,0,1,3,4]),mine:()=>change(()=>cfg.ord=[])};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.way){change(()=>cfg.way=d.way,1);launch('flip',.8)}else if(d.mid){change(()=>cfg.mid=+d.mid);launch('flip',.5)}else if(d.st)clue([[],[[YARD,1]],[[YARD,1],[SICK,1]],[[YARD,1],[SICK,0]]][+d.st],+d.st>1?SICK:+d.st?YARD:undefined);else if(d.know)change(()=>cfg.know=+d.know);else if(d.m)change(()=>cfg.m=+d.m);else if(d.pad)change(()=>cfg.pad=+d.pad);else if(d.cen){change(()=>cfg.cen=+d.cen);launch('flip',.5)}
+});
+$('.ctrl').addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(!b)return;const [i,v]=b.dataset.ev.split(':'),k=+i,w=v==='-'?U:+v;if(X.is(2)){change(()=>{cfg.x=[...cfg.x];cfg.x[k]=w});return}const c=cfg.q.filter(q=>q[0]!==k),h=cfg.q.findIndex(q=>q[0]===k);clue(w===U?c:h<0?[...c,[k,w]]:cfg.q.map(q=>q[0]===k?[k,w]:q),k)});
+window.ML13={cfg,ALL,JOINT,TB,ask,night,nights,tally,learn,tables,kill,ask2,chain,need,trace,size,ringOf,know,split,TON,STEAL,eOf,IP,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X,tap};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

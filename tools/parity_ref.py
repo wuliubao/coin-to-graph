@@ -150,4 +150,19 @@ def layer12():
     k = M.kmeans(M.throw(1, 2, X), X)[-1]; h = M.em(M.throw(1, 2, X), 500, 1e-7, X)[-1]; o['two'] = [L(k[0]), k[2], two(k[1]), H6(h[0]), h[2], two(h[1].argmax(1))]
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12}[sys.argv[1]]()))
+def layer13():
+    import itertools, numpy as np, layer13 as M
+    o = {}; L = lambda a: np.asarray(a, float).tolist(); U = -1; o['joint'] = L(M.JOINT); o['ask'] = []
+    for n in range(3 ** 5): e = {i: n // 3 ** i % 3 for i in range(5) if n // 3 ** i % 3 < 2}; z, p = M.ask(e); o['ask'].append([z, *p])
+    W = M.nights(10000); o['nights'] = [list(x) for x in W[:1000]]; o['tally'] = [M.tally(W[:m]) for m in (1, 100, 1000)]; o['learn'] = [[[[U if v is None else v, n] for v, n in t.values()] for t in M.learn(W[:m], p)] for m in (100, 1000, 10000) for p in (0, 1)]
+    o['kill'] = []
+    for q in range(5):
+        for ev in ({}, {2: 1, 4: 0}, {3: 1}):
+            if q in ev: continue
+            for od in itertools.permutations([i for i in range(5) if i != q and i not in ev]): b, n = M.ask2(q, ev, od); o['kill'].append([*b, n])
+    F = M.tables({2: 1, 4: 0}); a, _ = M.kill(F, 1); b, _ = M.kill(a, 3); c, _ = M.kill(b); o['steps'] = [L(next(t for v, t in a if v == (0, 3)).ravel()), L(b[-1][1]), L(c[0][1])]; o['chain'] = [list(M.chain(n)) for n in range(2, 51)]
+    o['order'] = []
+    for od in itertools.permutations(range(5)): P = M.draw(od); o['order'].append([list(M.size(P)), [[i, list(s)] for i, s in P.items()]])
+    o['ring'] = [list(M.ring(i)) for i in range(5)]; o['know'] = [L(M.know(k)) for k in range(3)]; o['split'] = M.split(); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13}[sys.argv[1]]()))
