@@ -43,7 +43,7 @@
 .fx .eq{font:11.5px/1.8 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;color:#CBD5E1;white-space:pre;overflow-x:auto;padding:7px 0}
 .key i.dot{border-radius:50%}
 .panel .own{margin:0 0 14px}
-.panel .own .seg{margin-top:0}.panel .own .seg+.seg{margin-top:6px}
+.panel .own .seg{margin-top:0}.panel .own .seg+.seg{margin-top:6px}.panel .own .seg+.btns,.panel .own .btns+.seg,.panel .own .btns+.btns{margin-top:8px}
 .panel .own .row{display:grid;grid-template-columns:auto minmax(0,1fr) 3.4em;gap:10px;align-items:center;min-height:44px}
 .panel .own .row>span:first-child{font-size:14px;color:var(--mute)}
 .lb.num{font-size:12px;color:#fff;font-weight:600;text-shadow:0 0 3px #04101F,0 0 2px #04101F,0 0 5px rgba(4,16,31,.8);font-variant-numeric:tabular-nums}

@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 第9层 一刀一刀切</title>
+<meta name="description" content="只问几个是非题，能不能把三种企鹅分清？一个问题就是一刀，几个问题串起来是一棵决策树。先量有多乱，再找最省的一刀，一刀接一刀长出一棵树；切到底就背下来了，往回剪；最后看它换一批企鹅就变样。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第9层：一刀一刀切</h1>
+<p>前面几层，学出来的都是一条式子。这一层学出来的，是几个是非题：鳍长超过 206.5 毫米吗？嘴长超过 43.35 毫米吗？一个问题就是一刀，把石板切成一块块台子；几个问题串起来，就是一棵树。它一刀一刀自己挑，七刀下去，342 只企鹅只判错 9 只。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i class="dot" style="background:#3FB6F2"></i>阿德利 <i class="dot" style="background:#A78BFA"></i>帽带 <i class="dot" style="background:#F58A3C"></i>金图。台子越高，上面越杂，平地是只剩一种；第6步猜体重，台子多高就是多重。树上一条三色的条，是走到那里的那一堆企鹅。头上有<i class="dot" style="background:#F43F5E"></i>红球的判错了。第2步拖刀，第3步能自己下刀。拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="nV">学过的</span><output id="rV">—</output></div><div><span id="nE">留一只来考</span><output id="rE">—</output></div><div><span>还剩</span><output id="rT">—</output></div><div><span>叶子</span><output id="rN">—</output></div></div>
+    <div>
+      <label class="row" for="sK"><span>切几刀</span><input type="range" id="sK" min="0" max="26" step="1" value="7" aria-label="一共切几刀"><output id="vK">7 刀</output></label>
+      <label class="row" for="sA"><span>每片叶子收</span><input type="range" id="sA" min="-1" max="11" step="1" value="-1" aria-label="每片叶子收几比特"><output id="vA">—</output></label>
+      <label class="row" for="sB"><span>哪一批</span><input type="range" id="sB" min="1" max="200" step="1" value="1" aria-label="看第几批企鹅"><output id="vB">—</output></label>
+    </div>
+    <div>
+      <label class="row" for="sT"><span id="nT">切在鳍长</span><input type="range" id="sT" min="172.5" max="230.5" step="1" value="206.5" aria-label="刀切在哪"><output id="vT">—</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一层用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="决策树的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>斜着的边界，只好切成台阶</b>分界线是一条斜线。树只会横着竖着切，切了 22 刀才干净；把石板转 45 度，一刀就够。</span><button type="button" data-try="slant">设好这个场景</button></li>
+    <li><span><b>只看眼前一步，会吃亏</b>四个角，对角的是一种。第一刀怎么切都几乎白切，它就从边上一条条削，要 11 刀；人先切在正中间，一共 3 刀。</span><button type="button" data-try="cross">设好这个场景</button></li>
+    <li><span><b>切得越碎，越干净</b>按编号分成 342 堆，每堆一只，一点也不乱了，可是什么也没学到。再除以切得有多碎，就露馅了。</span><button type="button" data-try="id">设好这个场景</button></li>
+  </ol>
+  <p class="note">除了第4步，树只许问鳍长和嘴长，这样每一刀都能画在石板上。有两刀省得一样多，就用先试到的那一刀。留一只来考，就是第2层的轮流留一只：342 只，每次留一只，重新长一棵树来考它。第7步换批，用的是固定的随机数。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>一棵树</b><span>第10层，种一百棵不一样的树，让它们投票，毛病就互相抵掉了。</span></div>
+    <div><b>猜数字的树</b><span>第10层还有一种种法：后一棵专门去补前一棵剩下的差。</span></div>
+    <div><b>有多乱（熵）</b><span>第4层的交叉熵是它的亲戚；第15层量两座山差多远，也用比特。</span></div>
+    <div><b>每片叶子收钱</b><span>第3层的 λ，换个地方又用了一次。</span></div>
+    <div><b>转个角度再切</b><span>第11层专门找最省事的角度。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>切得越碎越好</b>学过的错得越来越少，没见过的先少后多。7 刀错 13 只，切到底错 22 只。</div>
+    <div><b>没用到的尺寸就是没用</b>它只是没抢过别人。嘴厚单独切一刀，也能省 0.69 比特。</div>
+    <div><b>挑出来的就是原因</b>鳍长抢到第一刀，只说明它分得最开。换一批企鹅，第一刀就可能是嘴长。</div>
+    <div><b>一刀一刀挑，就是最好的树</b>它只看眼前一步。最好的那棵树太难找，这样切又快，又够用。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件。灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp;
+
+/* ---------- 算（和 ref/layer9.py 逐行对应） ---------- */
+const D=PG.data(),N=D.length,ALL=D.map(p=>p.i),SP=D.map(p=>p.sp),V=D.map(p=>p.v),ISL=D.map(p=>p.isl),BM=V.map(v=>v[3]),TWO=[2,0],FOUR=[0,1,2,3],DN=['嘴长','嘴厚','鳍长','体重'];
+const mess=n=>{const s=n.reduce((a,b)=>a+b,0);let h=0;n.forEach(c=>{if(c)h-=c/s*Math.log2(c/s)});return h};      // 有多乱：平均要问几个是非题，单位是比特
+const count=(y,I,k=3)=>{const n=Array(k).fill(0);I.forEach(i=>n[y[i]]++);return n},mean=(y,I)=>I.reduce((s,i)=>s+y[i],0)/I.length;
+const sorted=(X,I,j)=>[...I].sort((a,b)=>X[a][j]-X[b][j]||a-b);
+function cuts(X,y,I,j,k=3){                                        // 每两只中间都试一刀：切在哪，这一块一共省几比特
+  const o=sorted(X,I,j),n=count(y,I,k),L=Array(k).fill(0),T=[],G=[],tot=o.length*mess(n);
+  for(let i=0;i<o.length-1;i++){L[y[o[i]]]++;const a=X[o[i]][j],b=X[o[i+1]][j];if(a===b)continue;T.push((a+b)/2);G.push(tot-(i+1)*mess(L)-(o.length-i-1)*mess(n.map((v,c)=>v-L[c])))}return [T,G];
+}
+function drops(X,y,I,j){                                           // 猜数字的时候：误差平方的总和少多少
+  const o=sorted(X,I,j),n=o.length,s=o.reduce((q,i)=>q+y[i],0),T=[],G=[];let a=0;for(let i=0;i<n-1;i++){a+=y[o[i]];const p=X[o[i]][j],q=X[o[i+1]][j];if(p===q)continue;T.push((p+q)/2);G.push(a*a/(i+1)+(s-a)*(s-a)/(n-i-1)-s*s/n)}return [T,G];
+}
+function best(X,y,I,dims,k=3){                                     // 这一块里最省的一刀：省多少、切哪个尺寸、切在哪；k 是 0 就是猜数字
+  let b=[-1,null,null];if(new Set(I.map(i=>y[i])).size<2)return b;for(const j of dims){const [T,G]=k?cuts(X,y,I,j,k):drops(X,y,I,j);T.forEach((t,q)=>{if(G[q]>b[0]+1e-7)b=[G[q],j,t]})}return b;
+}
+function grow(X,y,I,dims,n=999,k=3,first=null){                    // 每次挑省得最多的那一块，切一刀，一共切 n 刀；first 是人硬要切的第一刀
+  const T=[{I,kid:null,b:best(X,y,I,dims,k),d:0}],order=[];if(first)T[0].b=[0,...first];
+  while(order.length<n){let i=-1,g=-1;T.forEach((t,q)=>{if(!t.kid&&t.b[1]!==null&&(t.b[0]>g+1e-7||first&&!q)){i=q;g=t.b[0]}});if(i<0)break;
+    const [,j,t]=T[i].b,A=T[i].I.filter(q=>X[q][j]<=t),B=T[i].I.filter(q=>X[q][j]>t);T[i].kid=[T.length,T.length+1];order.push(i);for(const q of [A,B])T.push({I:q,kid:null,b:best(X,y,q,dims,k),d:T[i].d+1,up:i})}
+  return {T,order,X,y,k};
+}
+const drop=({T},on,x)=>{let i=0;while(T[i].kid&&on.has(i)){const [,j,t]=T[i].b;i=T[i].kid[x[j]<=t?0:1]}return i};      // 顺着树往下走，走到哪片叶子；on 是还留着的刀
+const most=n=>n.indexOf(Math.max(...n)),first=(G,k)=>new Set(G.order.slice(0,k));
+const leaves=({T},on)=>{const s=[0],o=[];while(s.length){const i=s.pop();if(T[i].kid&&on.has(i))s.push(T[i].kid[1],T[i].kid[0]);else o.push(i)}return o};
+const wrong=(G,on)=>leaves(G,on).reduce((s,i)=>s+G.T[i].I.length-Math.max(...count(G.y,G.T[i].I,G.k)),0),left=(G,on)=>leaves(G,on).reduce((s,i)=>s+G.T[i].I.length*mess(count(G.y,G.T[i].I,G.k)),0);
+const rms=(G,on)=>Math.sqrt(leaves(G,on).reduce((s,i)=>{const m=mean(G.y,G.T[i].I);return s+G.T[i].I.reduce((q,a)=>q+(G.y[a]-m)*(G.y[a]-m),0)},0)/G.T[0].I.length);
+function prune(G,fee){                                             // 每片叶子收 fee 比特：从底下往上算，划不来的枝剪掉，返回留下的刀
+  const {T,y,k}=G,C=[],on=new Set();for(let i=T.length-1;i>=0;i--){const own=T[i].I.length*mess(count(y,T[i].I,k))+fee;C[i]=own;if(T[i].kid){const c=C[T[i].kid[0]]+C[T[i].kid[1]];if(c<own-1e-9){C[i]=c;on.add(i)}}}return on;
+}
+const batch=(r,m=100)=>PG.pick(r,N,m).sort((a,b)=>a-b);
+function batches(runs=200,m=100,seed=1,n=7){const r=NV.rng(seed),F=[],E=[];for(let q=0;q<runs;q++){const I=batch(r,m),G=grow(V,SP,I,TWO,n),on=first(G,n),s=new Set(I),o=ALL.filter(i=>!s.has(i));F.push(G.T[0].b.slice(1));E.push(o.reduce((e,i)=>e+(most(count(SP,G.T[drop(G,on,V[i])].I))!==SP[i]),0)/o.length)}return {F,E}}      // 换很多批：第一刀切哪、没见过的错几成
+function quarrel(runs=30,m=100,seed=1,n=7){                        // 两棵树在石板上有多少地方说法不一样
+  const r=NV.rng(seed),M=[];for(let q=0;q<runs;q++){const G=grow(V,SP,batch(r,m),TWO,n),on=first(G,n),w={};leaves(G,on).forEach(i=>w[i]=most(count(SP,G.T[i].I)));const R=[];for(let a=0;a<64;a++)for(let b=0;b<57;b++)R.push(w[drop(G,on,[32+28*b/56,0,170+63*a/63,0])]);M.push(R)}
+  let s=0,c=0;for(let a=0;a<runs;a++)for(let b=0;b<a;b++){s+=M[a].reduce((q,v,i)=>q+(v!==M[b][i]),0)/M[a].length;c++}return s/c;
+}
+const dots=(seed,n,f)=>{const r=NV.rng(seed),X=[...Array(n)].map(()=>[r(),r()]);return {X,y:X.map(([a,b])=>+f(a,b))}},SLANT=dots(3,400,(a,b)=>a>b),CROSS=dots(6,200,(a,b)=>a>.5!==b>.5),turn=X=>X.map(([a,b])=>[(a-b+1)/2,(a+b)/2]);      // 石板转 45 度再看
+const SPLIT={id:ALL.map(i=>[i]),fl:[ALL.filter(i=>V[i][2]<=206.5),ALL.filter(i=>V[i][2]>206.5)],isl:[0,1,2].map(s=>ALL.filter(i=>ISL[i]===s))};
+const ratio=G=>{const a=mess(count(SP,ALL))-G.reduce((s,g)=>s+g.length/N*mess(count(SP,g)),0),b=mess(G.map(g=>g.length));return [a,b,a/b]};      // 分成几堆：省几比特、切得多碎、两个的比
+// 轮流留一只来考：切 0、1、2… 刀各错几只，每片叶子收几比特各错几只，猜体重一般差几克。ref/layer9.py 算好的
+const LOO=[191,72,26,26,27,23,16,13,13,13,14,14,14,16,16,17,18,19,20,21,21,23,23,23,23,23,22],FEES=[0,1,2,3,4,5,6,8,10,15,20,50],LOF=[22,22,15,15,13,13,13,20,23,27,26,26],LOR=[803.13,496.548,451.374,424.506,405.34,398.009,387.96,379.394,388.473,387.553,386.769,400.335,406.383,412.304,414.766,415.54,420.425,413.849,410.784,409.214,416.345,427.01,425.213,425.099,424.4,424.307,427.4,426.841,425.285,426.626,429.103,429.276,426.676,425.662,426.931,428.78,427.116,428.543,433.3,431.582,433.719,433.292,432.346,434.65,437.387,441.349,443.582,443.788,444.792,445.948,446.359,444.14,440.616,441.916,446.352,445.903,448.757,449,450.637,454.097,455.089];
+
+/* ---------- 现在的场景 ---------- */
+const G2=grow(V,SP,ALL,TWO),G4=grow(V,SP,ALL,FOUR,3),GN=grow(V,BM,ALL,TWO,60,0),CUT={2:cuts(V,SP,ALL,2),0:cuts(V,SP,ALL,0)},ST={};
+const DEF={k:7,dim:2,t:206.5,isl:-1,fee:-1,seed:1,pile:0,auto:1,rot:0,by:'id',who:-1,hand:0,dir:2},cfg={...DEF},SN=PG.SP,IN=PG.IS,HC=PG.COL.map(c=>'#'+c.toString(16).padStart(6,'0'));let G=G2,ON=new Set(),R=null;
+const isNum=()=>X.is(6),isSq=()=>X.is('slant')||X.is('cross'),isTab=()=>[0,2,3,5,6,7].some(X.is),sqG=()=>X.is('slant')?(cfg.rot?ST.sr||(ST.sr=grow(turn(SLANT.X),SLANT.y,SLANT.y.map((_,i)=>i),[0,1],99,2)):ST.s||(ST.s=grow(SLANT.X,SLANT.y,SLANT.y.map((_,i)=>i),[0,1],99,2))):cfg.auto?ST.c||(ST.c=grow(CROSS.X,CROSS.y,CROSS.y.map((_,i)=>i),[0,1],99,2)):ST.cm||(ST.cm=grow(CROSS.X,CROSS.y,CROSS.y.map((_,i)=>i),[0,1],99,2,[0,.5]));
+// 自己下刀：MG 是人切出来的树
+const hand0=()=>({T:[{I:ALL,kid:null,b:[0,null,null],d:0}],order:[],X:V,y:SP,k:3});let MG=hand0();
+function handCut(i,j,t){const I=MG.T[i].I,a=I.filter(q=>V[q][j]<=t),b=I.filter(q=>V[q][j]>t);if(!a.length||!b.length)return false;MG.T[i].b=[I.length*mess(count(SP,I))-a.length*mess(count(SP,a))-b.length*mess(count(SP,b)),j,t];MG.T[i].kid=[MG.T.length,MG.T.length+1];MG.order.push(i);for(const q of [a,b])MG.T.push({I:q,kid:null,b:[0,null,null],d:MG.T[i].d+1,up:i});return true}
+const bat=s=>ST['b'+s]||(ST['b'+s]=(()=>{const r=NV.rng(1);let I;for(let q=0;q<s;q++)I=batch(r);return grow(V,SP,I,TWO,7)})()),many=()=>ST.many||(ST.many=batches());
+const maxK=()=>isNum()?60:isSq()?sqG().order.length:X.is(7)?7:26;
+function recalc(){
+  if(!X.is(3))cfg.hand=0;G=isNum()?GN:isSq()?sqG():X.is(4)?G4:X.is(7)?bat(cfg.seed):cfg.hand?MG:G2;cfg.k=cfg.hand?MG.order.length:clamp(cfg.k,0,maxK());ON=X.is(5)&&cfg.fee>=0?prune(G2,FEES[cfg.fee]):first(G,X.is(4)?3:cfg.k);R={leaf:leaves(G,ON),bad:isNum()?0:wrong(G,ON),left:isNum()?0:left(G,ON),miss:new Set()};
+  const pick={};R.leaf.forEach(i=>pick[i]=isNum()?0:most(count(G.y,G.T[i].I,G.k)));R.at=G.X.map(x=>drop(G,ON,x));if(!isNum())R.at.forEach((q,i)=>{if(pick[q]!==G.y[i])R.miss.add(i)});       // 每一只落在哪片叶子，哪些判错了
+  if(X.is(2)){const L=ALL.filter(i=>V[i][cfg.dim]<=cfg.t),H=ALL.filter(i=>V[i][cfg.dim]>cfg.t);R.two=[L,H];R.n=[L,H].map(q=>count(SP,q));R.h=R.n.map(mess);R.gain=mess(count(SP,ALL))-(L.length*R.h[0]+H.length*R.h[1])/N}
+}
+const bit=v=>v<.005?'0':fmt(v,2),who=i=>`<b style="color:${HC[i]}">${SN[i]}</b>`,MM=v=>fmt(v,Number.isInteger(+v.toFixed(2)*10)?1:2),nums=n=>n.map((v,i)=>v?`<b style="color:${HC[i]}">${v}</b>`:'').filter(Boolean).join(' + ');
+const ask=(G,i)=>{const [,j,t]=G.T[i].b;return `${DN[j]} ${MM(t)}`},last=()=>G.order[cfg.k-1];
+
+/* ---------- 步骤 ---------- */
+const STEPS=[
+{t:'全程总览',on:['tab','peng','cut','tree'],cfg:{},code:['load','mess','find','grow'],cam:()=>PG.fit(X.S,[B.t,B.tree],DT),
+ d:'前面几层，学出来的都是一条式子。这一层学出来的，是几个是非题：鳍长超过 206.5 毫米吗？嘴长超过 43.35 毫米吗？一个问题就是一刀，石板切成一块块台子；几个问题串起来，就是一棵树。台子越高，上面的企鹅越杂。刀口是它自己一刀一刀挑的，七刀下去，342 只企鹅只判错 9 只。这叫决策树。',
+ f:()=>[{say:`切了 <b>${cfg.k}</b> 刀，<b>${R.leaf.length}</b> 片叶子，错 <b>${R.bad}</b> 只`}],
+ fw:'一棵树会认错，下一层种一百棵，让它们投票。'},
+{t:'先量一量，有多乱',on:['plz','peng','gau'],cfg:{},code:['load','mess'],own:'isl',cam:()=>PG.fit(X.S,[B.plz,B.gau],PG.dir(.05,.85,1)),
+ d:'三种企鹅混在一起。随手抓一只让你猜，只许问是非题，平均要问几个？先问是不是阿德利，不是的话，再问是不是金图，平均 1.56 个。把问法磨到最好，也少不过 1.51 个。这个数叫熵，单位是比特，越杂越大。只看梦岛，两种差不多一半一半，0.99；比斯科岛 0.83；托格森岛只有阿德利，不用问，0。',
+ f:()=>{const n=count(SP,crew());return ['H = -\\sum_c p_c \\log_2 p_c',{say:`${cfg.isl<0?'全部':IN[cfg.isl]} ${nums(n)} 只：<b>${bit(mess(n))}</b> 比特`}]},
+ fw:'第4层的交叉熵和它是一家。第15层拿一座简单的山，去贴一座算不出来的山，量的就是多花了几比特。'},
+{t:'一刀下去，省几比特',on:['tab','peng','cut','knife'],cfg:{k:1},code:['load','mess','knife'],own:'dim',cam:()=>PG.fit(X.S,cfg.dim===2?[B.t,B.knife,B.kn]:[B.t,B.knife],PG.dir(cfg.dim===2?.03:.1,TALL?1.5:.8,1)),
+ d:'拿一把刀，从左到右扫过去。每停一处，看两边各有多乱，按只数取平均，和没切的时候比，省下几比特，就是边上那条曲线。切在鳍长 206.5 毫米，每只省 0.81 比特：左边几乎没有金图，右边几乎全是。换成切嘴长，最好也只省 0.72。每个尺寸、每两只中间都试一遍，挑最省的那一刀。拖着刀自己试试。',
+ f:()=>['\\text{省下} = H - \\sum_{\\text{两边}} \\frac{n_{\\text{边}}}{n} H_{\\text{边}}',{say:`${DN[cfg.dim]} ${MM(cfg.t)} 毫米：${nums(R.n[0])}，和 ${nums(R.n[1])}`},{say:`1.51 − ${fmt(1.5147066-R.gain,2)}，每只省 <b>${fmt(R.gain,2)}</b> 比特`}],
+ fw:'第10层的森林，每一刀只许看随便挑的一个尺寸。故意不挑最好的，反而更准。'},
+{t:'一刀接一刀，长出一棵树',on:['tab','peng','cut','tree'],cfg:{},play:[1,7,.55,1],code:['load','mess','find','grow'],own:'grow',inset:'k',cam:()=>PG.fit(X.S,[B.t,B.tree],DT,TALL?{t:.31}:{l:.22}),
+ d:'切成两块以后，每一块都当成一块新石板，再找它自己最省的一刀，每次先切最划算的那块。第二刀切在左边，嘴长 43.35 毫米，阿德利和帽带分开了，错的从 71 只掉到 17 只。每切一刀，树上就多分一个叉。最底下的叫叶子，叶子里哪种最多，就判成哪种。切到第 7 刀，8 片叶子，错 9 只。',
+ f:()=>cfg.hand?[{say:`你切了 <b>${cfg.k}</b> 刀，还剩 <b>${fmt(R.left/N,2)}</b> 比特，错 <b>${R.bad}</b> 只`},{say:`它自己切 ${cfg.k} 刀，错 <b>${wrong(G2,first(G2,cfg.k))}</b> 只`}]:[cfg.k>0?{say:`第 <b>${cfg.k}</b> 刀：${ask(G,last())} 毫米，这一块一共省 <b>${fmt(G.T[last()].b[0],1)}</b> 比特`}:{say:'还没下刀，342 只全猜阿德利'},{say:`还剩 <b>${fmt(R.left/N,2)}</b> 比特；学过的错 <b>${R.bad}</b> 只，留一只来考错 <b>${LOO[cfg.k]}</b> 只`}],
+ fw:'每块台子里，还是第一行代码：Φ 只剩一列 1，解出来就是平均。和第8层比，只是“谁算附近”改由刀说了算。'},
+{t:'顺着树往下走',on:['walk','peng'],cfg:{},code:['load','where'],own:'walk',cam:()=>PG.fit(X.S,[B.walk],PG.dir(.04,.8,1)),
+ d:'用的时候，企鹅从树根出发，一个问题一个问题往下走。这棵树四个尺寸都许问，一共三个问题：鳍长、嘴长、嘴厚，每只只用答两个，342 只里错 12 只。难得的是说得清楚：凭什么说它是金图？鳍长过了 206.5，嘴又薄。前面几层，一堆分量搅在一起，谁也说不出这么干脆的理由。',
+ f:()=>cfg.who<0?[{say:'三个问题，四片叶子，错 <b>12</b> 只'}]:trail(cfg.who),
+ fw:'一百棵树一起投票，就没这么好解释了。准和说得清，常常只能顾一头。'},
+{t:'切到底，就背下来了',on:['tab','peng','cut','tree'],cfg:{k:26},play:[7,26,.16,0],code:['load','mess','find','prune'],own:'fee',inset:'k',cam:()=>PG.fit(X.S,[B.t,B.tree],DT,TALL?{t:.31}:{l:.22}),
+ d:'一直切，切到每块台子只剩一种：26 刀，27 片叶子，学过的一只不错。可是好多台子上只有一两只，那是给怪企鹅单独修的。轮流留一只来考，错 22 只，反而比 7 刀时的 13 只多。办法是往回剪：每片叶子收 5 比特的钱，从最底下往上算账，省下的不够付，就把那个叉剪掉。剪完剩 8 片叶子，错回 13 只。',
+ f:()=>['\\text{总账} = \\text{还剩的比特} + \\text{每片收的} \\times \\text{叶子数}',{say:cfg.fee<0?`一片不收：<b>${R.leaf.length}</b> 片叶子，还剩 <b>${fmt(R.left,1)}</b> 比特`:`每片收 ${FEES[cfg.fee]} 比特：${fmt(R.left,1)} + ${FEES[cfg.fee]} × ${R.leaf.length} = <b>${fmt(R.left+FEES[cfg.fee]*R.leaf.length,1)}</b>`},{say:`学过的错 <b>${R.bad}</b> 只，留一只来考错 <b>${cfg.fee<0?LOO[cfg.k]:LOF[cfg.fee]}</b> 只`}],
+ fw:'每片叶子收多少，就是第3层的 λ，也用第2层的轮流留一只来挑。'},
+{t:'猜数字，也能切',on:['tab','peng','cut','tree'],cfg:{},play:[1,7,.4,1],code:['load','num'],own:'num',inset:'n',cam:()=>PG.fit(X.S,[B.t,B.tree],DT,TALL?{t:.31}:{l:.22}),
+ d:'猜体重也行，只换一个零件：“有多乱”改成“离这块台子的平均差多少”。每块台子猜自己的平均体重，台子有多高，就是多重。第一刀还是鳍长 206.5，左边平均 3,699 克，右边 5,032 克。切 7 刀，留一只来考，一般差 379 克；第1层那种直直的式子，用同样两个尺寸，差 396 克。切到 60 刀，又变成 455 克。直的式子是一块斜板，树是一级一级的台阶。',
+ f:()=>['\\hat y = \\text{这块台子的平均}',{say:`<b>${cfg.k}</b> 刀，<b>${R.leaf.length}</b> 块台子`},{say:`学过的差 <b>${fmt(rms(G,ON),0)}</b> 克，留一只来考差 <b>${fmt(LOR[cfg.k],0)}</b> 克`}],
+ fw:'台阶太生硬。第10层把一百份高低不一的台阶叠在一起，就磨平了。'},
+{t:'换一批，树就变样',on:()=>cfg.pile?['tab','peng','ghost']:['tab','peng','cut','tree'],cfg:{},code:['load','mess','find','batch'],own:'batch',cam:()=>PG.fit(X.S,cfg.pile?[B.t]:[B.t,B.tree],DT),
+ d:'树有个老毛病：不稳。从 342 只里随便抓 100 只来学，换一批，刀口就挪了。换 200 批，第一刀有 143 次切鳍长，57 次切嘴长；第一刀一换，后面全跟着换。随便挑两棵，石板上有 14% 的地方说法不一样。可是每一棵都不算差，没见过的只错 7%。毛病各不相同，正好可以凑在一起投票。',
+ f:()=>{const M=many(),a=M.F.filter(f=>f[0]===2).length;return [{say:`这一批的第一刀：<b>${ask(G,0)}</b> 毫米`},{say:`200 批里，第一刀切鳍长 <b>${a}</b> 次，切嘴长 <b>${200-a}</b> 次`},{say:`没见过的，平均错 <b>${fmt(PG.mean(M.E)*100,1)}%</b>`}]},
+ fw:'下一层就拿这个毛病做文章：一百棵不一样的树，一起投票。'}
+];
+const EXPS={
+slant:{t:'斜着的边界，只好切成台阶',no:1,step:3,on:['tab','cut','pts','tree'],code:['slant'],own:'rot',cfg:{k:99},play:[1,99,.22,0],cam:()=>PG.fit(X.S,[B.t,B.tree],DT),
+ d:'400 个点，分界线是斜着的一条。树只会横着切、竖着切，只好拿台阶去凑：22 刀、23 块台子才切干净，没见过的点还错 4.4%。把石板转 45 度再切，一刀就够，没见过的只错 0.1%。换个看的角度，比多切几十刀都管用。',
+ f:()=>[{say:`${cfg.rot?'转过 45 度，':''}<b>${cfg.k}</b> 刀，<b>${R.leaf.length}</b> 块台子，学过的错 <b>${R.bad}</b> 个`}],
+ fw:'第11层专门找这样的角度。'},
+cross:{t:'只看眼前一步，会吃亏',no:2,step:5,on:['tab','cut','pts','tree'],code:['cross'],own:'auto',cfg:{k:99},play:[0,99,.5,1],cam:()=>PG.fit(X.S,[B.t,B.tree],DT),
+ d:'四个角，对角的是一种。第一刀不管切哪，每个点最多省 0.02 比特，等于白切。它只好从边上一条一条地削，11 刀才切干净。可要是人来下第一刀，切在正中间，眼前几乎不省，接着两刀就全对了。它每一步都挑当下最好的，从来不往后想。所以宁可先切到底，再往回剪：看着没用的一刀，可能给后面铺了路。',
+ f:()=>[{say:`第一刀：每个点省 <b>${fmt(firstGain(),3)}</b> 比特`},{say:`<b>${cfg.k}</b> 刀，错 <b>${R.bad}</b> 个`}],
+ fw:'神经网络一层一层叠起来，就能自己凑出这样的弯，另一门课《从 y = kx + b 到 Transformer》里有。'},
+id:{t:'切得越碎，越干净',no:3,step:2,on:['plz','peng'],code:['load','mess','ratio'],own:'by',cfg:{},cam:()=>PG.fit(X.S,[B.big],PG.dir(.05,.85,1)),
+ d:'每只企鹅都有自己的编号。按编号分，342 堆，每堆一只，乱马上变成 0，省下全部 1.51 比特，比哪一刀都多。可是来了新的，没有它的堆，等于什么也没学到。补救的办法，是再除以“切得有多碎”：编号 8.42 比特，鳍长那一刀才 0.96。除完以后，编号只剩 0.18，鳍长是 0.85。',
+ f:()=>{const [a,b,c]=ratio(SPLIT[cfg.by]);return [{say:`${BYN[cfg.by]}，<b>${SPLIT[cfg.by].length}</b> 堆`},{say:`省 <b>${fmt(a,2)}</b> 比特，切得有多碎 <b>${fmt(b,2)}</b>，一除是 <b>${fmt(c,2)}</b>`}]},
+ fw:'这叫信息增益比。凡是“越细越好”的办法，都得配一个收钱的。'}
+};
+const BYN={id:'按编号',fl:'按鳍长切一刀',isl:'按岛'},firstGain=()=>{const y=CROSS.y,A=y.map((_,i)=>i),[,j,t]=G.T[0].b,a=A.filter(i=>CROSS.X[i][j]<=t),b=A.filter(i=>CROSS.X[i][j]>t),m=q=>mess(count(y,q,2));return m(A)-(a.length*m(a)+b.length*m(b))/A.length};
+const crew=()=>cfg.isl<0?ALL:ALL.filter(i=>ISL[i]===cfg.isl);
+function trail(i){let q=0;const L=[];while(G4.T[q].kid){const [,j,t]=G4.T[q].b,y=V[i][j]>t;L.push({say:`${DN[j]}超过 ${MM(t)}？它是 ${fmt(V[i][j],j===2?0:1)}，<b>${y?'是':'不是'}</b>`});q=G4.T[q].kid[y?1:0]}const m=most(count(SP,G4.T[q].I));L.push({say:`判成${who(m)}，${m===SP[i]?'对了':`其实是${who(SP[i])}`}`});return L}
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+const blocks=(G,k)=>{const L=[0];G.order.slice(0,k).forEach(c=>{L.splice(L.indexOf(c),1);L.push(...G.T[c].kid)});return L};      // 代码里那张单子的次序：切掉的拿走，两半排到最后
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),f=(a,d=2)=>a.map(v=>fmt(v,d)).join(', '),num=isNum();
+  const load=(cols,say)=>{add('imp','import numpy as np');add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str); d = d[d[:, 5] != 'NA']",'# 342 只');if(!num)add('load','种 = np.unique(d[:, 0], return_inverse=True)[1]','# 0 阿德利 1 帽带 2 金图');if(cols)add('load',`X = d[:, ${cols}].astype(float)`,say)};
+  const messy=()=>{add('sec','');add('mess','def 乱(y):','# 平均要问几个是非题，单位是比特');add('mess','    p = np.bincount(y) / len(y); p = p[p > 0]; return -(p * np.log2(p)).sum()')};
+  const find=(a,b)=>{add('sec','');add('find','def 找刀(X, y):','# 每个尺寸、每两只中间，都试一刀');add('find','    好 = (-1, 0, 0)');add('find','    for j in range(X.shape[1]):');add('find','        v = np.unique(X[:, j])');add('find','        for t in (v[1:] + v[:-1]) / 2:');add('find','            a = X[:, j] <= t');add(num?'num':'find',num?'            省 = 差(y) - 差(y[a]) - 差(y[~a])':'            省 = len(y) * 乱(y) - a.sum() * 乱(y[a]) - (~a).sum() * 乱(y[~a])',num?'# 误差平方的总和少多少':'# 一共省几比特');add('find','            if 省 > 好[0] + 1e-6: 好 = (省, j, t)','# 省得更多才换');add('find','    return 好')};
+  const y=num?'y':'种',grow=k=>{add('sec','');add('grow',`块 = [(找刀(X, ${y}), np.arange(342))]`,'# 每块都记着自己最省的一刀');add('grow',`for _ in range(${k}):`,'# 每次挑最划算的那块，切开');add('grow','    q = max(range(len(块)), key=lambda q: round(块[q][0][0], 6))');add('grow',`    (省, j, t), i = 块.pop(q); a = X[i, j] <= t; 块 += [(找刀(X[b], ${y}[b]), b) for b in (i[a], i[~a])]`);
+    if(k&&k<=8)add('grow','    print(t)',`# 刀口 → ${G.order.slice(0,k).map(i=>MM(G.T[i].b[2])).join(', ')}`,1)};
+  const cutter=()=>{add('grow','def 长(i):','# 一直切到只剩一种：[这块有谁, 左枝, 右枝]');add('grow',`    if len(set(${isSq()?'y':'种'}[i])) < 2: return [i]`);add('grow',`    _, j, t = 找刀(X[i], ${isSq()?'y':'种'}[i]); a = X[i, j] <= t; return [i, 长(i[a]), 长(i[~a])]`)};
+  if(X.is(1)){
+    load();messy();const n=count(SP,crew()),IE=['Torgersen','Biscoe','Dream'];
+    if(cfg.isl<0){add('mess','print(np.bincount(种))',`# 三种各几只 → ${n.join(', ')}`,1);add('mess','print(乱(种))',`# → ${fmt(mess(n),4)}`,1)}else{add('mess',`这岛 = 种[d[:, 1] == '${IE[cfg.isl]}']`,`# ${IN[cfg.isl]}`);add('mess','print(np.bincount(这岛, minlength=3))',`# 三种各几只 → ${n.join(', ')}`,1);add('mess','print(乱(这岛))',`# → ${fmt(mess(n),4)}`,1)}
+    add('sec','');add('ask','先问阿德利 = (151 * 1 + 191 * 2) / 342; print(先问阿德利)',`# 问完阿德利再问金图，平均几个 → ${fmt((151+191*2)/342,2)}`,1);return O;
+  }
+  if(X.is(2)){
+    load('[4, 2]','# 鳍长、嘴长');messy();add('sec','');add('knife',`a = X[:, ${cfg.dim===2?0:1}] <= ${+cfg.t.toFixed(2)}`,`# 一刀切在${DN[cfg.dim]} ${MM(cfg.t)} 毫米`);add('knife','print(np.bincount(种[a], minlength=3))',`# 不到的那边，三种各几只 → ${R.n[0].join(', ')}`,1);add('knife','print(np.bincount(种[~a], minlength=3))',`# 超过的那边 → ${R.n[1].join(', ')}`,1);add('knife','print(乱(种) - a.mean() * 乱(种[a]) - (~a).mean() * 乱(种[~a]))',`# 每只省几比特 → ${fmt(R.gain,4)}`,1);
+    find();add('find','print(找刀(X, 种))',`# 一共省几比特、第几个尺寸、切在哪 → ${fmt(G2.T[0].b[0],1)}, 0, 206.5`,1);return O;
+  }
+  if(X.is(4)){
+    load('2:6','# 嘴长、嘴厚、鳍长、体重');add('sec','');add('where','def 判(嘴长, 嘴厚, 鳍长, 体重):','# 整棵树，就是三个“如果”');add('where','    if 鳍长 <= 206.5: return 0 if 嘴长 <= 43.35 else 1');add('where','    return 2 if 嘴厚 <= 17.65 else 1');add('where','猜 = np.array([判(*x) for x in X])');add('where','print((猜 != 种).sum())',`# 错几只 → ${R.bad}`,1);
+    if(cfg.who>=0){const v=V[cfg.who];add('where',`print(判(${v.map(q=>+q.toFixed(1)).join(', ')}), 种[${cfg.who}])`,`# 挑出来的这只：判成哪种，其实是哪种 → ${most(count(SP,G4.T[drop(G4,ON,v)].I))}, ${SP[cfg.who]}`,1)}return O;
+  }
+  if(X.is(5)&&(cfg.fee>=0||cfg.k===26)){
+    const c=cfg.fee<0?0:FEES[cfg.fee];load('[4, 2]','# 鳍长、嘴长');messy();find();add('sec','');cutter();add('prune','def 剪(枝, 收):','# 从最底下往上算账：(总账, 几片叶子, 错几只)');add('prune','    i = 枝[0]; 自己 = (len(i) * 乱(种[i]) + 收, 1, len(i) - np.bincount(种[i]).max())');add('prune','    if len(枝) == 1: return 自己');add('prune','    合 = tuple(a + b for a, b in zip(剪(枝[1], 收), 剪(枝[2], 收)))');add('prune','    return 合 if 合[0] < 自己[0] - 1e-9 else 自己','# 省下的不够付，就把这一枝剪掉');add('prune',`print(剪(长(np.arange(342)), ${c}))`,`# 每片叶子收 ${c} 比特 → ${fmt(R.left+c*R.leaf.length,1)}, ${R.leaf.length}, ${R.bad}`,1);return O;
+  }
+  if(X.is('id')){
+    load('[4]','# 鳍长');messy();add('sec','');add('ratio','def 比(堆):','# 省几比特、切得有多碎、一除');add('ratio','    n = np.unique(堆, return_inverse=True)[1]; 碎 = 乱(n)');add('ratio','    省 = 乱(种) - sum((n == k).mean() * 乱(种[n == k]) for k in range(n.max() + 1))');add('ratio','    return 省, 碎, 省 / 碎');
+    [['id','np.arange(342)','按编号'],['fl','X[:, 0] <= 206.5','按鳍长切一刀'],['isl','d[:, 1]','按岛']].forEach(([k,e,t])=>add(k===cfg.by?'ratio':'more',`print(比(${e}))`,`# ${t} → ${f(ratio(SPLIT[k]),3)}`,1));return O;
+  }
+  if(isSq()){
+    const sl=X.is('slant');add('imp','import numpy as np');add('imp',`P = np.random.default_rng(0).random((${sl?400:200}, 2))`,'# 随便撒点');add(sl?'slant':'cross',sl?'y = (P[:, 0] > P[:, 1]).astype(int)':'y = ((P[:, 0] > .5) != (P[:, 1] > .5)).astype(int)',sl?'# 分界线是斜着的':'# 对角的是一种');
+    if(sl&&cfg.rot)add('slant','X = np.column_stack([P[:, 0] - P[:, 1] + 1, P[:, 0] + P[:, 1]]) / 2','# 转 45 度');else add('imp','X = P');messy();find();add('sec','');cutter();add('grow','def 叶(枝): return 1 if len(枝) == 1 else 叶(枝[1]) + 叶(枝[2])');
+    if(!sl&&!cfg.auto){add('cross','a = X[:, 0] <= .5','# 人来下第一刀，切在正中间');add('cross','print(1 + 叶(长(np.flatnonzero(a))) - 1 + 叶(长(np.flatnonzero(~a))) - 1)','# 一共切几刀 → 3',1)}else if(sl&&cfg.rot)add('slant','print(叶(长(np.arange(400))) - 1)','# 切几刀才干净 → 1',1);else add(sl?'slant':'cross',`print(叶(长(np.arange(${sl?400:200}))) - 1)`,'# 切几刀才干净；点撒得不一样，会差几刀');return O;
+  }
+  if(X.is(7)){
+    load('[4, 2]','# 鳍长、嘴长');messy();find();add('sec','');add('batch','rng = np.random.default_rng(0); 次 = [0, 0]');add('batch','for _ in range(200):','# 换 200 批，每批 100 只，只看第一刀');add('batch','    i = rng.choice(342, 100, replace=False); 次[找刀(X[i], 种[i])[1]] += 1');add('batch','print(次)','# 鳍长几次、嘴长几次；抽到的不一样，会和画面上差几次');return O;
+  }
+  if(num){
+    load('[4, 2]','# 鳍长、嘴长');add('load','y = d[:, 5].astype(float)','# 体重');add('sec','');add('num','def 差(y): return ((y - y.mean()) ** 2).sum()','# 离平均差多少，平方，再加起来');find();grow(cfg.k);
+    if(cfg.k<=8)add('num','for _, i in 块: print(y[i].mean())',`# 几克 → ${blocks(G,cfg.k).map(i=>fmt(mean(BM,G.T[i].I),0)).join(', ')}`,1);add('num','print(np.sqrt(sum(差(y[i]) for _, i in 块) / 342))',`# 学过的，一般差几克 → ${fmt(rms(G,ON),1)}`,1);return O;
+  }
+  load('[4, 2]','# 鳍长、嘴长');messy();
+  if(cfg.hand){
+    const L=[0],C=[];G.order.forEach(c=>{const q=L.indexOf(c),[,j,t]=G.T[c].b;C.push(`(${q}, ${j===2?0:1}, ${+t.toFixed(2)})`);L.splice(q,1);L.push(...G.T[c].kid)});add('sec','');add('grow','块 = [np.arange(342)]');add('grow',`for q, j, t in [${C.slice(0,4).join(', ')}${C.length>4?',':']:'}`,'# 你切的：第几块、哪个尺寸、切在哪');
+    for(let a=4;a<C.length;a+=5)add('grow',`                ${C.slice(a,a+5).join(', ')}${a+5<C.length?',':']:'}`);add('grow','    i = 块.pop(q); a = X[i, j] <= t; 块 += [i[a], i[~a]]');add('grow','print(len(块), sum(len(i) - np.bincount(种[i]).max() for i in 块))',`# 几片叶子，错几只 → ${R.leaf.length}, ${R.bad}`,1);add('grow','print(sum(len(i) * 乱(种[i]) for i in 块) / 342)',`# 每只还剩几比特 → ${fmt(R.left/N,3)}`,1);return O;
+  }
+  find();grow(cfg.k);add('grow','print(len(块), sum(len(i) - np.bincount(种[i]).max() for _, i in 块))',`# 几片叶子，错几只 → ${R.leaf.length}, ${R.bad}`,1);add('grow','print(sum(len(i) * 乱(种[i]) for _, i in 块) / 342)',`# 每只还剩几比特 → ${fmt(R.left/N,3)}`,1);return O;
+}
+const two=()=>({line:1,on:['Φ','K'],note1:X.is(6)?'每块台子里，Φ 只剩一列 1，K 是在不在这块台子上，解出来就是平均。刀切在哪，没有式子可解，只能一刀一刀试':'每块台子里解一次：Φ 只剩一列 1，K 是在不在这块台子上。刀切在哪，没有式子可解，只能一刀一刀试',note2:''});
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,at)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${at}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`;
+const own={
+  isl:()=>seg('看',[[-1,'全部'],[0,'托格森岛'],[1,'比斯科岛'],[2,'梦岛']],cfg.isl,'isl'),
+  dim:()=>seg('切',[[2,'鳍长'],[0,'嘴长']],cfg.dim,'dim')+`<div class="btns">${btn('best','挪到最省的地方',1)}</div>`,
+  grow:()=>cfg.hand?seg('刀',[[2,'竖着，切鳍长'],[0,'横着，切嘴长']],cfg.dir,'dir')+`<div class="btns">${btn('undo','退一刀')}${btn('wipe','重来')}${btn('auto','还是让它切')}</div>`:`<div class="btns">${btn('cut','再切一刀',1)}${btn('undo','退一刀')}${btn('hand','我来切')}</div>`,
+  walk:()=>`<div class="btns">${btn('all','全部走一遍',1)}</div><div class="btns">${btn('w0','一只阿德利')}${btn('w1','一只帽带')}${btn('w2','一只金图')}${btn('bad','走错的那几只')}</div>`,
+  fee:()=>seg('每片收',[[-1,'不收'],[2,'2 比特'],[5,'5 比特'],[10,'20 比特']],cfg.fee,'fee'),
+  num:()=>seg('切',[[1,'1 刀'],[7,'7 刀'],[20,'20 刀'],[60,'60 刀']],cfg.k,'k'),
+  batch:()=>`<div class="btns">${btn('next','换一批',1)}</div>`+seg('看',[[0,'这一批的树'],[1,'30 批的刀口']],cfg.pile,'pile'),
+  rot:()=>seg('石板',[[0,'正着放'],[1,'转 45 度']],cfg.rot,'rot'),auto:()=>seg('第一刀',[[1,'它自己挑'],[0,'切正中间']],cfg.auto,'auto'),by:()=>seg('分堆',[['id','按编号'],['fl','按鳍长'],['isl','按岛']],cfg.by,'by')
+};
+function status(){
+  if(X.is(1))return `<b>${cfg.isl<0?'全部':IN[cfg.isl]}：${bit(mess(count(SP,crew())))} 比特。</b> 越杂，台子越高。`;if(X.is(2))return `<b>切在${DN[cfg.dim]} ${MM(cfg.t)} 毫米，每只省 ${fmt(R.gain,2)} 比特。</b> 按住刀拖着走。`;if(X.is(4))return cfg.who<0?'<b>三个问题，四片叶子。</b> 头上有红球的走错了。':`<b>跟着它走。</b> 绿线是它走过的路。`;
+  if(cfg.hand)return `<b>你切了 ${cfg.k} 刀，错 ${R.bad} 只。</b> 按住石板，拖到想切的地方，松手就切。`;if(isNum())return `<b>${cfg.k} 刀，${R.leaf.length} 块台子。</b> 台子多高，就猜多重。`;if(X.is(7))return cfg.pile?'<b>30 批的刀口叠在一起。</b> 越亮的地方，切过的批越多。':`<b>第 ${cfg.seed} 批，学过的 100 只亮着，没学过的 242 只暗着。</b> 头上有红球的判错了。`;
+  if(X.is('id'))return `<b>${BYN[cfg.by]}，分成 ${SPLIT[cfg.by].length} 堆。</b> 台子越高，这一堆越杂。`;if(isSq())return `<b>${cfg.k} 刀，${R.leaf.length} 块台子，错 ${R.bad} 个。</b> 台子越高，越杂。`;return `<b>${X.is(5)&&cfg.fee>=0?`每片叶子收 ${FEES[cfg.fee]} 比特，剩 ${R.leaf.length} 片`:`${cfg.k} 刀，${R.leaf.length} 片叶子`}，错 ${R.bad} 只。</b> 台子越高，上面越杂。头上有红球的判错了。`;
+}
+const unseen=()=>{const s=new Set(G.T[0].I),o=ALL.filter(i=>!s.has(i));return [o.filter(i=>R.miss.has(i)).length,o.length]};
+function ui(){
+  const v=(id,t)=>$(id).textContent=t,fit=isSq()?`错 ${R.bad} 个`:isNum()?`差 ${fmt(rms(G,ON),0)} 克`:X.is(1)||X.is(2)||X.is('id')?'—':`错 ${R.bad} 只`,loo=X.is(5)&&cfg.fee>=0?LOF[cfg.fee]:G===G2?LOO[cfg.k]:null;
+  $('#nV').textContent=X.is(1)?'有多乱':X.is(2)?'省下':X.is('id')?'一除':'学过的';v('#rV',X.is(1)?bit(mess(count(SP,crew())))+' 比特':X.is(2)?fmt(R.gain,2)+' 比特':X.is('id')?fmt(ratio(SPLIT[cfg.by])[2],2):fit);
+  $('#nE').textContent=X.is(7)?'没学过的':'留一只来考';v('#rE',isNum()?`差 ${fmt(LOR[cfg.k],0)} 克`:X.is(7)?(([a,b])=>`错 ${a}/${b}`)(unseen()):[0,3,5].some(X.is)&&loo!==null&&!cfg.hand?`错 ${loo} 只`:X.is(4)?'错 21 只':'—');
+  v('#rT',X.is(1)||X.is('id')||isNum()?'—':X.is(2)?fmt(1.5147066-R.gain,2)+' 比特':isSq()?fmt(R.left/G.y.length,2)+' 比特':fmt(R.left/G.T[0].I.length,2)+' 比特');v('#rN',X.is(1)?'1 块':X.is(2)?'2 块':X.is('id')?SPLIT[cfg.by].length+' 堆':R.leaf.length+' 片');
+  const kk=!cfg.hand&&!cfg.pile&&([0,3,5,6,7].some(X.is)||isSq()),sk=$('#sK');sk.max=maxK();sk.value=cfg.k;sk.disabled=!kk;v('#vK',kk?(X.is(5)&&cfg.fee>=0?'—':cfg.k+' 刀'):'—');const sa=$('#sA');sa.value=cfg.fee;sa.disabled=!X.is(5);v('#vA',X.is(5)?(cfg.fee<0?'不收':FEES[cfg.fee]+' 比特'):'—');
+  const st=$('#sT'),two=X.is(2);st.min=cfg.dim===2?172.5:32.15;st.max=cfg.dim===2?230.5:59.55;st.step=cfg.dim===2?1:.1;st.value=cfg.t;st.disabled=!two;$('#nT').textContent=cfg.dim===2?'切在鳍长':'切在嘴长';v('#vT',two?MM(cfg.t):'—');const sb=$('#sB');sb.value=cfg.seed;sb.disabled=!X.is(7);v('#vB',X.is(7)?`第 ${cfg.seed} 批`:'—');$('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const lines=(a,b)=>[{p:a,c:'#94A3B8',w:1.4,dash:'3 3'},{p:b,c:SKYC,w:1.8}],dd=TALL?'':'（虚线是学过的）';
+  if(k==='k'){const F=ST.fit||(ST.fit=LOO.map((_,q)=>wrong(G2,first(G2,q)))),x=X.is(5)&&cfg.fee>=0?R.leaf.length-1:cfg.k,y=X.is(5)&&cfg.fee>=0?LOF[cfg.fee]:cfg.hand?R.bad:LOO[cfg.k];tt.innerHTML='切几刀，错几只'+dd;PG.chart(sv,{h:118,x:[0,26],y:[0,40],xt:[0,7,13,20,[26,'26 刀']],yt:[0,20,40],grid:1,lines:lines(F.map((v,q)=>[q,v]),LOO.map((v,q)=>[q,v])),vs:[{x:Math.min(x,26),c:'#00F2A9'}],dots:[{x:Math.min(x,26),y,c:'#00F2A9',r:4}]})}
+  else{const F=ST.fitn||(ST.fitn=LOR.map((_,q)=>rms(GN,first(GN,q))));tt.innerHTML=TALL?'切几刀，一般差几克':'切几刀，差几克（虚线学过的，黄线直的）';PG.chart(sv,{h:118,x:[0,60],y:[200,850],xt:[0,7,20,40,[60,'60 刀']],yt:[200,400,600,800],grid:1,segs:[{x0:0,x1:60,y:396,c:'#FDE68A',w:1.2}],lines:lines(F.map((v,q)=>[q,v]),LOR.map((v,q)=>[q,v])),vs:[{x:cfg.k,c:'#00F2A9'}],dots:[{x:cfg.k,y:LOR[cfg.k],c:'#00F2A9',r:4}]})}
+}
+
+/* ---------- 3D ---------- */
+const TALL=PG.tall(),DT=PG.dir(.04,TALL?1.55:.8,1),E={},MINT=0x00F2A9,RED=0xF43F5E,ICE=0xF0F9FF,STONE=0x2B3650,SKY=0x7DD3FC,SKYC='#7DD3FC',TW=TALL?9:10.5,TD=TALL?7.2:6.2,HB=1.15,TH0=.2,SEG=10,US=TD/1.06;      // HB：一比特画多高
+const AX={p:[{k:2,name:'鳍长',unit:'毫米',lo:169,hi:234,step:10},{k:0,name:'嘴长',unit:'毫米',lo:31,hi:60.5,step:5,pad:TALL?.95:0}],s:[{k:0,name:'x₁',unit:'',lo:.5-TW/2/US,hi:.5+TW/2/US,step:.5},{k:1,name:'x₂',unit:'',lo:-.03,hi:1.03,step:.5,pad:TALL?.4:0}]};
+const WT=TALL?10.6:12.6,TV=TALL?4.8:3.2,TX0=TALL?-.25:.35,TZ=-TD/2-(TALL?1.3:1.2),TY=TALL?.06:.75,TYN=()=>isNum()&&!TALL?.45:0,TP=(x,v,n=0)=>TALL?V3(x+TX0,TY+n,TZ-v):V3(x+TX0,TY+TYN()+v,TZ+n);      // 树：宽屏立着，窄屏躺着；v 是离最底下多高
+const PW=TALL?7.6:8,PD=TALL?6.2:5,SC=2,SCB=TALL?1.6:2.2,KG=.42,KY=TALL?1:1.4,PERM=PG.pick(NV.rng(5),N,N);
+const WK=TALL?{r:{x:0,y:2.1,z:-5.1,w:8.8,d:2.6},j:[-2.3,2.3].map(x=>({x,y:1.05,z:-2.4,w:2.3,d:.9})),l:[-3.5,-1.17,1.17,3.5].map(x=>({x,y:0,z:2.2,w:2.2,d:5.6}))}:{r:{x:0,y:2.4,z:-4.9,w:9.4,d:2.5},j:[-3.5,3.5].map(x=>({x,y:1.2,z:-2.1,w:2.8,d:1})),l:[-5.25,-1.75,1.75,5.25].map(x=>({x,y:0,z:1.75,w:3.2,d:3.8}))};
+const B={t:PG.b3(-TW/2-(TALL?2.3:1.4),TW/2+.25,-.4,TALL?1:1.5,-TD/2,TD/2+1.3),get tree(){return TALL?PG.b3(TX0-WT/2,TX0+WT/2,0,.3,TZ-TV-.4,TZ+.2):PG.b3(TX0-WT/2,TX0+WT/2,TY,TY+TYN()+TV+.25,TZ,TZ)},plz:PG.b3(-PW/2-.3,PW/2+.3,-.4,2.3,-PD/2,PD/2),gau:PG.b3(PW/2,PW/2+(TALL?1.45:1.9),0,2.3,0,PD/2+(TALL?1.6:1.3)),big:PG.b3(-PW/2-.4,PW/2+.4,-.4,1.8,-PD/2-.2,PD/2+1.1),
+  walk:PG.b3(WK.l[0].x-WK.l[0].w/2-.1,WK.l[3].x+WK.l[3].w/2+.1,-.2,2.9,WK.r.z-WK.r.d/2,WK.l[0].z+WK.l[0].d/2+.9),get knife(){return cfg.dim===2?(TALL?PG.b3(-TW/2,TW/2,KY,KY+.4,-TD/2-KG-SC-.2,TD/2):PG.b3(-TW/2,TW/2,0,KY+SC*.95+.2,-TD/2-KG,-TD/2)):PG.b3(-TW/2,TW/2+KG+SCB,0,1.2,-TD/2,TD/2)},kn:PG.b3(-TW/2,TW/2,-.1,0,TD/2,TD/2+(TALL?2.7:2.1))};
+const up=g=>{const q=X.S.group(g);return q.vis&&NV.clock()>=q.at},home=i=>E.T.at(V[i][2],V[i][0]),c0=new THREE.Color(),c1=new THREE.Color(),mix=(a,b,t)=>c0.set(a).lerp(c1.set(b),t).getHex();
+const KC=()=>isSq()?[PG.COL[0],PG.COL[2]]:PG.COL,wcol=m=>mix(0x24466B,0xEAF6FF,clamp((m-3300)/2300,0,1)),cnt=i=>isNum()?[G.T[i].I.length]:count(G.y,G.T[i].I,G.k),hue=(i,s)=>isNum()?wcol(mean(BM,G.T[i].I)):KC()[s];
+const tint=n=>{const s=most(n),t=n.reduce((a,b)=>a+b,0);return mix(STONE,KC()[s],.16+.42*n[s]/t)},hei=i=>isNum()?.12+(mean(BM,G.T[i].I)-3000)/2600*(TALL?1.9:1.55):HB*mess(cnt(i));
+// 台子：一块块长方形，各有各的高低。换了切法，新台子从原来那块的高度接着动
+function plates(S,group,n){
+  const q=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),new THREE.MeshLambertMaterial({color:0xffffff}),n),M=new THREE.Matrix4(),tc=new THREE.Color(STONE),P={mesh:q,a:[],live:false};q.frustumCulled=false;for(let i=0;i<n;i++)q.setColorAt(i,tc);q.count=0;S.add(group,q);
+  const paint=()=>{P.a.forEach((p,i)=>{const g=Math.min(.05,(p.x1-p.x0)*.18,(p.z1-p.z0)*.18);M.makeScale(Math.max(.008,p.x1-p.x0-g),Math.max(.035,p.y),Math.max(.008,p.z1-p.z0-g)).setPosition((p.x0+p.x1)/2,0,(p.z0+p.z1)/2);q.setMatrixAt(i,M);q.setColorAt(i,p.cc)});q.count=P.a.length;q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true};
+  P.set=(L,now)=>{const old=P.a;P.a=L.map(p=>{const x=(p.x0+p.x1)/2,z=(p.z0+p.z1)/2,o=now||NV.RM?null:old.find(o=>x>=o.x0&&x<=o.x1&&z>=o.z0&&z<=o.z1),ct=new THREE.Color(p.c);return {...p,ct,y:o?o.y:p.h,cc:o?o.cc.clone():ct.clone()}});paint();P.live=true};
+  S.onFrame((t,dt)=>{if(!P.live)return;const f=NV.RM?1:Math.min(1,dt*11.2);let m=0;P.a.forEach(p=>{const d=p.h-p.y;m=Math.max(m,Math.abs(d));p.y+=d*f;p.cc.lerp(p.ct,f)});if(m<.002){P.a.forEach(p=>{p.y=p.h;p.cc.copy(p.ct)});P.live=false}paint()});return P;
+}
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-7.5:-2.4,maxParticles:200});X.S=S;MV.view(S,'raised',{fov:30});
+  E.ax='p';E.T=PG.table(S,{group:'tab',w:TW,d:TD,ax:AX.p[0],az:AX.p[1]});const F=E.F=PG.flock(S,{group:'peng',data:D,size:.33});E.err=PG.balls(S,{group:'peng',n:260,r:.075,color:RED,glow:true});
+  E.pc=plates(S,'cut',130);E.cl=PG.bars(S,{group:'cut',n:1,size:.06,color:MINT});E.pp=plates(S,'plz',345);
+  // 刀：半透明的一片，四边亮着；手里的刀旁边写着能省多少
+  const bl=E.bl=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:.2,depthWrite:false}));bl.renderOrder=3;bl.userData.nvManual=true;bl.visible=false;S.add('tab',bl);E.be=PG.bars(S,{group:'tab',n:5,size:.045,color:MINT});E.hl=S.label('',[0,0,0],{group:'tab',cls:'ac',when:()=>!!E.pv});E.mk=PG.bars(S,{group:'cut',n:4,size:.05,color:ICE});
+  // 省几比特的曲线，躺在石板边上
+  E.ks=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0x1B2740}));S.add('knife',E.ks);E.kf=PG.bars(S,{group:'knife',n:180,size:.04,color:SKY,opacity:.28});E.kc=PG.bars(S,{group:'knife',n:180,size:.055,color:SKY});E.kb=PG.balls(S,{group:'knife',n:2,r:.12,glow:true});E.kl=S.label('',[0,0,0],{group:'knife',cls:'ac'});E.km=S.label('',[0,0,0],{group:'knife',cls:'sm'});E.kn=[0,1].map(()=>S.label('',[0,0,0],{group:'knife'}));
+  // 树：三色的条是那一堆企鹅，条和条之间是分开的几股
+  E.nb=PG.bars(S,{group:'tree',n:420,size:TH0});E.th=TH0;E.nl=PG.bars(S,{group:'tree',n:4,size:.045,color:MINT});const FM=300*SEG*6,g=new THREE.BufferGeometry(),pos=new Float32Array(FM*3),col=new Float32Array(FM*3);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));const fm=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false}));fm.frustumCulled=false;S.add('tree',fm);E.fl={g,pos,col,max:FM};
+  E.nh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({visible:false}),130);E.nh.frustumCulled=false;S.add('tree',E.nh);E.nid=[];E.tq=[...Array(24)].map(()=>{const l=S.label('',[0,-99,0],{group:'tree',cls:'sm'});l.act=l.ok=false;l.when=()=>l.act&&l.ok;return l});E.tc=new Map();E.tg=null;
+  // 空场：一群企鹅站在台子上，旁边一把量比特的尺子，前面一条三色的条
+  MV.island(S,{group:'plz',x:0,y:-.05,z:0,w:PW+.5,d:PD+.5});const rx=E.rx=PW/2+(TALL?.62:.95);[0,.5,1,1.5].forEach(v=>{const y=v*HB;S.add('gau',MV.boxMesh(.26,.03,.05,MV.mat(0x64748B),rx,y,0));S.label(v?String(v):'0',[rx+(TALL?.5:.5),y,0],{group:'gau',cls:'sm',when:()=>Math.abs(E.gm.position.y/HB-v)>.16})});S.add('gau',MV.boxMesh(.05,1.8,.05,MV.mat(0x64748B),rx,.9,0));E.gm=MV.boxMesh(.42,.06,.42,new THREE.MeshBasicMaterial({color:MINT}),rx,0,0);S.add('gau',E.gm);E.gl=S.label('',[rx,0,0],{group:'gau',cls:'ac'});S.label(TALL?'<b>比特</b>':'<b>有多乱</b>',[rx+(TALL?.2:0),TALL?2.45:2.2,0],{group:'gau'});
+  E.pb=PG.bars(S,{group:'gau',n:3,size:.3});E.pl=[0,1,2].map(()=>S.label('',[0,-9,0],{group:'gau',cls:'num'}));E.ql=[0,1,2].map(()=>S.label('',[0,-9,0],{group:'plz',when:()=>X.is('id')}));
+  // 三个问题：一层层往下走的台子
+  const sl=(a,b,w,n)=>MV.stairs(S,{group:'walk',from:a,to:b,n,width:w});MV.island(S,{group:'walk',...WK.r});WK.j.forEach(q=>MV.island(S,{group:'walk',...q}));WK.w=[];WK.l.forEach((l,k)=>{const lf=leaves(G4,first(G4,3))[k],n=count(SP,G4.T[lf].I),s=most(n);MV.island(S,{group:'walk',...l,top:mix(STONE,PG.COL[s],.34)});
+    const q=WK.j[k>>1],e=k%2?1:-1,p=[V3(q.x*.72,WK.r.y,WK.r.z+WK.r.d/2),V3(q.x,q.y,q.z-q.d/2),V3(q.x+e*q.w*.3,q.y,q.z+q.d/2),V3(l.x,l.y,l.z-l.d/2)];WK.w[k]=p;if(k%2===0)sl(p[0].toArray(),p[1].toArray(),TALL?.8:1.1,6);sl(p[2].toArray(),p[3].toArray(),TALL?.62:.9,6);S.label(`<span style="display:block;text-align:center"><b style="color:${HC[s]}">${SN[s]} ${n[s]}</b>${n[s]<G4.T[lf].I.length?`<br><span style="color:#94A3B8">混进 ${G4.T[lf].I.length-n[s]} 只</span>`:'<br><span style="color:#94A3B8">全对</span>'}</span>`,[l.x,-.1,l.z+l.d/2+.5],{group:'walk'})});
+  [[WK.r,G4.T[0]],[WK.j[0],G4.T[1]],[WK.j[1],G4.T[2]]].forEach(([q,t],k)=>S.label(k||!TALL?`<b>${DN[t.b[1]]}超过 ${MM(t.b[2])}？</b>`:`<b>鳍长超过 206.5 毫米？</b>`,[q.x,q.y+.16,q.z+(k?0:.1)],{group:'walk',cls:k?'':'ac'}));WK.w.forEach((p,k)=>{if(k%2===0){const a=p[0].clone().lerp(p[1],.5);S.label(k?'是':'否',[a.x+(k?.75:-.75),a.y+.2,a.z],{group:'walk',cls:'sm'})}const b=p[2].clone().lerp(p[3],.5);S.label(k%2?'是':'否',[b.x+(k%2?.6:-.6),b.y+.2,b.z],{group:'walk',cls:'sm'})});E.wp=PG.bars(S,{group:'walk',n:24,size:.075,color:MINT});walkSpec();
+  // 小实验的点；叠在一起的刀口
+  E.pt=PG.balls(S,{group:'pts',n:400,r:.068,glow:true});E.pa=[...Array(400)].map(()=>({p:V3(0,0,0),t:V3(0,0,0),c:0,k:0}));E.pn=0;E.sl=PG.bars(S,{group:'pts',n:1,size:.05,color:ICE,opacity:.8});E.gh=PG.bars(S,{group:'ghost',n:240,size:.06,color:0xFDE68A,opacity:TALL?.2:.26});
+  const mr=E.hr=new THREE.Mesh(new THREE.TorusGeometry(.3,.026,8,32),new THREE.MeshBasicMaterial({color:MINT}));mr.rotation.x=Math.PI/2;mr.userData.nvManual=true;mr.visible=false;S.add('peng',mr);E.hov=-1;
+  S.box('all',{x:0,y:1.6,w:14,h:9});MV.stars(S);S.hover(hover);S.renderer.domElement.addEventListener('pointerleave',()=>{E.hov=-1;mark(-1)});drags(S);S.onFrame(frame);return S;
+}
+/* 站在哪 */
+function slots(m,cx,cz,w,d,mx=.62){const c=Math.max(1,Math.ceil(Math.sqrt(m*w/d))),r=Math.ceil(m/c),dx=Math.min(mx,w/c),dz=Math.min(mx*1.1,d/r);return [...Array(m)].map((_,k)=>{const y=Math.floor(k/c),n=y===r-1?m-c*(r-1):c;return [cx+(k%c-(n-1)/2)*dx,cz+(y-(r-1)/2)*dz]})}
+function piles(){                                                  // 空场上分几堆，每堆占多大一块
+  if(X.is(1))return [{I:crew(),x0:-PW/2,x1:PW/2,z0:-PD/2,z1:PD/2}];const L=SPLIT[cfg.by];
+  if(cfg.by==='id'){const c=TALL?18:27,r=Math.ceil(N/c),w=PW/c,d=PD/r;return PERM.map((i,k)=>({I:[i],x0:-PW/2+k%c*w,x1:-PW/2+(k%c+1)*w,z0:-PD/2+Math.floor(k/c)*d,z1:-PD/2+(Math.floor(k/c)+1)*d}))}
+  const g=.3,w=PW-g*(L.length-1);let x=-PW/2;return L.map(I=>{const q={I,x0:x,x1:x+w*I.length/N,z0:-PD/2,z1:PD/2};x=q.x1+g;return q});
+}
+function walkSpec(){const lf=leaves(G4,first(G4,3)),P=[],K=[];lf.forEach((q,k)=>{const l=WK.l[k],I=G4.T[q].I,m=most(count(SP,I)),o=[...I.filter(i=>SP[i]===m),...I.filter(i=>SP[i]!==m)],s=slots(o.length,l.x,l.z,l.w-.3,l.d-.35);o.forEach((i,j)=>{P[i]=V3(s[j][0],l.y,s[j][1]);K[i]=k})});const s=slots(N,WK.r.x,WK.r.z,WK.r.w-.3,WK.r.d-.25);E.ws={P,K,S:[]};PERM.forEach((i,j)=>E.ws.S[i]=V3(s[j][0],WK.r.y,s[j][1]))}
+const lift=i=>X.is(2)?HB*R.h[V[i][cfg.dim]<=cfg.t?0:1]:cfg.pile?0:hei(R.at[i]);
+function seat(how){
+  const F=E.F,tab=isTab(),W=X.is(4),Z=X.is(1)||X.is('id');if(!tab&&!W&&!Z)return;const P=[],H=[],on=X.is(7)?new Set(G.T[0].I):null;
+  if(tab)ALL.forEach(i=>{P[i]=home(i);H[i]=lift(i)});else if(W)ALL.forEach(i=>{P[i]=E.ws.P[i];H[i]=0});else piles().forEach(q=>{const s=slots(q.I.length,(q.x0+q.x1)/2,(q.z0+q.z1)/2,q.x1-q.x0-.1,q.z1-q.z0-.15),set=new Set(q.I),h=HB*mess(count(SP,q.I));(q.I.length>1?PERM.filter(i=>set.has(i)):q.I).forEach((i,k)=>{P[i]=V3(s[k][0],0,s[k][1]);H[i]=h})});
+  ALL.forEach(i=>{const s=F.s[i],p=P[i];let k=1,dim=0;if(on){if(cfg.pile){k=.8;dim=.62}else if(!on.has(i)){k=.72;dim=.62}else k=1.1}if(W&&cfg.who>=0){k=i===cfg.who?1.8:.85;dim=i===cfg.who?0:.66}if(X.is('id')&&cfg.by==='id')k=.8;
+    if(!p){F.look(i,{k:0},!how);return}
+    if(how==='in'){F.put(i,V3(p.x*1.4,0,p.z*1.2-5));F.walk(i,[p],{delay:.1+(i%60)*.01,dur:1.5})}
+    else if(how==='down'){const w=WK.w[E.ws.K[i]],j=PERM.indexOf(i);F.put(i,E.ws.S[i]);F.walk(i,[...w,p],{delay:.5+j*.009,dur:2.6})}
+    else if(how&&s.k>.05&&s.p.distanceTo(p)>.02)F.walk(i,[p],{dur:1.15,delay:i%9*.02});else if(!s.path||!how)F.put(i,p);F.look(i,{k,dim,lift:H[i]},!how&&s.k<.05)});
+  if(W&&cfg.who>=0&&how==='one'&&!NV.RM){const i=cfg.who;F.put(i,V3(WK.r.x,WK.r.y,WK.r.z+.5));F.walk(i,[...WK.w[E.ws.K[i]],E.ws.P[i]],{delay:.35,dur:3.4})}
+}
+/* 石板上的台子和刀 */
+function rects(G){const sq=isSq(),[ax,az]=[E.T.ax,E.T.az],L=[sq?[0,1,0,1]:[ax.lo,ax.hi,az.lo,az.hi]],jx=sq?0:2;G.T.forEach((t,i)=>{if(!t.kid||!L[i])return;const [x0,x1,z0,z1]=L[i],[,j,c]=t.b,[a,b]=t.kid;if(j===jx){L[a]=[x0,c,z0,z1];L[b]=[c,x1,z0,z1]}else{L[a]=[x0,x1,z0,c];L[b]=[x0,x1,c,z1]}});return L}      // 每个节点管着石板上哪一块
+const world=([x0,x1,z0,z1])=>({x0:E.T.X(x0),x1:E.T.X(x1),z0:E.T.Z(z1),z1:E.T.Z(z0)}),jx=()=>isSq()?0:2;
+function line(G,L,i){const [x0,x1,z0,z1]=L[i],[,j,c]=G.T[i].b;return j===jx()?[c,c,z0,z1]:[x0,x1,c,c]}
+function blade(q,h=1.5,y=.03){const m=E.bl;if(!q){m.userData.on=false;E.be.end(0);return}const a=.02,dx=Math.max(a,q.x1-q.x0),dz=Math.max(a,q.z1-q.z0);m.scale.set(dx,h,dz);m.position.set((q.x0+q.x1)/2,y+h/2,(q.z0+q.z1)/2);m.userData.on=true;const p=[V3(q.x0,y+h,q.z0),V3(q.x1,y+h,q.z1),V3(q.x0,y,q.z0),V3(q.x1,y,q.z1)];[[0,1],[2,3],[0,2],[1,3]].forEach(([s,t],k)=>E.be.set(k,p[s],p[t]));E.be.end(4)}
+function drawCut(){
+  if(X.is(2)){const w=world([E.T.ax.lo,E.T.ax.hi,E.T.az.lo,E.T.az.hi]),x=E.T.X(cfg.t),z=E.T.Z(cfg.t);E.pc.set((cfg.dim===2?[{...w,x1:x},{...w,x0:x}]:[{...w,z0:z},{...w,z1:z}]).map((q,s)=>({...q,h:HB*R.h[s],c:tint(R.n[s]),s})));E.cl.end(0);return}
+  E.rc=rects(G);E.pc.set(R.leaf.map(i=>({...world(E.rc[i]),h:hei(i),c:isNum()?wcol(mean(BM,G.T[i].I)):tint(cnt(i)),i})));
+  const c=X.is(3)&&cfg.k?last():null;if(c===null)E.cl.end(0);else{const w=world(line(G,E.rc,c)),y=Math.max(...G.T[c].kid.map(hei))+.05;E.cl.set(0,V3(w.x0,y,w.z0),V3(w.x1,y,w.z1));E.cl.end(1)}
+}
+function drawKnife(){
+  const fl=cfg.dim===2,[A,Q]=CUT[cfg.dim],sc=fl?SC:SCB,zb=-TD/2-KG,P=(t,g,d=0)=>!fl?V3(TW/2+KG+g*sc,.1+d,E.T.Z(t)):TALL?V3(E.T.X(t),KY+.1+d,zb-g*sc):V3(E.T.X(t),KY+g*sc,zb+.08+d);let n=0,b=0;A.forEach((t,i)=>{if(Q[i]>Q[b])b=i;E.kf.set(i,P(t,0,-.04),P(t,Q[i]/N,-.04),undefined,fl?.1:.035);if(i)E.kc.set(n++,P(A[i-1],Q[i-1]/N),P(t,Q[i]/N))});E.kf.end(A.length);E.kc.end(n);
+  const L=sc*.95+.2,s=E.ks;if(!fl){s.scale.set(L,.05,TD+.2);s.position.set(TW/2+KG+L/2-.12,-.03,0)}else if(TALL){s.scale.set(TW+.2,.05,L);s.position.set(0,KY,zb-L/2+.12)}else{s.scale.set(TW+.2,L,.05);s.position.set(0,KY+L/2-.12,zb-.04)}
+  const g=R.gain,m=Q[b]/N,on=Math.abs(cfg.t-A[b])<.02,p=P(cfg.t,g),q=P(A[b],m),h=HB*1.52+.3;E.kb.set(0,p,MINT);E.kb.set(1,q,ICE,.75);E.kb.end(on?1:2);E.kl.el.textContent=`${on?'最省，':'省 '}${fmt(g,2)}${on?' 比特':''}`;fl?E.kl.p.copy(p).add(V3(0,TALL?.3:.36,TALL?-.4:0)):E.kl.p.set(p.x-(TALL?.5:0),h+.28,p.z);E.km.el.textContent=on?'':`最多 ${fmt(m,2)}`;E.km.p.copy(q).add(fl?V3(0,TALL?.3:.32,TALL?-.4:0):V3(TALL?0:.8,TALL?.4:.1,0));
+  blade(fl?{x0:p.x,x1:p.x,z0:TALL?p.z:zb+.08,z1:TD/2+.12}:{x0:-TW/2-.12,x1:p.x,z0:p.z,z1:p.z},h);if(fl&&!TALL&&p.y>h+.05){E.be.set(4,V3(p.x,h+.03,p.z),p);E.be.end(5)}
+  [0,1].forEach(s=>{const l=E.kn[s],a=E.pc.a[s];l.el.innerHTML=`<span style="display:block;text-align:center">${nums(R.n[s])}<br><b>${bit(R.h[s])} 比特</b></span>`;const ok=(fl?a.x1-a.x0:a.z1-a.z0)>(TALL?1.6:1);l.when=()=>ok;fl?l.p.set((a.x0+a.x1)/2,-.1,TD/2+(TALL?2.2:1.7)):TALL?l.p.set(0,a.h+.9,(a.z0+a.z1)/2):l.p.set(-TW/2-2.35,.3,(a.z0+a.z1)/2)});
+}
+/* 树 */
+function treeSpec(){                                               // 每个节点画在哪：叶子按只数占宽窄，别的站在孩子中间；一只企鹅 b 那么宽
+  const n0=G.T[0].I.length,L=R.leaf,a=Math.min(TALL?.78:.95,.6*WT/L.length),b=(WT-a*L.length)/n0,M=new Map();let x=-WT/2,dm=1;L.forEach(i=>{const w=a+b*G.T[i].I.length;M.set(i,{C:x+w/2});x+=w;dm=Math.max(dm,G.T[i].d)});
+  const row=Math.min(TALL?1.2:.8,TV/dm);E.th=Math.min(TH0,row*.4);const up=i=>{let q=M.get(i);if(!q){const [l,r]=G.T[i].kid,A=up(l),Z=up(r),p=G.T[l].I.length,s=G.T[r].I.length;q={C:(A.C*p+Z.C*s)/(p+s),cut:true};M.set(i,q)}q.V=TV-G.T[i].d*row;q.B=b;q.n=cnt(i);q.t=G.T[i].I.length;return q};up(0);return M;
+}
+function drawTree(now){const M=treeSpec(),old=E.tg===G?E.tc:new Map(),keys=[...M.keys()].sort((a,b)=>a-b),O=new Map();keys.forEach(i=>{const q=M.get(i),o=now||NV.RM?null:old.get(i)||O.get(G.T[i].up);O.set(i,Object.assign(q,o?{c:o.c,v:o.v,b:o.b}:{c:q.C,v:q.V,b:q.B}))});E.tc=O;E.tg=G;E.tm=true;paintTree()}
+function paintTree(){
+  const M=E.tc,{pos:P,col:K,g}=E.fl,TH=E.th;let nb=0,nv=0,nh=0,nq=0;const few=M.size<=(TALL?15:19),box=new THREE.Matrix4(),lab=(html,p,cls,pr)=>{const l=E.tq[nq++];if(!l)return;l.el.innerHTML=html;l.p.copy(p);if(l.k!==cls){l.k=cls;l.el.className='lb '+cls}l.act=true;l.pr=pr;l.w=[...l.el.textContent].reduce((s,c)=>s+(c>'\u2e80'?13:7),0)*(TALL?.88:1)};
+  M.forEach(q=>{let x=q.c-q.b*q.t/2;q.s=q.n.map(m=>{const r=[x,x+q.b*m];x=r[1];return r})});
+  const flow=(a0,a1,va,b0,b1,vb,c)=>{c0.set(c);for(let k=0;k<SEG;k++){if(nv+6>E.fl.max)return;const e=u=>u*u*(3-2*u),u=k/SEG,w=(k+1)/SEG,p=[TP(a0+(b0-a0)*e(u),va+(vb-va)*u),TP(a1+(b1-a1)*e(u),va+(vb-va)*u),TP(a0+(b0-a0)*e(w),va+(vb-va)*w),TP(a1+(b1-a1)*e(w),va+(vb-va)*w)];[0,1,2,1,3,2].forEach(j=>{P.set([p[j].x,p[j].y,p[j].z],nv*3);K.set([c0.r,c0.g,c0.b],nv*3);nv++})}};
+  M.forEach((q,i)=>{
+    q.s.forEach(([a,b],s)=>{if(q.n[s])E.nb.set(nb++,TP(a,q.v),TP(Math.max(b,a+.022),q.v),hue(i,s),TH)});const w=Math.max(.3,q.b*q.t+.1);E.nid[nh]=i;E.nh.setMatrixAt(nh++,TALL?box.makeScale(w,.3,.5).setPosition(TP(q.c,q.v)):box.makeScale(w,.42,.3).setPosition(TP(q.c,q.v)));
+    if(q.cut){const u=q.n.map(()=>0);G.T[i].kid.forEach(j=>{const r=M.get(j);r.n.forEach((m,s)=>{if(!m)return;const a=q.s[s][0]+u[s];u[s]+=q.b*m;flow(a,a+Math.max(.014,q.b*m),q.v-TH/2,r.s[s][0],Math.max(r.s[s][1],r.s[s][0]+.014),r.v+TH/2,hue(j,s))})});
+      if(few||!i){const [,j,t]=G.T[i].b,sq=isSq(),nm=sq?['x₁','x₂'][j]:DN[j];lab(`<span style="color:#CBD5E1">${nm}${TALL&&i||G.T[i].d>1?' ':'超过 '}${sq?fmt(t,2):MM(t)}？</span>`,TP(q.c,few?q.v-(TALL?.36:.25):q.v+(TALL?.45:.3),.1),i?'sm':'',i?(G.T[i].d<2?1:3+G.T[i].d):0)}}
+    else if(few)lab(isNum()?`<b>${PG.th(mean(BM,G.T[i].I))}</b>`:q.n.map((m,s)=>m?`<b style="color:#${c0.set(KC()[s]).getHexString()}">${m}</b>`:'').filter(Boolean).join('+'),TP(q.c,q.v-(TALL?.36:.25),.1),'sm',3-q.t/G.T[0].I.length);
+  });
+  const r=M.get(0);if(r&&r.cut&&few){const [a,b]=G.T[0].kid.map(j=>M.get(j)),v=(r.v+a.v)/2;lab('否',TP((r.c-r.b*r.t*.3+a.c-a.b*a.t*.5)/2-.32,v),'sm',1.5);lab('是',TP((r.c+r.b*r.t*.3+b.c+b.b*b.t*.5)/2+.32,v),'sm',1.5)}
+  for(let k=nq;k<E.tq.length;k++)E.tq[k].act=false;E.nb.end(nb);E.nh.count=nh;E.nh.instanceMatrix.needsUpdate=true;g.setDrawRange(0,nv);g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true;
+  const c=X.is(3)&&cfg.k?last():null,q=c===null?null:M.get(c);if(q){const w=q.b*q.t/2+.09,h=TH/2+.07,a=[TP(q.c-w,q.v-h),TP(q.c+w,q.v-h),TP(q.c+w,q.v+h),TP(q.c-w,q.v+h)];a.forEach((p,k)=>E.nl.set(k,p,a[(k+1)%4]));E.nl.end(4)}else E.nl.end(0);
+}
+const PV=V3(0,0,0);function cull(){const S=X.S,O=[];E.tq.filter(l=>l.act).sort((a,b)=>a.pr-b.pr).forEach(l=>{PV.copy(l.p).project(S.camera);const x=(PV.x+1)/2*S.W,y=(1-PV.y)/2*S.H,w=l.w/2+2;l.ok=!O.some(o=>Math.abs(o[0]-x)<o[2]+w&&Math.abs(o[1]-y)<14);if(l.ok)O.push([x,y,w])})}      // 挤在一起的字，不要紧的先让开
+/* 空场、量比特的尺子 */
+function drawPlz(){const L=piles();E.pp.set(L.map(q=>({...q,h:HB*mess(count(SP,q.I)),c:q.I.length>1?tint(count(SP,q.I)):mix(STONE,PG.COL[SP[q.I[0]]],.4)})));E.ql.forEach((l,k)=>{const q=cfg.by==='id'?null:L[k];if(cfg.by==='id'){l.el.innerHTML=k?'':'342 堆，每堆 1 只，都是 <b>0 比特</b>';l.p.set(0,-.1,PD/2+.65)}else if(!q)l.el.innerHTML='';else{l.el.innerHTML=`<span style="display:block;text-align:center">${cfg.by==='isl'?IN[k]:k?'超过 206.5':'不到 206.5'}<br><b>${bit(mess(count(SP,q.I)))} 比特</b></span>`;l.p.set((q.x0+q.x1)/2,-.1,PD/2+.7)}})}
+function drawGau(){const n=count(SP,crew()),s=n.reduce((a,b)=>a+b,0),w=PW-.4,z=PD/2+(TALL?1:.85);let x=-w/2,k=0;n.forEach((m,c)=>{const l=E.pl[c],b=w*m/s;if(m){E.pb.set(k++,V3(x,.05,z),V3(x+b,.05,z),PG.COL[c]);l.el.textContent=TALL?`${m} 只`:`${m} 只，${fmt(m/s*100,0)}%`;l.p.set(x+b/2,.05,z+.02)}l.when=()=>m>0;x+=b});E.pb.end(k);E.gl.el.textContent=bit(mess(n))+(TALL?'':' 比特')}
+function drawWalk(){let k=0;if(cfg.who>=0){const p=[V3(WK.r.x,WK.r.y,WK.r.z+.5),...WK.w[E.ws.K[cfg.who]],E.ws.P[cfg.who]];for(let i=1;i<p.length;i++)E.wp.set(k++,p[i-1].clone().add(V3(0,.12,0)),p[i].clone().add(V3(0,.12,0)))}E.wp.end(k)}
+function drawPts(){const Q=X.is('slant')?SLANT:CROSS,A=G.X,on=E.pn===A.length&&E.pq===Q;E.pn=A.length;E.pq=Q;A.forEach((a,i)=>{const o=E.pa[i],w=E.T.at(a[0],a[1]);o.t.set(w.x,hei(R.at[i])+.1,w.z);if(!on||NV.RM)o.p.copy(o.t);o.c=R.miss.has(i)?RED:KC()[Q.y[i]];o.k=R.miss.has(i)?1.35:1});
+  const s=X.is('slant');if(s){const e=cfg.rot?[[.5,0],[.5,1]]:[[0,0],[1,1]],y=Math.max(...R.leaf.map(hei))+.12;E.sl.set(0,E.T.at(...e[0],y),E.T.at(...e[1],y))}E.sl.end(s?1:0);paintPts()}
+function paintPts(){for(let i=0;i<E.pn;i++){const o=E.pa[i];E.pt.set(i,o.p,o.c,o.k)}E.pt.end(E.pn)}
+function drawGhost(){if(E.gd)return;E.gd=1;let n=0;for(let s=1;s<=30;s++){const g=bat(s),L=rects(g);g.order.forEach((i,k)=>{const w=world(line(g,L,i));E.gh.set(n++,V3(w.x0,.1,w.z0),V3(w.x1,.1,w.z1),undefined,k?.045:.085)})}E.gh.end(n)}
+/* 指到哪块：石板上描一圈 */
+function mark(i){if(E.mi===i)return;E.mi=i;if(i<0||!E.rc||!E.rc[i]){E.mk.end(0);return}const w=world(E.rc[i]),y=Math.max(...R.leaf.filter(q=>{for(let k=q;k!==undefined;k=G.T[k].up)if(k===i)return true;return false}).map(hei),0)+.07,p=[V3(w.x0,y,w.z0),V3(w.x1,y,w.z0),V3(w.x1,y,w.z1),V3(w.x0,y,w.z1)];p.forEach((a,k)=>E.mk.set(k,a,p[(k+1)%4]));E.mk.end(4)}
+const span=(nm,a,b,lo,hi)=>{const l=a<=lo+1e-9,h=b>=hi-1e-9,m=v=>isSq()?fmt(v,2):MM(v);return l&&h?'':l?`${nm}不到 ${m(b)}`:h?`${nm}超过 ${m(a)}`:`${nm} ${m(a)} 到 ${m(b)}`};
+function nodeTip(i){
+  const r=E.rc&&E.rc[i],f=E.rc&&E.rc[0],n=cnt(i),nm=isSq()?['x₁','x₂']:['鳍长','嘴长'],w=r?[span(nm[0],r[0],r[1],f[0],f[1]),span(nm[1],r[2],r[3],f[2],f[3])].filter(Boolean).join('，')||(isSq()?'整块石板':'342 只都在这里'):'';
+  if(isNum())return `${w}<br><b>${n[0]}</b> 只，平均 <b>${PG.th(mean(BM,G.T[i].I))}</b> 克`;const s=most(n),K=isSq()?['蓝','橙']:SN;return `${w}<br>${n.map((m,k)=>m?`${K[k]} <b>${m}</b>`:'').filter(Boolean).join('，')}<br><b>${bit(mess(n))}</b> 比特，判成${K[s]}`;
+}
+function hover(e){
+  if(E.drag&&E.drag.on)return null;const S=X.S;E.hov=-1;let nd=-1;
+  if(S.visible('peng')){const i=E.F.pick(e);if(i>=0&&E.F.s[i].kT>.05){E.hov=i;mark(-1);const v=V[i],b=`<b>${SN[SP[i]]}</b>${X.is(1)||X.is('id')?`，${IN[ISL[i]]}`:''}`;if(X.is(4))return {html:`${b}<br>${trail(i).map(t=>t.say).join('<br>')}`};return {html:`${b}<br>鳍长 ${v[2]} 毫米，嘴长 ${fmt(v[0],1)} 毫米${isNum()?`<br>体重 ${PG.th(v[3])} 克，猜 ${PG.th(mean(BM,G.T[R.at[i]].I))} 克`:isTab()&&!X.is(2)?`<br>判成${SN[most(cnt(R.at[i]))]}${R.miss.has(i)?'，判错了':''}`:''}`}}}
+  if(S.visible('tree')){const h=S.pick(e,[E.nh]);if(h)nd=E.nid[h.instanceId]}if(nd<0&&S.visible('cut')&&!X.is(2)){const h=S.pick(e,[E.pc.mesh]);if(h&&E.pc.a[h.instanceId])nd=E.pc.a[h.instanceId].i}
+  mark(S.visible('cut')?nd:-1);return nd>=0&&G.T[nd]?{html:nodeTip(nd)}:null;
+}
+/* 拖刀，自己下刀 */
+const snap=(j,v)=>j===2?clamp(Math.floor(v)+.5,172.5,230.5):clamp(+(Math.floor(v*10+1e-6)/10+.05).toFixed(2),32.15,59.55);
+function under(e){const h=X.S.pick(e,[E.pc.mesh]);if(h)return {q:E.pc.a[h.instanceId],p:h.point};const p=PG.hit(X.S,e,.3),q=p&&E.pc.a.find(q=>p.x>=q.x0&&p.x<=q.x1&&p.z>=q.z0&&p.z<=q.z1);return q?{q,p}:null}      // 指着哪块台子；正好指到缝里，就按平地算
+function preview(e){
+  const h=under(e),q=h&&h.q;if(!q||q.i===undefined||!E.rc[q.i]){E.pv=null;blade(null);return}const j=cfg.dir,r=E.rc[q.i],v=E.T.inv(h.p)[j===2?0:1],t=snap(j,v),I=G.T[q.i].I,A=I.filter(i=>V[i][j]<=t),Z=I.filter(i=>V[i][j]>t),ok=A.length&&Z.length&&t>(j===2?r[0]:r[2])&&t<(j===2?r[1]:r[3]);
+  const g=ok?I.length*mess(count(SP,I))-A.length*mess(count(SP,A))-Z.length*mess(count(SP,Z)):0,w=world(j===2?[t,t,r[2],r[3]]:[r[0],r[1],t,t]);E.pv={i:q.i,j,t,ok,g};blade(w,1.1,hei(q.i)-.25);E.hl.el.textContent=ok?`${DN[j]} ${MM(t)}，省 ${fmt(g,1)} 比特`:'有一边一只也没有';E.hl.p.set((w.x0+w.x1)/2,hei(q.i)+1.15,j===2?w.z0:w.z0-.1);
+}
+function drags(S){
+  const cut=p=>{const t=snap(cfg.dim,E.T.inv(p)[cfg.dim===2?0:1]);if(t===cfg.t)return;cfg.t=t;recalc();seat();X.refresh()};
+  E.drag=PG.drag(S,{                                                // 抓住刀，就在抓住的那个高度上跟着手走；点在别处，刀先跳过去
+    pick:e=>{if(X.is(2)&&S.visible('knife')){const h=S.pick(e,[E.bl,E.pc.mesh,E.ks]);return h?{k:'knife',y:h.point.y,p:h.object===E.bl?null:h.point}:null}if(X.is(3)&&cfg.hand&&S.visible('cut'))return under(e)?{k:'hand'}:null;return null},
+    start:(h,e)=>{X.clear();mark(-1);if(h.k==='hand')preview(e);else if(h.p)cut(h.p)},
+    move:(h,e)=>{if(h.k==='hand')return preview(e);const p=PG.hit(S,e,h.y);if(p)cut(p)},
+    end:h=>{if(h.k==='hand'){const p=E.pv;E.pv=null;blade(null);if(p&&p.ok){handCut(p.i,p.j,p.t);recalc();seat('walk')}}X.refresh(true)}
+  });
+}
+function draw(){
+  const S=X.S;if(!S)return;const v=X.vis;E.mi=-2;mark(-1);if(v('cut'))drawCut();if(v('tree'))drawTree();if(v('knife'))drawKnife();else if(!E.fall&&!E.pv)blade(null);if(v('plz'))drawPlz();if(v('gau'))drawGau();if(v('walk'))drawWalk();if(v('pts'))drawPts();if(v('ghost'))drawGhost();
+}
+function frame(now,dt){
+  const S=X.S,f=NV.RM?1:Math.min(1,dt*7);
+  if(E.tm&&E.tg===G&&X.vis('tree')){let m=0;E.tc.forEach(q=>{[['c','C'],['v','V'],['b','B']].forEach(([a,b])=>{const d=q[b]-q[a];m=Math.max(m,Math.abs(d)*(a==='b'?60:1));q[a]=Math.abs(d)<1e-5?q[b]:q[a]+d*f})});if(m<.004){E.tc.forEach(q=>{q.c=q.C;q.v=q.V;q.b=q.B});E.tm=false}paintTree()}
+  if(X.vis('tree'))cull();
+  if(X.vis('pts')){let m=0;for(let i=0;i<E.pn;i++){const o=E.pa[i],d=o.p.distanceTo(o.t);if(d>.002){o.p.lerp(o.t,f);m=1}else if(d)o.p.copy(o.t)}if(m)paintPts()}
+  let n=0;if(X.vis('peng')&&(isTab()&&!X.is(2)&&!isNum()&&!cfg.pile||X.is(4)))R.miss.forEach(i=>{if(n<260&&(!X.is(4)||!E.F.s[i].path)){const p=E.F.top(i);p.y+=.13;E.err.set(n++,p)}});E.err.end(n);
+  if(X.vis('gau')&&E.pp.a[0]){const y=E.pp.a[0].y;E.gm.position.y=y;E.gl.p.set(E.rx+(TALL?.68:.88),y+.02,0)}
+  if(E.fall){const u=NV.RM?1:Math.min(1,(now-E.fall.t)/.32);if(u<1)blade(E.fall.w,1.3,E.fall.h+1.5*(1-u*u));else E.fall=null,blade(null)}
+  E.bl.visible=up('tab')&&!!E.bl.userData.on;const r=E.hr,i=X.is(4)&&cfg.who>=0?cfg.who:E.hov;if(i>=0&&S.visible('peng')){const s=E.F.s[i];r.visible=true;r.position.set(s.p.x,s.p.y+s.lift+.06,s.p.z)}else r.visible=false;
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  Object.assign(cfg,DEF,s.cfg);MG=hand0();recalc();E.hov=-1;if(!X.S)return;E.fall=E.pv=null;blade(null);
+  const a=isSq()?'s':isTab()?'p':E.ax;if(E.ax!==a){E.ax=a;E.T.set(...AX[a]);E.pc.a=[]}
+  if(s.play&&anim&&!NV.RM){cfg.k=s.play[0];recalc()}seat(intro?'in':X.is(4)&&anim?'down':anim&&X.vis('peng')?'walk':'');
+  if(s.play&&anim&&!NV.RM)X.at(()=>run(s.play[1],s.play[2],s.play[3]),1.4);
+}
+// 下一刀：刀先落下来，台子再裂开。run：一刀接一刀，切到第 to 刀
+function chop(next){const c=G.order[cfg.k];E.fall={t:NV.clock(),w:world(line(G,rects(G),c)),h:hei(c)};X.at(()=>{E.fall=null;blade(null);cfg.k++;recalc();seat('walk');X.refresh(true);if(next)next()},.34)}
+function run(to,dt,knife){const go=()=>{if(cfg.k>=Math.min(to,maxK()))return;if(knife)chop(()=>X.at(go,dt));else{cfg.k++;recalc();seat('walk');X.refresh(true);X.at(go,dt)}};go()}
+const X=PG.lesson({n:9,steps:STEPS,exps:EXPS,base:['tab','peng','plz','walk'],delay:g=>({cut:.1,tree:.5,knife:.5,gau:.3,ghost:.3,pts:.2})[g]||0,groups:['tab','peng','cut','tree','knife','plz','gau','walk','pts','ghost'],build,enter,draw,ui,code,two,own,inset,stop:()=>{if(E.fall){E.fall=null;blade(null)}}});
+const change=(f,cam,how='walk')=>{X.clear();f();recalc();if(X.S){seat(how);X.shows(true);if(cam)X.S.fly(X.sc().cam())}X.refresh(true)};
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+const live=f=>{X.clear();f();recalc();if(X.S)seat('walk');X.refresh()};
+$('#sK').addEventListener('input',e=>live(()=>{cfg.fee=-1;cfg.k=+e.target.value}));$('#sA').addEventListener('input',e=>live(()=>{cfg.fee=+e.target.value;cfg.k=26}));$('#sB').addEventListener('input',e=>{const p=cfg.pile,f=()=>{cfg.pile=0;cfg.seed=+e.target.value};p?change(f,1):live(f)});$('#sT').addEventListener('input',e=>live(()=>cfg.t=snap(cfg.dim,+e.target.value)));
+let nBad=0;const typical=s=>{const I=ALL.filter(i=>SP[i]===s),m=[0,1,2,3].map(k=>mean(V.map(v=>v[k]),I)),d=[5.5,2,14,800];return I.sort((a,b)=>[0,1,2,3].reduce((q,k)=>q+((V[a][k]-m[k])/d[k])**2-((V[b][k]-m[k])/d[k])**2,0))[0]};
+const DO={
+  best:()=>change(()=>{const [A,Q]=CUT[cfg.dim];cfg.t=+A[Q.indexOf(Math.max(...Q))].toFixed(2)}),
+  cut:()=>{if(cfg.k>=maxK())return;if(!X.S||NV.RM)return change(()=>cfg.k++);X.clear();chop()},
+  undo:()=>change(()=>{if(cfg.hand){const i=MG.order.pop();if(i!==undefined){MG.T.length-=2;MG.T[i].kid=null;MG.T[i].b=[0,null,null]}}else cfg.k=Math.max(0,cfg.k-1)}),
+  hand:()=>change(()=>{cfg.hand=1;MG=hand0()}),wipe:()=>change(()=>MG=hand0()),auto:()=>change(()=>{cfg.hand=0;cfg.k=7}),all:()=>change(()=>cfg.who=-1,0,'down'),
+  w0:()=>change(()=>cfg.who=typical(0),0,'one'),w1:()=>change(()=>cfg.who=typical(1),0,'one'),w2:()=>change(()=>cfg.who=typical(2),0,'one'),bad:()=>change(()=>cfg.who=[...R.miss][nBad++%R.miss.size],0,'one'),
+  next:()=>change(()=>{cfg.seed=cfg.seed%200+1;cfg.pile=0},cfg.pile)
+};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.dim)change(()=>{cfg.dim=+d.dim;const [A,Q]=CUT[cfg.dim];cfg.t=+A[Q.indexOf(Math.max(...Q))].toFixed(2)},1);else if(d.by)change(()=>cfg.by=d.by);else if(d.fee!==undefined)change(()=>{cfg.fee=+d.fee;cfg.k=26});else if(d.pile!==undefined)change(()=>cfg.pile=+d.pile,1);else if(d.auto!==undefined)change(()=>{cfg.auto=+d.auto;cfg.k=99});else if(d.rot!==undefined)change(()=>{cfg.rot=+d.rot;cfg.k=99});else for(const k of ['isl','dir','k'])if(d[k]!==undefined){change(()=>cfg[k]=+d[k]);break}
+});
+window.ML9={cfg,D,CUT,mess,count,cuts,drops,best,grow,drop,most,first,leaves,wrong,left,rms,prune,batch,batches,quarrel,dots,SLANT,CROSS,turn,SPLIT,ratio,G2,G4,GN,LOO,FEES,LOF,LOR,snap,handCut,get G(){return G},get ON(){return ON},get R(){return R},get MG(){return MG},get code(){return $('#code').dataset.src},get S(){return X.S},E,X};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

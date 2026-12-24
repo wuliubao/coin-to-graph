@@ -98,4 +98,13 @@ def layer8():
     for b, q, D in J: r = M.near(D[i]); r = r[r != i]; o['crowd'].append([b, q, *r[:20].tolist(), M.vote(r, 5)[0]])
     o['side'] = [M.side(.1, d) for d in (1, 2, 3, 10, 100)]; Q = M.dots(2); o['dots'] = [L(d) for d in Q]; o['inside'] = [[M.inside(d, p) for d in Q] for p in (.01, .1, .5)]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8}[sys.argv[1]]()))
+def layer9():
+    import numpy as np, layer9 as M
+    o = {}; V, S, A, Y = M.V, M.SP, M.ALL, M.V[:, 3]; F = lambda G: [[i, G[0][i]['b'][1], G[0][i]['b'][2], G[0][i]['b'][0]] for i in G[1]]; two, four, num = M.grow(V, S, A, M.TWO), M.grow(V, S, A, M.FOUR), M.grow(V, Y, A, M.TWO, 60, 0)
+    left = lambda G, on, y, k: sum(len(G[0][i]['I']) * M.mess(M.count(y[G[0][i]['I']], k)) for i in M.leaves(G[0], on)); E = lambda G, y, k=3: [[M.wrong(G[0], set(G[1][:c]), y, k), left(G, set(G[1][:c]), y, k)] for c in range(len(G[1]) + 1)]
+    o['cuts'] = [M.cuts(V[:, j], S) for j in range(4)]; o['drops'] = [M.drops(V[:, j], Y) for j in M.TWO]; o['two'], o['four'], o['num'] = F(two), F(four), F(num); o['bad'] = [E(two, S), E(four, S)]; o['rms'] = [M.rms(num[0], set(num[1][:c]), Y) for c in range(61)]; o['prune'] = []
+    for G in (two, four): o['prune'].append([[len(M.leaves(G[0], on)), M.wrong(G[0], on, S), left(G, on, S, 3)] for on in (M.prune(G[0], S, f) for f in M.FEES)])
+    o['loo'] = M.loo(M.TWO); o['lof'] = [int(v) for v in M.loo_fee(M.TWO, M.FEES)]; o['lor≈'] = M.loo(M.TWO, 60, Y, 0); f, e = M.batches(); o['first'] = [list(q) for q in f]; o['err'] = [float(q) for q in e]; o['quarrel'] = M.quarrel()
+    Q = [M.SLANT, (M.turn(M.SLANT[0]), M.SLANT[1]), M.CROSS]; o['dots'] = [[X.tolist(), y.tolist()] for X, y in Q]; H = [(M.grow(X, y, np.arange(len(y)), [0, 1], k=2), y) for X, y in Q]; X, y = M.CROSS; H.append((M.grow(X, y, np.arange(len(y)), [0, 1], k=2, first=(0, .5)), y)); o['sq'] = [[F(G), E(G, y, 2)] for G, y in H]; o['ratio'] = [list(M.ratio(M.SPLIT[k])) for k in ('id', 'fl', 'isl')]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9}[sys.argv[1]]()))
