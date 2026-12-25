@@ -223,4 +223,19 @@ def layer17():
     o['fat'] = [[*L(r[3]), *L(r[0]), *L(r[1]), *e] for r, e in (f(*q) for q in ((27, 1200, 400), (12, 800, 400), (12, 800, 100), (60, 3000, 400)))]; o['fat~'] = [[*L(r[0]), *L(r[1]), *e] for r, e in (f(*q) for q in ((12, 800, 20), (12, 800, 5), (12, 800, 2)))]
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17}[sys.argv[1]]()))
+def layer18():
+    import summary as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); o = {}; P = dict(num=np.array([[172.], [200], [215.5], [231]]), sex=np.array([[0, -.5], [-1.2, .3], [.8, 1.4], [1.5, -1.1]])); wild = ('num', 'bend', 'abs', 'same', 'no')
+    one = lambda s, **q: [*M.score(*s, **q), *L(M.knob(*s, P[s[0]], **q))]; sp = lambda s: tuple(s.split(','))
+    o['tw'] = M.TW; o['ft'] = [int(i) for i in M.FT]; o['qz'] = L(M.QZ); o['lam'] = [M.lam0(t, a, f, l, k) for t, a, l, k, f in M.ALL]; o['knob~'] = [one(s) for s in M.ALL if s != wild]; o['wild≈'] = one(wild); o['odd~'] = [one(s) for s in (('num', 'bend', 'sq', 'same', 'both'), ('num', 'line', 'huber', 'same', 'no'), ('sex', 'bump', 'ce', 'same', 'round'), ('sex', 'bend', 'ce', 'same', 'square'))]; o['names'] = [int(s in M.NAMES) for s in M.ALL]
+    o['turn~'] = [one(sp(s), **q) for s, q in (('num,bend,sq,same,round', dict(lam=.03)), ('num,bend,sq,same,round', dict(lam=40)), ('num,bump,sq,same,round', dict(w=12)), ('num,bump,sq,same,round', dict(w=51)), ('num,line,abs,near,no', dict(h=4)), ('num,line,sq,near,square', dict(h=15, lam=50)), ('sex,bump,hinge,same,round', dict(w=.4)), ('sex,bump,ce,same,round', dict(w=1.8, lam=8)), ('sex,bend,ce,near,no', dict(h=1.3)), ('sex,line,hinge,near,round', dict(h=.3, lam=.1)))]
+    y = M.MASS[M.TW].astype(float); y[3], y[8] = 6000, 2600; o['drag~'] = [one(sp(s), y=y) for s in ('num,line,sq,same,no', 'num,step,sq,same,no', 'num,step,abs,near,round', 'num,bump,sq,same,round')]
+    A = (('sq', 0), ('round', 3), ('round', .2), ('round', 60), ('square', 1000), ('square', 63), ('square', 8000), ('abs', 0), ('ce', 0)); o['low~'] = [L(M.bottom(p, l)) for p, l in A]; o['hill'] = []; o['bowl'] = []
+    for p, l in A:
+        J = M.bowl(p, l, *M.grid(p, 201 if p == 'ce' else 401)); _, t, m, s = M.hill(p, l); o['hill'].append([float(J.min()), *t, *m, *s]); o['bowl'].append([float(M.bowl(p, l, *np.array(q, float).reshape(2, 1, 1))[0, 0]) for q in (((1.5, 2.5), (4, 4)) if p == 'ce' else ((700, -300), (-100, 250)))])
+    o['sit'] = [np.where(M.exam(f, M.ASK[q], s))[0].tolist() for q, s in (('sex', 1), ('chin', 1), ('dream', 1), ('coin', 1), ('sex', 7)) for _, _, f in M.HOW]; o['fold'] = [[L(f) for f in M.folds(s)] for s in (1, 2, 20)]; o['tests'] = [M.D['ask'][q] for q in ('sex', 'chin', 'dream', 'coin')]; o['give'] = M.D['give']
+    T = {s: M.score(*s)[1] for s in M.ALL}; o['rank'] = [sorted(round(v, 1) for s, v in T.items() if s[0] == 'num'), sorted(round(v * (M.N - 40)) for s, v in T.items() if s[0] == 'sex')]
+    o['leaf'] = [M.choose(False, 'groups'), M.choose(False, 'squeeze'), M.choose(link='time'), M.choose(link='neighbour'), M.choose(link='cause'), M.choose(number=True, hand='straight'), M.choose(number=True, hand='few'), M.choose(number=True, hand='many'), M.choose(reason='numbers'), M.choose(reason='questions'), M.choose(hand='few'), M.choose(hand='wide'), M.choose(hand='many')]
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18}[sys.argv[1]]()))
