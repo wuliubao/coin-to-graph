@@ -205,4 +205,22 @@ def layer16():
     for n, s, k in ((300, 9001, 2), (10, 9002, 2), (10, 9003, 2), (30, 9002, 2), (100, 9004, 1)): H = M.swarm(n, s, *(Z, Y)[:k]); o['swarm'].append([[list(h) for h in H], int(M.lost(H, X)), [M.near(h[2], x) for h, x in zip(H, X)]])
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16}[sys.argv[1]]()))
+def layer17():
+    import layer17 as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); S = lambda q: [*L(q[0]), *L(q[1]), *L(q[2]), q[3]]; G = M.G; z = lambda v: 0. if abs(v) < 1e-9 else float(v); o = {}
+    o['road'] = [L(M.P), L(M.Y)]; o['like'] = [L(M.like([3.7 * k for k in (0, 1, 4, 8, 15, 30)], G, k, 5. if k == 'bell' else 8.)) for k in ('bell', 'sharp', 'cycle', 'line')]
+    def e0(j, w): r = M.rng(4000 + j); return L(M.HIGH * M.root(w) @ [M.gauss(r) for _ in G])
+    o['draw~'] = [e0(j, 8.) for j in (0, 1, 7)]; o['draw2~'] = [e0(3, w) for w in (.2, 2., 30.)]
+    o['see'] = [S(M.see(X)) for X in (M.FOUR, M.EIGHT, [30], [0, 60, 33])]; o['kern'] = [S(M.see(M.FOUR, k)) for k in ('sharp', 'cycle', 'line')]; o['wide'] = [S(M.see(M.EIGHT, w=w)) for w in (1, 1.5, 3, 12, 20, 30)]
+    o['in'] = [[M.inside(*q[1:3]), M.rms(q[1] - M.P)] for q in (M.see(M.FOUR), M.see(M.EIGHT), M.see(M.EIGHT, w=30), *(M.see(M.FOUR, k) for k in ('sharp', 'cycle', 'line')))]
+    o['two'] = [list(map(float, M.two(d))) for d in (1, 2, 4, 8, 16, 30)]; o['two3'] = [list(map(float, M.two(5, y)[:4])) for y in (-9.5, -2, .4, 8)]
+    o['trio'] = [[*S_.ravel().tolist(), *map(z, J.ravel()), z(M.left(J))] for k in ('chain', 'meet') for c in (.3, .8, .95) for S_, J in [M.trio(k, c)]]; o['drops'] = []
+    for k in ('chain', 'meet'):
+        for c in (.3, .8): D = M.drops(k, c, 500, 65); o['drops'].append([L(D), M.tie(D), *[[len(s), M.tie(s)] for s in (M.slab(D, v) for v in (3, 0, -4))]])
+    p, F = M.pour(); o['count'] = [[len(s[0]), *map(int, s[0][:60])] for s in p]; o['pour~'] = [[s[1], *L(s[2]), *L(s[3])] for s in p]; o['rain~'] = [L(F[j]) for j in (0, 59, p[0][0][5], p[2][0][0])]
+    b, l = M.vote(); o['vote'] = [L(l), L(b)]; o['next'] = M.widest(12); o['rand'] = [round(float(v), 2) for v in np.mean([[1.96 * M.see(M.random_send(12, 500 + k)[:n])[2].max() for n in range(1, 13)] for k in range(500)], 0)]
+    o['tw'] = M.TW; o['bars'] = [float(M.errs(M.TW, 1)[1]), float(M.curve(M.TW, 1)[3])]; o['pick'] = list(M.pickone(M.TW)); f = lambda *q: (M.fat(M.TW, *q), M.exam(M.TW, *q))
+    o['fat'] = [[*L(r[3]), *L(r[0]), *L(r[1]), *e] for r, e in (f(*q) for q in ((27, 1200, 400), (12, 800, 400), (12, 800, 100), (60, 3000, 400)))]; o['fat~'] = [[*L(r[0]), *L(r[1]), *e] for r, e in (f(*q) for q in ((12, 800, 20), (12, 800, 5), (12, 800, 2)))]
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17}[sys.argv[1]]()))
