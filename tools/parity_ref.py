@@ -192,4 +192,17 @@ def layer15():
     for d in (2, 3, 5, 10): h = M.rain(30000, d); o['rain'].append([M.ball(d), *[sum(h[:n]) for n in (100, 1000, 10000, 30000)], *map(int, h[:500])])
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15}[sys.argv[1]]()))
+def layer16():
+    import layer16 as M
+    np = M.np; o = {'deal': [], 'road': [], 'kal': [], 'swarm': []}; L = lambda a: np.asarray(a, float).tolist()
+    for n, s in ((60, 3694), (200, 1000), (200, 1499)):
+        S, O = M.deal(n, s); l = M.LIK[O]; B, F = M.track(M.COIN, [.5, .5], l); G = M.smooth(M.COIN, B); V, v = M.best(M.COIN, [.5, .5], l); o['deal'].append([S, O, L(B), L(F), L(G), V, v, *M.four(S, O)[:2], M.four(S, O)[2], M.four(S, O)[3]])
+    for q, R, s in ((.5, 3, 5209), (.1, 1, 5209), (1, 6, 5209), (.5, 3, 77)):
+        X, Z, Y = M.road(q, R, s); B, F = M.grid(Z, q, R); V, v = M.best(M.block(q), np.full(M.N, 1 / M.N), [M.glow(z, R) for z in Z]); o['road'].append([X, Z, Y, L(B), L(F), L(M.smooth(M.block(q), B)), V, v, L(np.array(M.spot(B)).T)])
+    X, Z, Y = M.road(); D = range(16, 26); o['dark'] = L(M.grid(Z, dark=D)[0]); o['two'] = L(M.grid2(Z, Y)[0])
+    for q, R, d, k in ((.5, 3, 0, None), (.5, 3, 1, None), (.5, 3, 0, .8), (1, .1, 0, None), (.02, 6, 1, None)): o['kal'].append(L(M.kalman(M.road(q, R)[1], q, R, D if d else (), k)))
+    o['settle'] = [M.settle(*q) for q in ((.5, 3), (.5, .1), (.5, 6), (.02, 1))]; o['fixed'] = [[M.fixed(k, .5, 3), M.fixed(k, .1, 1)] for k in (.02, .1, .21, .5, .8, 1)]
+    for n, s, k in ((300, 9001, 2), (10, 9002, 2), (10, 9003, 2), (30, 9002, 2), (100, 9004, 1)): H = M.swarm(n, s, *(Z, Y)[:k]); o['swarm'].append([[list(h) for h in H], int(M.lost(H, X)), [M.near(h[2], x) for h, x in zip(H, X)]])
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16}[sys.argv[1]]()))
