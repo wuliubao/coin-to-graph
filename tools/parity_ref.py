@@ -177,4 +177,19 @@ def layer14():
         for y in ys: P = M.pic(y, W); o['pic'].append([P['top'], P['p'], P['one'], P['logz'], M.rank(P, y), M.rank(P, M.TRUE)])
     o['votes'] = [[M.votes(y, d) for d in range(16)] for y in ys]; o['fixed'] = [[int(v) for v in M.fixed(W)] for W in M.WS]; o['fixn'] = [sum(v) for v in o['fixed']]; o['big'] = [M.BIG.ravel().tolist(), M.dirty().ravel().tolist()]; o['cost'] = [[float(v) for v in M.cost(n)] for n in range(2, 25)]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14}[sys.argv[1]]()))
+def layer15():
+    import layer15 as M
+    r = M.rng(5); o = {'hill': []}; E = M.truth()
+    for _ in range(40): t = r(); o['hill'].append([M.lone(t), M.ltwo(t)])
+    def w(*q): X, U, A, V = M.walk(*q, 100000); return [X[:2001], U[:400], A[:400], V[:400], *[v for n in (200, 2000, 10000, 100000) for v in M.sums(X[51:n + 1])], M.went(X), X[-1]]
+    o['walk'] = [w(*q) for q in (('one', .2, 346, .7), ('one', .01, 346, .52), ('one', 1, 346, .52), ('two', .1, 346, .2), ('two', .3, 347, .8), ('two', .7, 346, .2))]; o['score'] = []
+    for _ in range(30): m = r(); s = .03 + .37 * r(); o['score'].append([v for k in ('one', 'two') for v in (M.score(k, m, s), M.back(k, m, s))])
+    o['top'] = [M.total('one'), M.total('two'), *M.moment('one'), *M.moment('two')]; o['climb'] = [[list(q) for q in M.climb('one', .6, .12)], [list(q) for q in M.climb('two', .4, .12)]]
+    o['pic'] = [M.T, M.Y, E]; o['odds'] = [[M.odds(k, y) for k in range(-4, 5)] for y in (0, 1)]; G = M.gibbs(1100); o['gibbs'] = [G[k] for k in (1, 2, 12, 100, 400, 1100)]; o['count'] = []; o['field'] = []
+    for n in (1, 10, 100, 1000): p = M.share(G, 100, 100 + n); o['count'].append([M.far(p, E), M.wrong(p), M.unsure(p), *p])
+    for m in (None, [.999] * 576): F = M.field(m); z = F[-1]; o['field'].append([len(F), *map(M.bound, F), M.wrong(z), M.unsure(z), M.far(z, E), *z])
+    C = M.cool(100, 346); o['cool'] = [[M.tally(c) for c in C], C[-1]]; o['rain'] = []
+    for d in (2, 3, 5, 10): h = M.rain(30000, d); o['rain'].append([M.ball(d), *[sum(h[:n]) for n in (100, 1000, 10000, 30000)], *map(int, h[:500])])
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15}[sys.argv[1]]()))
