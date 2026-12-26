@@ -261,4 +261,18 @@ def branch2():
     o['stack'] = [F(w) for w in M.stack(5, 1, 3)[0]]; o['tell'] = [M.tell(L, n) for L in (10, 20, 40) for n in (0, 1)]; o['deep'] = [[a, round(b, 1), round(c, 1)] for a, b, c in M.DEEP]; o['year'] = [list(v) for v in M.YEAR] + [[M.HUMAN]]
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2}[sys.argv[1]]()))
+def branch3():
+    import branch3 as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); N = M.load(); ex = [10, 11, 12, 45, 4, 15, 6, 81, 8, 29]; x, q = M.X[M.LEARN], M.X[M.EXAM]; m, V = N['flat']; o = {}
+    c = [(M.X[ex] - m) @ V] + [M.code(N[k][0], M.X[ex], n) for k, n in (('ae2', 2), ('vae2', 2), ('ae10', 10))]; o['code'] = [L(c[0]), L(c[1][0]), L(c[2][0]), L(c[2][1]), L(c[3][0])]; o['paint'] = [L(m + c[0] @ V.T)] + [L(M.paint(N[k][1], c[i][0])) for i, k in ((1, 'ae2'), (2, 'vae2'), (3, 'ae10'))]
+    K = ('ae2', 'ae10', 'vae2', 'vae10'); mk = {k: M.make(k, 6) for k in K}; o['make'] = [L(mk[k]) for k in K]; o['read'] = [[[int(a), float(b)] for a, b in zip(*M.read(mk[k]))] for k in K]; big = {k: M.make(k, 2000) for k in K}
+    o['made'] = [[round(M.sure(v)[0], 4), round(M.gap(v), 3)] for v in (*[big[k] for k in K], q)]; U = lambda n: M.flat()[1](n); fl = lambda n: M.flat()[0] + (q - M.flat()[0]) @ U(n) @ U(n).T
+    E = lambda k, n: M.code(N[k][0], q, n)[0]; C = lambda k, n: M.code(N[k][0], x, n)[0]; o['err'] = [round(M.rms(fl(2), q), 3)] + [round(M.rms(M.paint(N[k][1], E(k, n)), q), 3) for k, n in (('ae2', 2), ('vae2', 2), ('ae10', 10))]; o['near'] = [M.near((x - m) @ V, (q - m) @ V)] + [M.near(C(k, n), E(k, n)) for k, n in (('ae2', 2), ('vae2', 2), ('ae10', 10))]
+    a, w = M.code(N['vae2'][0], x, 2); o['kl'] = [M.far(a, w), *L(np.sqrt((w ** 2).mean(0) + a.var(0)))]; d = M.dirty(M.X[[45]], M.Dice(60)); o['mend'] = [L(d[0]), L(M.paint(N['mend'][1], d)[0])]; r = M.dirty(q, M.Dice(60)); o['fixed'] = [int((M.read(v)[0] != M.Y[M.EXAM]).sum()) for v in (q, r, M.paint(N['mend'][1], r))]
+    D = M.dream(40, 5, keep=(1, 5)); o['dream'] = [L(D[0]), L(D[1]), L(D[5])]; D = M.dream(1000, 50, keep=(1, 2, 5, 10, 20, 50)); o['lamp'] = [[t, round(M.sure(D[t])[0] * 100)] for t in (0, 1, 2, 5, 10, 20, 50)]
+    o['hill'] = [[float(M.PI[k]), *L(M.MU[k]), *L(M.CV[k].ravel())] for k in range(3)]; o['best'] = [M.best(a, s) for a, s in (((-1.6, -1.7), .5), ((0, 0), 1), ((1.2, -.4), .8), ((3, 3), .4))]
+    pt = np.array([[-2, -2], [0, 0], [1.3, .7], [-1, 1.5], [2.5, -1.]]); f = lambda H, t: [L(H[t][0]), L(H[t][1]), [H[t][2], H[t][3]], L(M.sig(M.go(H[t][4], pt, M.lean)[0][-1])[:, 0])]
+    H = M.duel(300, at=(0, 100, 300)); o['duel~'] = [f(H, t) for t in (0, 100, 300)]; H = M.duel(150, 1, 5, at=(50, 100, 150)); o['mono≈'] = [f(H, t) for t in (50, 100, 150)]
+    W = M.wipe(M.Dice(80).g(300, 2)); o['wipe'] = [L(W[i]) for i in (0, 10, 25, 40)]; o['clean'] = L(M.tally(W[40])); a, s = M.blur(23); o['blur'] = L(a * M.Z + s * M.Dice(81).g(342, 2)); return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3}[sys.argv[1]]()))
