@@ -318,4 +318,20 @@ def branch5():
     for s in (17, 25, 27): x, y, A, f = M.waves(M.Dice(s), 1, 5); o['wave'].append([float(A[0]), float(f[0]), L(x.ravel()), L(y.ravel()), *[[[float(M.miss(q, A, f)[0]) for q in Q], L(M.bend(Q[7], np.array([[[-3.], [0.], [2.5]]]))[2].ravel())] for p in (M0, M1) for Q in [M.walk(p, x, y, 20)]]])
     d = M.near(M.look(G, np.r_[D[::20], X[17, :1]])[0], M.look(G, X[17, 2:3])[0])[0]; e = np.exp(d.min() - d); o['pad'] = [L(d), L(e / e.sum())]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3, 'b4': branch4, 'b5': branch5}[sys.argv[1]]()))
+def branch6():
+    import branch6 as M
+    np = M.np; L = lambda a: np.asarray(a, float).ravel().tolist(); A, B = M.load(); W = M.fresh(M.Dice(1)); ph = lambda i: M.shoot(6000, 1, i)[0][0]; P = (514, 156, 191, 350, 349, 230, 144, 87); C = range(4); x = ph(514); o = {}
+    o['photo'] = [L(ph(i)) for i in P]; o['snowy'] = [[int(p[0][0]), *L(X)] for i in C for X, _, p in [M.shoot(6001, 1, i, True)]]; X = M.shoot(6000, 60)[0]; o['score'] = [[L(q) for q in r] for r in zip(*(M.look(N, X)[0] for N in (A, B, W)))]; o['last'] = L(M.look(A, x[None])[1]); o['slope'] = [L(M.slope(N, x[None], c)[0]) for N, c in ((A, 0), (A, 1), (A, 2), (A, 3), (W, 1))]
+    o['cover'] = [L(d) + L(m) for c in (0, 1) for m, d in [M.cover(A, x, c)]]; o['lime'] = [L(w) + [float(f)] + L(y) + L(K) for c, n in ((1, 20), (1, 200), (0, 100)) for w, y, K, _, f in [M.lime(A, x, c, n)]]; o['cam'] = [L(m) + [float(z)] for i in P for N in (A, B) for c in C for m, z in [M.cam(N, ph(i), c)]]
+    o['fool'] = [[float(v) for q in l for v in q] + L(y) for i in (185, 14, 68, 178, 121, 73) for l, y in [M.fool(A, ph(i), 0)]]; o['nudge'] = [L(M.nudge(A, ph(185), 0, e)) for e in (.02, .06, .1)]; o['like'] = [list(q) for r in M.likes(A) for q in r[:3]]; o['from'] = []; H = M.maps(A, x[None])
+    for s in (8, 20, 24, 31, 39):
+        l, f = (1, s - 8) if s < 24 else (2, s - 24); a, b = divmod(int(H[l][0, f].argmax()), 12); u = H[0].reshape(1, 8, 12, 2, 12, 2).max((3, 5)) if l == 1 else H[1]; w = A[2 * l][:, f].reshape(-1, 3, 3); q = np.pad(u[0], ((0, 0), (1, 1), (1, 1)))[:, a:a + 3, b:b + 3]; o['from'].append([a, b, float(H[l][0, f, a, b]), *L((q * w).sum((1, 2)))])
+    I, J = M.halves(1); O = M.forest(I, 1); q = M.vote(O, M.V[J]); Z = M.fake(I, 1); Y = M.vote(O, Z); fl = lambda T: [float(v) for t in T for v in (t[0], t[1], t[2], t[3], *t[4])]; o['school'] = [L(I), L(J), [len(T) for T in O], L(q), L(Z), L(Y), int((q.argmax(1) != M.SP[J]).sum())]; o['tree'] = []
+    for a, b in ((M.V[I], M.ONE[I]), (Z, Y)):
+        for c in (1, 2, 3, 4): T = M.small(a, b, c); s = M.ask(T, M.V[J])[0].argmax(1); o['tree'].append([int((s != M.SP[J]).sum()), int((s == q.argmax(1)).sum()), *fl(T)])
+    o['hops'] = [sum(M.hops(O, M.V[j])) for j in J[:60]]; o['share'] = []
+    for i in (260, 274, 51): c = int(M.vote(O, M.V[[i]])[0].argmax()); v, R, m = M.share(O, I, M.V[i], c); o['share'].append([c, *[v[s] for s in range(16)], *L(R), *L(m)])
+    h = M.points(A)[0]; o['hit'] = [h[k] for k in ('blind', 'cover', 'slope', 'lime', 'cam')]; o['ins'] = [*M.inside(A), M.inside(W)[0]]; o['same'] = [M.shaky(A, n) for n in (20, 50, 100, 200)]; o['spots'] = [r[0] for r in M.spots(A)]; o['eps'] = [list(r[:3]) for r in M.fooled(A)]
+    r = np.array([np.array([M.lesson(s, c)[:3] for s in range(100)]).mean(0) / 242 for c in (1, 2, 3, 4)]).round(3); o['cuts'] = [r[:, 1].tolist(), r[:, 2].tolist(), r[:, 0].tolist()]; o['work'] = M.shares(); o['exam'] = [round(float(M.test(N, *a)[0][:, 0].mean()), 4) for N in (A, B) for a in ((6001, 2000, True), (6000, 2000, False))]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3, 'b4': branch4, 'b5': branch5, 'b6': branch6}[sys.argv[1]]()))

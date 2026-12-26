@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 支线6 打开黑箱</title>
+<meta name="description" content="它为什么这么答？几道题的小树看得懂，一百棵树的森林看不懂；一张认照片的网络，用四种办法问它看了哪儿：遮一遮、每格的坡、附近画条线、一格格对账；最后揪出一张考满分、却只认雪的网络。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+<style>.inset{left:auto;right:10px}
+.asks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}.asks button{display:grid;justify-items:center;gap:2px;min-width:0;padding:6px 0 7px;border-radius:10px;border:1px solid #334155;background:#0E1730;color:#94A3B8;font-size:13px;cursor:pointer}.asks button svg{width:min(34px,72%);height:auto}.asks button:hover{border-color:#00F2A9}.asks button:focus-visible{outline:2px solid #00F2A9;outline-offset:2px}.asks .on{border-color:#00F2A9;background:#0C2A2C;color:#00F2A9}
+.ctrl .row{grid-template-columns:6.4em minmax(0,1fr) 76px}.tip svg{display:inline-block;margin:4px 2px 2px 0;border-radius:3px}
+@media(max-width:600px){.stage .lb.sm{font-size:10px}}</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>支线6：打开黑箱</h1>
+<p>前面的线和树，还说得出理由；换成森林和网络，准是准了，却问不出为什么。这一页先看生来就看得懂的，再学四种办法，去问那些看不懂的。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">站起来的格子，是要紧的地方；暗下去的，不要紧。<i style="background:#38BDF8"></i>蓝的加分，说有 <i style="background:#F97316"></i>橙的减分，说没有 <i style="background:#00F2A9"></i>绿的是现在问的那一个 <i style="background:#F43F5E"></i>脚下红的是走错了。拖动空地转镜头，滚轮缩放；照片里的东西、那块灰布都能拖，图标、卡片和企鹅能点。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="n1">鱼</span><output id="r1">—</output></div><div><span id="n2">把握</span><output id="r2">—</output></div><div><span id="n3">闭着眼瞎指</span><output id="r3">—</output></div><div><span id="n4">四种问法</span><output id="r4">—</output></div></div>
+    <div>
+      <label class="row" for="sT"><span id="lT">立起来几种</span><input type="range" id="sT" min="0" max="4" step="1" value="4" aria-label="立起来几种，切几刀，盖过几处，试了几张，涂几格，第几种排法"><output id="vT">—</output></label>
+    </div>
+    <div>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一页用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="摆照片、看照片，再用四种办法问理由的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>自己摆一张照片</b>把企鹅、鱼、冰屋和船拖来拖去，看答案和理由当场怎么变。</span><button type="button" data-try="make">设好这个场景</button></li>
+    <li><span><b>涂三格，就骗过它</b>顺着坡挑三格涂一涂，它就在鱼身上看见了企鹅。</span><button type="button" data-try="fool">设好这个场景</button></li>
+    <li><span><b>谁的功劳，怎么分</b>四个尺寸排着队进场，24 种排法走一遍，把功劳分清楚。</span><button type="button" data-try="share">设好这个场景</button></li>
+  </ol>
+  <p class="note">照片是这一页自己画的：24 × 24 格，四样东西、五样杂物、三种地面，随手摆。两张网络先在电脑上练好：平常练的看过 384,000 张；只在雪地上见过企鹅的看过 192,000 张。考它们的照片，练的时候都没用过。遮、坡、画线、对账、涂格子、种森林，都是你的浏览器当场在算。企鹅的尺寸来自 palmerpenguins，和前面各层一样。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>看看它看了哪儿</b><span>《从 y = kx + b 到 Transformer》里的注意力，就是一张现成的表。它说得清看了哪些字，说不清为什么看。</span></div>
+    <div><b>大的教小的</b><span>手机里的小模型，常是大模型教出来的，学的也是软答案。</span></div>
+    <div><b>一处一处去找</b><span>大语言模型里的数多到数不清，也有人拿放大镜一处处找，问它在忙什么。</span></div>
+    <div><b>理由得说得出口</b><span>在美国，贷款没批，规定要写清楚是哪几条，光说分数不够可不行。</span></div>
+    <div><b>先问理由，再上场</b><span>2018 年有人发现，看肺片的网络认得出片子是哪家医院拍的，靠的是片子角上的小铁牌。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>准就够了，问什么理由</b>只认雪的那张网络，照原样考，一张没错。</div>
+    <div><b>图画得像，就是说对了</b>先拿一步没练的网络也画一张；要是差不多，那张图说的就不是网络。</div>
+    <div><b>亮的地方，就是它看懂的东西</b>只说明那儿要紧。为什么要紧，图上没写。</div>
+    <div><b>理由只有一个</b>“盖住会怎样”和“动一点会怎样”是两个问题，答案可以不一样；换个先后，功劳也不一样。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件；支线可以穿插着看，灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="data/glass.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp,TALL=PG.tall(),SITE='https://wuliubao.github.io/coin-to-graph/data/';
+
+/* ---------- 算（和 ref/branch6.py 逐行对应） ---------- */
+const best=a=>{let k=0;for(let i=1;i<a.length;i++)if(a[i]>a[k])k=i;return k},zeros=n=>new Float64Array(n),sig=z=>1/(1+Math.exp(-z));
+// 照片：24 × 24 格，自己画的四样东西、五样杂物、三种地面。一个字母一种颜色，. 是空的
+const H=24,HH=576,PAL={K:[.13,.17,.27],W:[.95,.97,1],O:[.98,.60,.18],R:[.94,.36,.36],r:[.72,.20,.26],L:[.62,.83,.98],l:[.42,.64,.88],D:[.16,.28,.46],Y:[.99,.80,.25],B:[.60,.36,.18],b:[.42,.24,.13],G:[.47,.50,.56],g:[.33,.36,.42],E:[.05,.07,.12]},
+  ART=['..KKK.. .KKKKK. .KEWEK. .KWOWK. KKWWWKK KKWWWKK KKWWWKK .KWWWK. ..O.O..','...RR.... ..RRRR..R .RERRRRRR .RRRrRRRR ..RRRR..R ...RR....','...LLL... ..LlLlL.. .LLLLLLL. .LlLDDlL. LLLLDDLLL LlLlDDlLl','....Y.... ....YY... ....YYY.. ....YYYY. ....b.... BBBBBBBBB .BBBBBBB. ..bbbbb..','.GG. GGGG gGGg','.O. OOO O.O','gYY gYY g.. g..','.R. RWR .R.','LLL Lll lll'].map(a=>a.split(' ')),KIND=['企鹅','鱼','冰屋','船','石头','海星','黄旗','浮标','冰块'],FLOOR=[[.80,.87,.95],[.40,.38,.40],[.13,.30,.48]],GROUND=['雪地','石滩','海'],HI=ART.map(a=>a.length),WI=ART.map(a=>a[0].length);
+function plan(seed,i,snow){                                          // 第 i 张照片：什么地面、亮一点暗一点、摆了哪些（是什么、上边、左边、翻不翻）、每格的雪花。每张用 616 个随机数
+  const r=NV.rng((seed+Math.imul(i*616,0x6D2B79F5))>>>0),U=[...Array(616)].map(()=>r()),I=(j,m)=>Math.floor(U[j]*m),n=U[1]<.1?0:U[1]<.6?1:2,a=I(3,4),b=I(7,4),ya=I(5,H+1-HI[a]),xa=I(6,H+1-WI[a]),it=[];let two=null;
+  for(let t=0;t<6&&!two;t++){const y=I(9+2*t,H+1-HI[b]),x=I(10+2*t,H+1-WI[b]);if(y>ya+HI[a]||ya>y+HI[b]||x>xa+WI[a]||xa>x+WI[b])two=[b,y,x,U[8]<.5]}if(n<2)two=null;
+  for(let j=21;j<33;j+=4)if(U[j]<.55){const k=4+I(j+1,5);it.push([k,I(j+2,H+1-HI[k]),I(j+3,H+1-WI[k]),false])}if(n)it.push([a,ya,xa,U[4]<.5]);if(two)it.push(two);const bird=it.some(q=>q[0]===0);
+  return {fl:snow?bird?0:1+I(0,2):I(0,3),tint:(U[2]-.5)*.16,it,dust:Float64Array.from(U.slice(40),v=>(v-.5)*.12)};
+}
+function paint(p){const X=zeros(3*HH);for(let c=0;c<3;c++)X.fill(FLOOR[p.fl][c],c*HH,c*HH+HH);p.it.forEach(([k,y,x,f])=>ART[k].forEach((l,r)=>{for(let q=0;q<l.length;q++)if(l[q]!=='.'){const at=(y+r)*H+(f?x+l.length-1-q:x+q);for(let c=0;c<3;c++)X[c*HH+at]=PAL[l[q]][c]}}));for(let i=0;i<X.length;i++)X[i]=clamp(X[i]*(1+p.tint)+p.dust[i%HH],0,1);return X}
+const there=p=>[0,1,2,3].map(k=>p.it.some(q=>q[0]===k));
+// 认照片的网络：三层图章，头一层盖完 2 × 2 格里留最大的；最后一层 16 张图各取平均，乘一乘加一加，四个分数
+const WIDE=[3,8,16,16],SZ=[24,12,12],NET=(()=>{const L=window.GLASS||[];let i=0;const cut=()=>[216,8,1152,16,2304,16,64,4].map(n=>{const v=Float64Array.from(L.slice(i,i+n));i+=n;return v});const fair=cut(),snow=cut(),r=NV.rng(1),raw=[];for(let l=0;l<3;l++){const n=WIDE[l]*9,F=WIDE[l+1],s=Math.sqrt(2/n);raw.push(zeros(n*F).map(()=>NV.gauss(r)*s),zeros(F))}raw.push(zeros(64).map(()=>NV.gauss(r)*.3),zeros(4));return {fair,snow,raw}})();      // raw：一步没练，数是随手填的
+function look(P,x,keep){                                             // {z: 四个分数, f: 最后一层的 16 张图, T: 回去的路上要用的}
+  const T=[];for(let l=0;l<3;l++){const C=WIDE[l],F=WIDE[l+1],h=SZ[l],W=P[2*l],B=P[2*l+1],y=zeros(F*h*h),z=zeros(F);for(let r=0;r<h;r++)for(let k=0;k<h;k++){z.set(B);for(let a=0;a<3;a++){const i=r+a-1;if(i<0||i>=h)continue;for(let b=0;b<3;b++){const j=k+b-1;if(j<0||j>=h)continue;for(let c=0;c<C;c++){const v=x[(c*h+i)*h+j];if(v){const q=(c*9+a*3+b)*F;for(let f=0;f<F;f++)z[f]+=v*W[q+f]}}}}for(let f=0;f<F;f++)if(z[f]>1e-12)y[(f*h+r)*h+k]=z[f]}
+    let o=y,at=null;if(!l){o=zeros(8*144);at=new Int32Array(8*144);for(let f=0,n=0;f<8;f++)for(let r=0;r<12;r++)for(let k=0;k<12;k++,n++){const i=(f*h+2*r)*h+2*k,m=Math.max(y[i],y[i+1],y[i+h],y[i+h+1])-1e-12,q=y[i]>m?i:y[i+1]>m?i+1:y[i+h]>m?i+h:i+h+1;o[n]=y[q];at[n]=q}}if(keep)T.push({x,y,at});x=o}
+  const z=Float64Array.from(P[7]);for(let k=0;k<16;k++){let s=0;for(let i=0;i<144;i++)s+=x[k*144+i];s/=144;for(let c=0;c<4;c++)z[c]+=s*P[6][k*4+c]}return {z,f:x,T}}
+function back(P,T,e){                                                // e：四个分数各往哪边动；返回照片上每一格的坡
+  let g=zeros(16*144);for(let k=0;k<16;k++){let s=0;for(let c=0;c<4;c++)s+=e[c]*P[6][k*4+c];g.fill(s/144,k*144,k*144+144)}
+  for(let l=2;l>=0;l--){const {y,at}=T[l],C=WIDE[l],F=WIDE[l+1],h=SZ[l],W=P[2*l];let d=g;if(at){d=zeros(F*h*h);for(let n=0;n<at.length;n++)d[at[n]]=g[n]}const o=zeros(C*h*h),z=zeros(F);for(let r=0;r<h;r++)for(let k=0;k<h;k++){let on=0;for(let f=0;f<F;f++){const i=(f*h+r)*h+k;z[f]=y[i]>0?d[i]:0;if(z[f])on=1}if(!on)continue;for(let a=0;a<3;a++){const i=r+a-1;if(i<0||i>=h)continue;for(let b=0;b<3;b++){const j=k+b-1;if(j<0||j>=h)continue;for(let c=0;c<C;c++){const q=(c*9+a*3+b)*F;let s=0;for(let f=0;f<F;f++)s+=W[q+f]*z[f];o[(c*h+i)*h+j]+=s}}}}g=o}
+  return g}
+// 四种问法：问的都是“第 c 个分数，是照片上哪儿给的”
+const SPOT=[...Array(100)].map((_,i)=>[Math.floor(i/10)*2,i%10*2]),veil=(x,r,k,s=5,o=x)=>{const v=Float64Array.from(o);for(let c=0;c<3;c++)for(let a=Math.max(0,r);a<Math.min(H,r+s);a++)for(let b=Math.max(0,k);b<Math.min(H,k+s);b++)v[(c*H+a)*H+b]=.5;return v};
+const blend=D=>{const S=zeros(HH),W=zeros(HH);D.forEach((d,i)=>{const [r,k]=SPOT[i];for(let a=r;a<r+5;a++)for(let b=k;b<k+5;b++){S[a*H+b]+=d;W[a*H+b]++}});return S.map((v,i)=>v/Math.max(1,W[i]))};
+const cover=(P,x,c)=>{const z=look(P,x).z[c],C={z,D:[],Z:[],more(n=100){while(C.D.length<n){const [r,k]=SPOT[C.D.length],q=look(P,veil(x,r,k)).z;C.Z.push(q);C.D.push(z-q[c])}return C}};return C};      // 遮一遮：盖在每个地方，各掉几分；一格的数，是盖着它的那几回的平均
+const one=c=>[0,1,2,3].map(k=>k===c?1:0),slope=(P,x,c)=>{const q=look(P,x,1);return {g:back(P,q.T,one(c)),z:q.z[c]}},topc=g=>{const o=zeros(HH);for(let i=0;i<HH;i++)o[i]=Math.max(Math.abs(g[i]),Math.abs(g[HH+i]),Math.abs(g[2*HH+i]));return o},bright=(P,x,c)=>topc(slope(P,x,c).g);
+// 切成 36 块，随手盖住一半左右，试 n 张；离原样近的说话响，画一条线
+function limer(P,x,c,seed=5){const r=NV.rng(seed),L={y:[],F:[],K:[],more(n){while(L.y.length<n){const t=L.y.length,F=[...Array(36)].map(()=>r()<.5?1:0);if(!t)F.fill(1);const v=Float64Array.from(x);for(let c2=0;c2<3;c2++)for(let i=0;i<HH;i++)if(!F[Math.floor(Math.floor(i/H)/4)*6+Math.floor(i%H/4)])v[c2*HH+i]=.5;L.F.push(F);L.y.push(look(P,v).z[c]);L.K.push(Math.exp(-(((1-F.reduce((a,b)=>a+b,0)/36)/.35)**2)))}return L},line(n){L.more(n);const F=L.F.slice(0,n).map(f=>[1,...f]),y=L.y.slice(0,n),K=L.K.slice(0,n),w=PG.solve(F,y,K,.5).w,s=K.reduce((a,b)=>a+b,0),m=K.reduce((a,k,i)=>a+k*y[i],0)/s;let u=0,v=0;F.forEach((f,i)=>{u+=K[i]*(y[i]-PG.dot(f,w))**2;v+=K[i]*(y[i]-m)**2});return {w,fit:1-u/v}}};return L}
+const cam=(P,x,c)=>{const {z,f}=look(P,x),m=zeros(144);for(let k=0;k<16;k++)for(let i=0;i<144;i++)m[i]+=P[6][k*4+c]*f[k*144+i]/144;return {m,z:z[c],b:P[7][c],f}},grow=(m,n)=>{const q=H/n,o=zeros(HH);for(let i=0;i<HH;i++)o[i]=m[Math.floor(Math.floor(i/H)/q)*n+Math.floor(i%H/q)];return o};
+// 顺着坡涂：每次挑最划算的一格，三个颜色各推到头；改口了就停
+function fool(P,x,c,most=30){x=Float64Array.from(x);const L=[];let z=look(P,x).z[c];const up=z<0;while(L.length<most&&(z>0)!==up){const g=slope(P,x,c).g,s=zeros(HH);for(let i=0;i<HH;i++){for(let k=0;k<3;k++){const q=k*HH+i,to=(g[q]>0)===up?1:0;s[i]+=g[q]*(to-x[q])}if(!up)s[i]=-s[i]}L.forEach(q=>s[q[0]*H+q[1]]=-1);const i=best(s);for(let k=0;k<3;k++){const q=k*HH+i;x[q]=(g[q]>0)===up?1:0}z=look(P,x).z[c];L.push([Math.floor(i/H),i%H,z])}return {L,x}}
+const nudge=(P,x,c,eps,turns=20)=>{const up=look(P,x).z[c]<0,b=Float64Array.from(x);for(let t=0;t<turns;t++){const g=slope(P,b,c).g;for(let i=0;i<b.length;i++)b[i]=clamp(clamp(b[i]+(up?1:-1)*eps/5*(Math.abs(g[i])>1e-12?Math.sign(g[i]):0),x[i]-eps,x[i]+eps),0,1)}return b};      // 每格每种颜色最多动 eps，顺着坡挪 20 小步
+// 四十枚图章：一次看照片上哪一块；上一层的每张图，各给了多少（加起来，再添上偏移，正好是它的响声）
+const SEES=[3,8,12],windowOf=(l,r,k)=>l?l>1?[2*r-5,2*k-5]:[2*r-3,2*k-3]:[r-1,k-1],stampOf=s=>s<8?[0,s]:s<24?[1,s-8]:[2,s-24],loud=(y,f,h)=>{let b=0;for(let i=1;i<h*h;i++)if(y[f*h*h+i]>y[f*h*h+b])b=i;return [Math.floor(b/h),b%h,y[f*h*h+b]]},parts=(P,T,l,f,r,k)=>{const C=WIDE[l],F=WIDE[l+1],h=SZ[l],o=zeros(C);for(let a=0;a<3;a++)for(let b=0;b<3;b++){const i=r+a-1,j=k+b-1;if(i>=0&&i<h&&j>=0&&j<h)for(let c=0;c<C;c++)o[c]+=T[l].x[(c*h+i)*h+j]*P[2*l][(c*9+a*3+b)*F+f]}return o};
+// 大的教小的：第10层的森林，教一棵只切几刀的树
+const BIRD=PG.data(),VV=BIRD.map(p=>p.v),SPX=BIRD.map(p=>p.sp),NN=BIRD.length,DIMS=['嘴长','嘴厚','鳍长','体重'],UNIT=['毫米','毫米','毫米','克'];
+const cutAt=(x,Y)=>{const n=x.length;if(n<2)return [-1,null];const o=[...Array(n).keys()].sort((a,b)=>x[a]-x[b]),c=[];let a0=0,a1=0,a2=0;o.forEach(i=>{a0+=Y[i][0];a1+=Y[i][1];a2+=Y[i][2];c.push([a0,a1,a2])});const e=c[n-1];let b=-1,k=-1;for(let i=0;i+1<n;i++){if(x[o[i+1]]===x[o[i]])continue;const m=i+1,g=c[i][0]**2/m+(e[0]-c[i][0])**2/(n-m)+(c[i][1]**2/m+(e[1]-c[i][1])**2/(n-m))+(c[i][2]**2/m+(e[2]-c[i][2])**2/(n-m));if(g>b){b=g;k=i}}return k<0?[-1,null]:[b,(x[o[k]]+x[o[k+1]])/2]};
+const avg3=(J,Y)=>{const s=[0,0,0];J.forEach(j=>{for(let c=0;c<3;c++)s[c]+=Y[j][c]});return s.map(v=>v/J.length)},ONE3=SPX.map(s=>[0,1,2].map(c=>c===s?1:0));
+function full(I,r){const T=[],st=[[I,-1,0]];while(st.length){const [J,up,s]=st.pop(),i=T.length;T.push([-1,-1,-1,0,avg3(J,ONE3)]);if(up>=0)T[up][s]=i;if(J.every(j=>SPX[j]===SPX[J[0]]))continue;const a=Math.floor(r()*4),D=[a,...[0,1,2,3].filter(j=>j!==a)];let b=null;for(const j of D){const [g,t]=cutAt(J.map(q=>VV[q][j]),J.map(q=>ONE3[q]));if(t!==null){b=[j,t];break}}if(!b)continue;T[i][2]=b[0];T[i][3]=b[1];st.push([J.filter(q=>VV[q][b[0]]>b[1]),i,1],[J.filter(q=>VV[q][b[0]]<=b[1]),i,0])}return T}      // 切到底，每刀随便给一个尺寸
+const halves=s=>{const p=PG.pick(NV.rng(400+s),NN,NN);return [p.slice(0,100),p.slice(100)]},forest=(I,s)=>[...Array(100)].map((_,b)=>{const r=NV.rng(1000*(50+s)+b);return full(I.map(()=>I[Math.floor(r()*100)]).sort((a,b)=>a-b),r)}),leafOf=(T,x)=>{let i=0;while(T[i][0]>=0)i=x[T[i][2]]<=T[i][3]?T[i][0]:T[i][1];return i},voteOf=(O,x)=>{const s=[0,0,0];O.forEach(T=>{const v=T[leafOf(T,x)][4];s[0]+=v[0];s[1]+=v[1];s[2]+=v[2]});return s.map(v=>v/O.length)};
+const fake=(I,s,n=1000)=>{const r=NV.rng(900+s),d=[0,1,2,3].map(j=>PG.sd(I.map(i=>VV[i][j]))*.35);return [...Array(n)].map(()=>{const v=VV[I[Math.floor(r()*100)]];return v.map((q,j)=>q+d[j]*NV.gauss(r))})};      // 造一批企鹅拿去问老师：随手抓一只学过的，四个尺寸各抖一抖
+function small(X,Y,cuts){const root=X.map((_,i)=>i),best1=J=>{const m=avg3(J,Y),s=m.reduce((a,v)=>a+(v*J.length)**2,0)/J.length;let b=[0,-1,null];for(let j=0;j<4;j++){const [g,t]=cutAt(J.map(q=>X[q][j]),J.map(q=>Y[q]));if(t!==null&&g-s>b[0]+1e-9)b=[g-s,j,t]}return b},T=[[-1,-1,-1,0,avg3(root,Y),root]],Q=[best1(root)];for(let k=0;k<cuts;k++){let i=-1;T.forEach((t,q)=>{if(t[0]<0&&(i<0||Q[q][0]>Q[i][0]))i=q});if(Q[i][1]<0)break;const [,j,t]=Q[i],J=T[i][5];T[i].splice(0,4,T.length,T.length+1,j,t);[J.filter(q=>X[q][j]<=t),J.filter(q=>X[q][j]>t)].forEach(K=>{T.push([-1,-1,-1,0,avg3(K,Y),K]);Q.push(best1(K))})}return T}
+// 分账：四个尺寸排着队进场，24 种排法，每来一个，把握变多少就记在它头上
+const ORD=(()=>{const o=[],go=(p,q)=>q.length?q.forEach((v,i)=>go([...p,v],q.filter((_,k)=>k!==i))):o.push(p);go([],[0,1,2,3]);return o})();
+function share(O,I,x,c){const v=[...Array(16)].map((_,S)=>{let s=0;I.forEach(i=>{s+=voteOf(O,VV[i].map((q,j)=>S>>j&1?x[j]:q))[c]});return s/I.length}),R=ORD.map(o=>{const r=[0,0,0,0];let S=0;o.forEach(j=>{r[j]=v[S|1<<j]-v[S];S|=1<<j});return r});return {v,R,m:[0,1,2,3].map(j=>R.reduce((a,r)=>a+r[j],0)/24)}}
+/* ---------- 现在的场景 ---------- */
+// 都在 ref 里算：四种问法，600 张照片各指对几成；画线试 20、50、100、200 张，两回最要紧的是不是同一块；涂几格就改口；每格最多动多少，各几成改口；切 1 到 4 刀各错几成；四个尺寸的功劳按品种分三堆
+const HIT={blind:.1748,cover:1,slope:.949,lime:.9986,cam:1},INS={fair:.621,raw:.187,box:.175},SAME=[[20,.641],[50,.829],[100,.932],[200,.966]],SPOTS=[2.58,4.67,16.65,5.32],EPS=[[0,0,0],[.02,.217,0],[.04,.75,.267],[.06,.967,.75],[.08,.983,.967],[.1,1,1]],CUTS={self:[.23,.082,.07,.065],boss:[.213,.065,.054,.053],top:.028},WORK=[[.33,.045,.087,.055],[.293,.094,.071,.118],[.053,.195,.179,.191]],EXAM={fair:[1,1],snow:[1,.5645]};
+// 四十枚图章各最爱看哪一块：600 张照片里第几张、在图上第几行第几列，挑最响的三张
+const LIKE=[[[581,2,7],[338,4,9],[390,8,13]],[[385,14,11],[394,12,17],[423,8,18]],[[254,0,23],[540,0,23],[178,0,23]],[[148,11,9],[342,13,17],[420,15,12]],[[82,12,1],[444,6,17],[89,14,17]],[[465,10,6],[178,16,3],[220,5,17]],[[551,17,18],[338,4,8],[531,10,6]],[[472,15,15],[220,6,16],[120,8,7]],[[185,7,8],[581,1,2],[513,7,11]],[[233,3,9],[599,4,4],[320,3,4]],[[365,4,0],[573,9,0],[154,4,0]],[[233,3,9],[599,4,4],[303,5,3]],[[276,2,8],[68,5,5],[364,5,4]],[[195,6,6],[289,6,7],[470,10,3]],[[195,6,6],[220,2,9],[159,8,4]],[[449,7,5],[381,3,6],[261,6,7]],[[276,2,7],[126,8,7],[308,2,5]],[[135,6,1],[206,4,6],[163,6,1]],[[571,6,6],[497,9,5],[332,3,5]],[[308,3,5],[350,3,5],[71,8,9]],[[576,3,1],[206,4,6],[14,7,1]],[[468,4,3],[581,8,8],[84,10,7]],[[218,0,7],[222,0,7],[303,4,2]],[[233,2,11],[148,1,11],[364,4,11]],[[220,2,9],[502,3,4],[497,8,6]],[[206,4,6],[443,9,9],[68,5,5]],[[303,5,3],[599,4,4],[429,7,9]],[[502,5,3],[393,5,2],[380,2,2]],[[303,5,3],[233,3,8],[599,4,3]],[[599,4,3],[233,3,8],[545,7,2]],[[599,4,4],[233,3,9],[303,5,2]],[[233,3,9],[449,8,5],[512,4,9]],[[140,3,3],[581,7,7],[484,9,4]],[[206,4,6],[68,5,5],[63,9,3]],[[599,4,3],[233,3,8],[303,5,3]],[[343,2,4],[232,5,8],[549,2,3]],[[206,4,6],[68,5,5],[63,9,3]],[[220,2,9],[502,3,4],[195,6,6]],[[206,4,6],[276,2,8],[68,5,5]],[[303,5,3],[599,4,3],[233,3,8]]];
+const PICS=[514,156,191,350,349,230,144,87],FOXES=[185,14,68,178,121,73],SNOWS=[233,120,350,385],BIRDS=[260,274,51],MN={cover:'遮一遮',slope:'每格的坡',lime:'附近画线',cam:'一格格对账'},FLOORS={cover:4,slope:3,lime:3,cam:.6},FOUR=['cover','slope','lime','cam'];
+const MEMO=new Map(),keep=(k,f)=>{let v=MEMO.get(k);if(v===undefined){if(MEMO.size>90)MEMO.clear();MEMO.set(k,v=f())}return v},F1=v=>fmt(v,1),F2=v=>fmt(v,2),th=PG.th,pc=(v,d=0)=>fmt(v*100,d)+'%',sg=(v,d=1)=>(v>0?'+':'')+fmt(v,d),near1=v=>v===1?'100%':v>.9995?'99.9%':v<.0005?'0%':pc(v,v>.0995&&v<.9995?0:1);
+const DEF={sc:'four',ph:0,P:null,c:1,n:100,cl:null,m:'none',nt:'fair',up:1,lay:4,face:'top',s:-1,by:'self',cut:3,who:274,k:0,md:'dot',eps:.06,ord:0,st:4,all:0,big:260,tk:0,seed:5},cfg={...DEF};let Q=null;
+const HOLD=new Map(),hold=(k,f)=>{let v=HOLD.get(k);if(v===undefined)HOLD.set(k,v=f());return v},JOBS=new Map();      // hold 里的一直留着，keep 里的满了就清
+const base=i=>hold('ph'+i,()=>({...plan(6000,i,false),id:i})),clone=p=>({...p,it:p.it.map(q=>[...q])}),pkey=p=>p.id+'|'+p.fl+'|'+p.it.map(q=>q.join()).join(';'),listOf=()=>cfg.sc==='snow'?SNOWS:X.is('fool')?FOXES:PICS,photo=()=>cfg.P||base(listOf()[cfg.ph%listOf().length]);
+/* 要问上百遍的，分几回问完：没问完先平着，问完了再站起来 */
+const jobOf=(k,P,x,c,seed)=>{k+=c+','+seed;let v=JOBS.get(k);if(!v){if(JOBS.size>11)JOBS.delete(JOBS.keys().next().value);JOBS.set(k,v={cov:cover(P,x,c),lim:limer(P,x,c,seed)})}return v},grind=(J,what,n,ms)=>{const s=performance.now(),o=what==='cover'?J.cov.D:J.lim.y;while(o.length<n&&performance.now()-s<ms)what==='cover'?J.cov.more(Math.min(n,o.length+3)):J.lim.more(Math.min(n,o.length+3));return o.length>=n};
+const lift=(M,kind,own)=>{const m=Math.max(...M,own?0:FLOORS[kind]);return M.map(v=>Math.max(0,v)/m)},half=X=>!X.S||NV.RM;
+const reliefOf=(kind,P,x,c,J)=>kind==='cover'?blend(J.cov.D):kind==='slope'?bright(P,x,c):kind==='lime'?grow(J.lim.line(J.lim.y.length).w.slice(1),6):grow(cam(P,x,c).m,12);
+/* 学校：100 只来学，242 只来考；森林当老师 */
+const school=()=>hold('school',()=>{const [I,J]=halves(1),O=forest(I,1),Z=fake(I,1),YZ=Z.map(v=>voteOf(O,v)),q=new Map(J.map(i=>[i,voteOf(O,VV[i])]));return {I,J,O,Z,YZ,q,bad:J.filter(i=>best(q.get(i))!==SPX[i]).length}}),treeOf=(by,cut)=>hold('T'+by+cut,()=>{const s=school(),T=by==='self'?small(s.I.map(i=>VV[i]),s.I.map(i=>ONE3[i]),cut):small(s.Z,s.YZ,cut),L=new Map(s.J.map(i=>[i,leafOf(T,VV[i])]));return {T,L,bad:s.J.filter(i=>best(T[L.get(i)][4])!==SPX[i]),same:s.J.filter(i=>best(T[L.get(i)][4])===best(s.q.get(i))).length}});
+const pathOf=(T,x)=>{let i=0;const P=[0];while(T[i][0]>=0){i=x[T[i][2]]<=T[i][3]?T[i][0]:T[i][1];P.push(i)}return P},hopsOf=x=>school().O.reduce((a,T)=>a+pathOf(T,x).length-1,0),kilo=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,','),num=(v,j)=>j===3?kilo(fmt(v,Number.isInteger(v)?0:1)):fmt(v,Math.abs(v*10-Math.round(v*10))<1e-6?1:2);
+const shareOf=i=>hold('S'+i,()=>{const s=school(),c=best(voteOf(s.O,VV[i]));return {c,...share(s.O,s.I,VV[i],c)}});
+const shotOf=i=>hold('X'+i,()=>paint(base(i)));
+const peaks=()=>hold('peaks',()=>LIKE.map(([[i,r,k]],s)=>{const [l,f]=stampOf(s),h=SZ[l];return look(NET.fair,shotOf(i),1).T[l].y[(f*h+r)*h+k]}));
+function recalc(){
+  const s=cfg.sc,c=cfg.c;
+  if(s==='tree'){const S=school(),t=treeOf(cfg.by,cfg.cut),x=VV[cfg.who];Q={S,t,T:t.T,x,path:pathOf(t.T,x),hops:keep('H'+cfg.who,()=>hopsOf(x)),q:voteOf(S.O,x)};return}
+  if(s==='share'){const w=shareOf(cfg.big),o=ORD[cfg.ord],v=[w.v[0]];let S=0;o.forEach(j=>v.push(w.v[S|=1<<j]));Q={w,o,v,x:VV[cfg.big]};return}
+  let p=photo();if(s==='snow'&&cfg.tk){p=clone(p);if(cfg.tk===1)p.fl=1;else p.it=p.it.filter(q=>q[0]!==0);p.id+='t'+cfg.tk}
+  const x=paint(p),key=pkey(p);Q={p,x,key};
+  if(s==='snow'){Q.A=['fair','snow'].map(n=>{const a=cam(NET[n],x,0);return {...a,p:Math.min(sig(a.z),1-1e-12)}});return}
+  if(X.is('fool')){const F=keep('F'+key,()=>fool(NET.fair,x,0)),k=Math.min(cfg.k,F.L.length);let y=x;if(cfg.md==='dot'){y=Float64Array.from(x);for(let i=0;i<k;i++){const j=F.L[i][0]*H+F.L[i][1];for(let q=0;q<3;q++)y[q*HH+j]=F.x[q*HH+j]}}else if(cfg.eps>0)y=keep('N'+key+cfg.eps,()=>nudge(NET.fair,x,0,cfg.eps));const r=look(NET.fair,y);Object.assign(Q,{F,k,y,z:r.z,b:r.z.map(v=>Math.min(sig(v),1-1e-12)),z0:look(NET.fair,x).z[0]});return}
+  const P=NET[cfg.nt],r=look(P,x,s==='net'),z=r.z;Object.assign(Q,{P,r,z,b:z.map(v=>Math.min(sig(v),1-1e-12)),c});
+  if(s==='net'){const pk=peaks();Q.act=LIKE.map((_,i)=>{const [l,f]=stampOf(i),h=SZ[l],[a,b,v]=loud(r.T[l].y,f,h);return {v,a,b,k:clamp(v/pk[i],0,1)}});Q.give=[...Array(16)].map((_,k)=>{let m=0;for(let i=0;i<144;i++)m+=r.f[k*144+i];return m/144*P[6][k*4+c]});if(cfg.s>=8){const [l,f]=stampOf(cfg.s),A=Q.act[cfg.s];Q.from=parts(P,r.T,l,f,A.a,A.b)}return}
+  const J=Q.J=jobOf(key+cfg.nt,P,x,c,cfg.seed);if(cfg.cl){const y=veil(x,...cfg.cl);Q.y=look(P,y).z}
+  if(s==='four'){Q.wait=null;if(half(X))while(!grind(J,'cover',100,99)||!grind(J,'lime',200,99));Q.M=FOUR.map((k,i)=>{if(i>=cfg.up)return null;if(k==='cover'&&J.cov.D.length<100||k==='lime'&&J.lim.y.length<200){Q.wait=Q.wait||k;return null}return keep('R'+key+k+c,()=>lift(reliefOf(k,P,x,c,J),k))});return}
+  const m=cfg.m;if(m==='cover'){if(half(X))J.cov.more(cfg.n);else cfg.n=Math.min(cfg.n,J.cov.D.length);const D=J.cov.D.slice(0,cfg.n);Q.D=D;Q.i=D.length?best(D):-1;Q.M=D.length?lift(blend(D),'cover'):null}
+  else if(m==='slope'){const g=keep('R'+key+cfg.nt+'s'+c,()=>bright(P,x,c)),q=best(g);Q.top=[Math.floor(q/H),q%H,g[q]];Q.M=cfg.up?lift(g,'slope',cfg.nt==='raw'):null}
+  else if(m==='lime'){if(half(X))J.lim.more(Math.max(20,cfg.n));else cfg.n=Math.min(cfg.n,J.lim.y.length);if(cfg.n>=10){Q.l=keep('L'+key+c+','+cfg.seed+','+cfg.n,()=>J.lim.line(cfg.n));Q.i=best(Q.l.w.slice(1));Q.M=lift(grow(Q.l.w.slice(1),6),'lime')}}
+  else if(m==='cam'){const a=cam(P,x,c);Q.m=a.m;Q.b0=a.b;Q.add=a.m.reduce((u,v)=>u+Math.max(0,v),0);Q.sub=a.m.reduce((u,v)=>u+Math.min(0,v),0);Q.M=cfg.up?lift(grow(a.m,12),'cam'):null}
+}
+
+/* ---------- 步骤 ---------- */
+const CAM=()=>()=>{const ins=!!(X.sc().inset&&X.sc().inset());return PG.fit(X.S,BOX[cfg.sc](),DIR[cfg.sc],TALL?{t:ins?cfg.sc==='lime'?.31:cfg.sc==='share'?.3:.27:.05,b:.03}:{t:ins?cfg.sc==='photo'?.2:.27:.06,b:.03,l:.03,r:.03})};
+const says=(z,c=cfg.c)=>`${z>0?'有':'没有'}${KIND[c]}`,ask=()=>`为什么说<b>${says(Q.z[cfg.c])}</b>？它给了 <b>${F1(Q.z[cfg.c])}</b> 分，过 0 就算有`,where=(r,k)=>`第 ${r+1} 行第 ${k+1} 列`;
+const trail=()=>Q.path.slice(0,-1).map((i,q)=>{const [,,j,t]=Q.T[i],v=Q.x[j];return {say:`${DIMS[j]}过了 ${num(t,j)} 吗？它是 <b>${num(v,j)}</b>，${v>t?'过了':'没过'}`}});
+const quiz3=T=>{const o=[];const go=i=>{if(T[i][0]<0)return;o.push(`${DIMS[T[i][2]]} ${num(T[i][3],T[i][2])}`);go(T[i][0]);go(T[i][1])};go(0);return o.join('、')};
+const STEPS=[
+{t:'全程总览',on:['photo'],cfg:{sc:'four',c:1,up:4},run:'rise',code:['paint','net','look'],own:'tour',cam:CAM(),
+ d:'前面学出来的线和树，还说得出理由。换成认照片的网络，3,780 个数全摆在眼前，也看不出它凭什么说“有一条鱼”。这就是黑箱：不是藏着，是看不懂。看不懂，可以问。桌上是同一张照片，四种问法各问一遍：盖住一块，它改不改口；动一格，分数变多少；只在附近，画一条线；一格一格，把账对清楚。要紧的格子站起来，不要紧的暗下去。问鱼，四张都指着鱼；问企鹅，四张都指着企鹅。',
+ f:()=>[{say:ask()},{say:'600 张照片，指到东西身上的：遮一遮 100%，坡 95%，画线 100%，对账 100%；闭着眼瞎指，17.5%'}],
+ fw:'贷款批不批、药开哪一种，都得说得出理由。越是要紧的事，越不能只给一个分数。'},
+{t:'理由就写在脸上',on:['tree'],cfg:{sc:'tree',by:'self',cut:3},run:'walk',code:['load','cut','small','ask'],own:'walk',inset:()=>'cuts',cam:CAM(),
+ d:'有的模型，生来就看得懂。第9层的树，就是几道题。前面这棵小树只学过 100 只企鹅，挑了三道：嘴长过 43.05 吗？体重过 4,562.5 吗？嘴厚过 15.45 吗？它说这只是帽带，理由就是走过的这几步，你能一句一句去核对。后面是第10层的森林，一百棵树一起投票，准得多：242 只没见过的，森林错 8 只，小树错 17 只。可同一只企鹅，森林要答 438 道题，全念给你听，也没人记得住。看得懂和猜得准，常常只能先顾一头。',
+ f:()=>[...trail(),{say:`小树说：<b>${PG.SP[best(Q.T[Q.path[Q.path.length-1]][4])]}</b>，答了 <b>${Q.path.length-1}</b> 道题；森林说：<b>${PG.SP[best(Q.q)]}</b>，答了 <b>${Q.hops}</b> 道`}],
+ fw:'画线也看得懂：第1层那条线，鳍每长 1 毫米，体重多约 50 克，理由就是这一个数。'},
+{t:'让准的，教看得懂的',on:['tree'],cfg:{sc:'tree',by:'boss',cut:3},run:'teach',code:['load','cut','small','grow','teach'],own:'teach',inset:()=>'cuts',cam:CAM(),
+ d:'森林和小树学的是同样的 100 只，森林就是准。那就让它来教：随手抓一只真的，四个尺寸各抖一抖，造出 1,000 只，一只一只问它。森林不光说是哪种，还说各有几成把握。小树照着这些答案，重新挑三道题：鳍长 205.8、嘴长 43.05、嘴厚 17.84。错的从 17 只降到 11 只。巧的是，第9层看全了 342 只，挑出来的是 206.5、43.35、17.65，几乎一样。这叫蒸馏：准的当老师，看得懂的当学生。学生的三道题，就是森林大概的理由。',
+ f:()=>[{say:`三道题：<b>${quiz3(Q.T)}</b>`},{say:`没见过的 242 只：森林错 ${Q.S.bad} 只，自己学的小树错 ${treeOf('self',cfg.cut).bad.length} 只，跟森林学的错 <b>${treeOf('boss',cfg.cut).bad.length}</b> 只，和森林说法一样的有 ${treeOf('boss',cfg.cut).same} 只`},{say:`换 100 种分法：自己学，平均错 ${pc(CUTS.self[cfg.cut-1],1)}；跟森林学，${pc(CUTS.boss[cfg.cut-1],1)}`}],
+ fw:'大的语言模型教小的，给的也是这种软答案：不光说下一个字是什么，还说别的字各有几成。'},
+{t:'拆开看看，每个数在忙什么',on:['photo','net'],cfg:{sc:'net',c:1,face:'top',lay:4},run:'feed',code:['paint','net','look','give'],own:'net',cam:CAM(),
+ d:'轮到看不懂的了。这张网络看一张 24 × 24 格的照片，回答四个问题：有没有企鹅、鱼、冰屋、船。2,000 张没见过的，四问全对的有 1,993 张。它的 3,780 个数，几乎都在 40 枚图章里，一枚一张卡片摊开来，盯着看也看不出名堂。换个问法：翻 600 张照片，看每枚图章最爱哪一块。这下认得了：前面八张爱颜色和边，中间两排爱脑袋、脚和帆，后面两排爱整只整条。支线4说要看看网络里的每个数在忙什么，就是这么看。',
+ f:()=>cfg.s>=0?[{say:stampSay()}]:[{say:`这张照片：<b>${says(Q.z[cfg.c])}</b>，${F1(Q.z[cfg.c])} 分`},{say:`后面 16 枚各取平均，乘上各自的数，再加底分：出力最多的是第 ${best(Q.give)+1} 枚，给了 <b>${sg(Q.give[best(Q.give)])}</b> 分。点一张卡片，看它在照片上哪儿响、是谁让它响的`}],
+ fw:'大语言模型里，也有人这样一处一处去找。2024 年就找到过一处，专管金门大桥。'},
+{t:'遮一遮，看它改不改口',on:['photo','cloth'],cfg:{sc:'photo',m:'cover',c:1,n:100},run:'scan',code:['paint','net','look','cover'],own:'cover',inset:()=>'hits',cam:CAM(),
+ d:'最直白的问法：拿一块 5 × 5 的灰布，盖住一块，再问一遍。盖在空地上，鱼的分数几乎不动；盖在鱼身子上，17.7 分一下掉到 −0.6，它改口说没有鱼。哪儿一盖就掉分，哪儿就要紧。挪 100 个地方，问 100 遍，掉得多的格子站起来。这块灰布你也能拖，照片里的东西也能拖。',
+ f:()=>[{say:ask()},Q.y?{say:`灰布盖在这儿，剩 <b>${F1(Q.y[cfg.c])}</b> 分，${Q.y[cfg.c]>0===Q.z[cfg.c]>0?'还是说':'改口说'}<b>${says(Q.y[cfg.c])}</b>`}:Q.i>=0?{say:`盖了 ${cfg.n} 个地方，掉得最多的一回剩 <b>${F1(Q.z[cfg.c]-Q.D[Q.i])}</b> 分，灰布左上角在${where(...SPOT[Q.i])}`}:{say:'还没开始盖'}],
+ fw:'不用拆开，能问就行，什么模型都用得上；就是慢，一张照片要问上百遍。'},
+{t:'每一格的坡',on:['photo'],cfg:{sc:'photo',m:'slope',c:1},run:'slope',code:['paint','net','look','back','slope'],own:'slope',inset:()=>'ins',cam:CAM(),
+ d:'遮一遮要问一百遍，有没有一遍就问完的？支线1里教网络，靠的是坡：每个数动一点点，错多少跟着变多少。现在网络不动，改问照片：每一格的颜色动一点点，鱼的分数变多少？从最上面往回传一趟，576 格各有多陡，一次全知道，越陡站得越高。这就是显著图。图画得像，也别急着信，先做个体检：换一张一步没练过的网络，再画一张，坡撒得到处都是。练好的，六成二落在东西身上；没练的不到两成，和瞎撒一样。',
+ f:()=>['s(x+\\Delta)\\approx s(x)+w\\cdot\\Delta',{say:'只看附近，它就是一条线，w 就是每一格的坡'},{say:`最陡的一格在${where(Q.top[0],Q.top[1])}：颜色动 0.1，分数大约动 <b>${F2(Q.top[2]*.1)}</b>`}],
+ fw:'坡说的是动哪儿最灵，不是哪儿给了多少分。小实验②就顺着它，涂三格把网络骗过去。'},
+{t:'只在附近，画一条线',on:['photo','lime'],cfg:{sc:'lime',m:'lime',c:1,n:200},run:'fit',code:['paint','net','look','lime'],own:'lime',inset:()=>'same',cam:CAM(),
+ d:'网络整个弯弯绕绕，可只看这一张照片的附近，画条线就够了。把照片切成 36 块，随手盖住一半左右，问 200 遍，记下每次几分。再请出第1层那行代码：每块露着，值几分？盖得少的离原样近，说话响一点，这是第8层的远近。线上最大的那几个数，就是理由。这叫 LIME。问得太少，理由会变：两批各试 20 张，最要紧的那块有六成四是同一块；各试 200 张，九成七。',
+ f:()=>['w=(\\Phi^\\top K\\Phi+\\lambda I)^{-1}\\Phi^\\top K y',{say:'Φ 是 36 块各露没露，y 是网络给的分，K 是离原样多近'},Q.l?{say:`试了 <b>${cfg.n}</b> 张：最要紧的一块在从上数第 ${Math.floor(Q.i/6)+1} 排、从左数第 ${Q.i%6+1} 块，露着值 <b>${sg(Q.l.w[Q.i+1])}</b> 分；这条线说得通 ${pc(Q.l.fit)}`}:{say:'先试十张再画'}],
+ fw:'里头是树、是网络都不管，问得着就画得出。换成一句话，就把盖住一块改成拿掉一个词。'},
+{t:'一格一格，账是平的',on:['photo','bill'],cfg:{sc:'photo',m:'cam',c:1},run:'sum',code:['paint','net','look','cam'],own:'cam',cam:CAM(),
+ d:'前面三种，都是在外面试探。其实这张网络的最后一步特别简单：16 张图各取平均，乘上 16 个数，加起来就是分数。取平均也是加，所以能倒着分：144 块，每块各给了几分，写得清清楚楚。站起来的加分，发橙的减分，全加起来，再添上底分，正好就是那个分数，一分不差。加分的都围着鱼，企鹅那一片还倒扣了一些。这叫类激活图，不用多问，算一遍就有。',
+ f:()=>['s=b+\\sum_{i=1}^{144}\\;\\sum_{k=1}^{16}\\frac{w_k f_k(i)}{144}',{say:`加分 <b>${sg(Q.add,2)}</b>，减分 <b>${fmt(Q.sub,2)}</b>，底分 ${fmt(Q.b0,2)}，合计 <b>${F2(Q.add+Q.sub+Q.b0)}</b>`},{say:`网络自己给的：${KIND[cfg.c]} <b>${F2(Q.z[cfg.c])}</b> 分`}],
+ fw:'最后一步没这么简单的网络，拿坡来顶那 16 个数，叫 Grad-CAM。'},
+{t:'答对了，理由是错的',on:['photo','snow'],cfg:{sc:'snow',c:0,tk:0},run:'swap',code:['paint','net','look','two'],own:'snow',inset:()=>'exam',cam:CAM(),
+ d:'再练一张网络，喂它的照片有个毛病：有企鹅的全在雪地上，没企鹅的全不在。照这个样子考 2,000 张，有没有企鹅，一张没错。满分，能用吗？问问理由：平常练的指着企鹅，它指着满地的雪，企鹅站的地方反倒塌下去。把企鹅搬到石滩上，它说没有；雪地上一只企鹅也没有，它说有。它学会的，是认雪。分数看不出来的毛病，一问理由就露馅了。',
+ f:()=>[{say:`平常练的：<b>${F1(Q.A[0].z)}</b> 分，${says(Q.A[0].z,0)}；只在雪地上见过的：<b>${F1(Q.A[1].z)}</b> 分，${says(Q.A[1].z,0)}`},{say:'雪地上的企鹅，加的分有几成来自它身上？平常练的 <b>82%</b>；只认雪的 <b>15%</b>，而那一框本来就占整张的 17%'}],
+ fw:'2016 年有人故意教坏过一张分狼和狗的网络：狼的照片都带雪，哈士奇的都不带。27 个学生里，没看理由时 10 个信它，看了只剩 3 个。'}
+];
+const stampSay=()=>{const [l,f]=stampOf(cfg.s),A=Q.act[cfg.s],n=SEES[l],[a,b]=windowOf(l,A.a,A.b);const h=`<b>第${'一二三'[l]}层第 ${f+1} 枚</b>，一次看 ${n} × ${n} 格。`;if(A.v<=0)return h+'这张照片上，它一声没响';const g=l?Q.from:null,t=g?best(g):-1;return h+`这张照片上，最响的地方从${where(Math.max(0,a),Math.max(0,b))}起，响到它最响时的 <b>${pc(A.k)}</b>。`+(g?`让它响的，头一个是上一层第 ${t+1} 枚，给了 <b>${sg(g[t])}</b>`:'')+(l>1?`；它给${KIND[cfg.c]}这一问 <b>${sg(Q.give[f])}</b> 分`:'')};
+const EXPS={
+make:{t:'自己摆一张照片',no:1,step:7,on:['photo','bill'],cfg:{sc:'photo',m:'cam',c:0},run:'place',code:['paint','net','look','cam'],own:'make',cam:CAM(),
+ d:'这回照片归你摆。企鹅、鱼、冰屋、船，按钮一点就放上去或拿走，拖到哪儿都行，地面也能换。答案当场变，账也当场重算。试试把两样叠在一起，把同一样挪到角上；再换成只认雪的那张网络，看它的理由跟着谁跑。',
+ f:()=>[{say:ask()},{say:`加分 ${sg(Q.add,2)}，减分 ${fmt(Q.sub,2)}，底分 ${fmt(Q.b0,2)}`}],
+ fw:'能随手改、随手问，才找得到它的毛病。'},
+fool:{t:'涂三格，就骗过它',no:2,step:5,on:['photo'],cfg:{sc:'photo',c:0,md:'dot',k:3},run:'paint',code:['paint','net','look','back','fool'],own:'fool',inset:()=>'fool',cam:CAM(),
+ d:'坡告诉你动哪儿最灵，也就告诉你怎么骗它。照片上只有一条鱼和一面黄旗，有没有企鹅，−6.3 分，没有。每次挑最灵的一格，三种颜色各推到头：576 格里只涂 3 格，就成了 4.5 分，有。平均涂 2.6 格就够。还有更隐蔽的：哪一格都只许动 0.06，和照片自己的雪花点一样大。看上去还是那条鱼，只多了点杂色，60 张里却有 58 张改了口。随手乱动这么多，一张也骗不了。',
+ f:()=>[{say:cfg.md==='dot'?`涂了 <b>${Q.k}</b> 格：企鹅从 ${F1(Q.z0)} 分到 <b>${F1(Q.z[0])}</b> 分，把握 <b>${near1(Q.b[0])}</b>`:`每格最多动 <b>${F2(cfg.eps)}</b>：企鹅从 ${F1(Q.z0)} 分到 <b>${F1(Q.z[0])}</b> 分，把握 <b>${near1(Q.b[0])}</b>`}],
+ fw:'论文里有个出名的例子：熊猫照片每格只动最小的一档颜色，网络就有 99.3% 的把握说是长臂猿。'},
+share:{t:'谁的功劳，怎么分',no:3,step:1,on:['share'],cfg:{sc:'share',big:260,ord:21,st:4,all:24},run:'enter',code:['load','cut','grow','share'],own:'share',inset:()=>'work',cam:CAM(),
+ d:'森林说这只是金图，把握 99%。四个尺寸，各有几分功劳？让它们排着队进场，没进场的先拿学过的那 100 只的数顶着。体重头一个进场，把握多出 27 个点；换成嘴厚先进，体重再来，就只多 16 个，因为有些话嘴厚已经替它说了。先来后到，功劳不一样，那就把 24 种排法都走一遍，取平均。这样分，四份加起来正好是从 33% 到 99% 的那一截。这叫沙普利值，1953 年就有了，本来是给合伙的人分账用的。',
+ f:()=>[{say:`这一种排法：<b>${Q.o.map(j=>DIMS[j]).join(' → ')}</b>，各多出 ${Q.o.map((j,i)=>sg((Q.v[i+1]-Q.v[i])*100,0)).join('、')} 个点`},{say:`24 种平均：${[0,1,2,3].map(j=>`${DIMS[j]} <b>${sg(Q.w.m[j]*100,0)}</b>`).join('，')}`}],
+ fw:'贷款没批，得告诉人家是哪几条拖了后腿。这样一分，就有了先后。'}
+};
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+const f4=v=>fmt(v,4).replace('−','-'),f3=v=>fmt(v,3).replace('−','-'),f2=v=>fmt(v,2).replace('−','-'),f1=v=>fmt(v,1).replace('−','-'),r1=v=>{const t=v*10,f=Math.floor(t),d=t-f,n=d>.5||d===.5&&f%2?f+1:f;return (n/10||0).toFixed(1)};      // r1 和 np.round(v, 1) 一样
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),gp=()=>add('sec',''),imp=w=>{add('imp','import numpy as np');if(w)add('imp','from numpy.lib.stride_tricks import sliding_window_view as 窗');add('imp',`url = '${SITE}'`)};
+  const dice=()=>{add('dice','def 骰子(s, i, n):','# 和页面上同一串随机数，从第 i 个起要 n 个');add('dice','    t = (s + np.arange(i + 1, i + n + 1, dtype=np.uint64) * 0x6D2B79F5) & 0xffffffff');add('dice','    t = (t ^ t >> 15) * (t | 1) & 0xffffffff');add('dice','    t = t + ((t ^ t >> 7) * (t | 61) & 0xffffffff) & 0xffffffff ^ t');add('dice','    return (t ^ t >> 14) / 2 ** 32')};
+  const paintC=p=>{const S=[...new Set(p.it.map(q=>q[0]))],C=[...new Set(S.flatMap(k=>[...ART[k].join('')]))].filter(c=>c!=='.'),q=C.map(c=>`${c}=(${PAL[c].map(v=>String(v).replace(/^0/,'')).join(', ')})`);for(let i=0;i<q.length;i+=4)add('paint',(i?'         ':'色 = dict(')+q.slice(i,i+4).join(', ')+(i+4<q.length?',':')'),i?'':'# 一个字母一种颜色');
+    S.forEach((k,i)=>add('paint',`${i?'     ':'图 = ['}'${ART[k].join(' ')}'${i<S.length-1?',':']'}`,'# '+KIND[k]));if(!S.length)add('paint','图 = []');add('paint',`X = np.full((24, 24, 3), (${FLOOR[p.fl].map(v=>v.toFixed(2).replace(/^0/,'')).join(', ')}))`,'# '+GROUND[p.fl]);
+    const L=p.it.map(([k,y,x,f])=>`(${S.indexOf(k)}, ${y}, ${x}, ${f?1:0})`);if(!L.length)add('paint','放 = []');for(let i=0;i<L.length;i+=3)add('paint',(i?'      ':'放 = [')+L.slice(i,i+3).join(', ')+(i+3<L.length?',':']'),i?'':'# 哪样、第几行、第几列、翻不翻');add('paint','for g, y, x, f in 放:');add('paint','    for r, l in enumerate(图[g].split()):');add('paint','        for c, a in enumerate(l[::1 - 2 * f]):');add('paint',"            if a != '.': X[y + r, x + c] = 色[a]");
+    const id=parseInt(p.id);add('paint',`i = ${id} * 616; 亮 = 1 + (骰子(6000, i + 2, 1) - .5) * .16`,'# 每张亮一点或暗一点');add('paint','X = np.clip(X * 亮 + (骰子(6000, i + 40, 576).reshape(24, 24, 1) - .5) * .12, 0, 1)','# 再撒点雪花');add('paint','x = X.transpose(2, 0, 1)[None]')};
+  const netC=(two,n)=>{add('net',two?'def 读(i):':`a = np.loadtxt(url + 'glass.txt')${n?'[3780:]':''}; P = []`,two?'# 两张练好的网络':n?'# 只在雪地上见过企鹅的那张':'# 练好的 3,780 个数');const t=two?'    ':'';if(two)add('net',"    a = np.loadtxt(url + 'glass.txt')[i:]; P = []");add('net',t+'for s in (27, 8), (8,), (72, 16), (16,), (144, 16), (16,), (16, 4), (4,):');add('net',t+'    n = np.prod(s); P.append(a[:n].reshape(s)); a = a[n:]');if(two)add('net','    return P')};
+  const lookC=bk=>{add('look',bk?'def 看(P, x):':'def 看(P, x):',bk?'# 四个分数；回来要用的留着':'# 一批照片，各给四个分数；最后一层的 16 张图也留着');if(bk)add('look','    T = []');add('look','    for l in range(3):');add('look','        n, c, h = x.shape[:3]; q = np.pad(x, ((0, 0), (0, 0), (1, 1), (1, 1)))');add('look','        块 = 窗(q, (3, 3), (2, 3)).transpose(0, 2, 3, 1, 4, 5).reshape(n, h, h, -1)','# 3 × 3 一块块剪下来');add('look','        x = np.maximum(块 @ P[2 * l] + P[2 * l + 1], 0).transpose(0, 3, 1, 2)','# 盖章，负的不要');
+    if(bk){add('look','        v = x.reshape(n, -1, h // 2, 2, h // 2, 2).swapaxes(3, 4).reshape(n, -1, h // 2, h // 2, 4)');add('look','        T.append((x > 0, v.argmax(4)))');add('look','        if l == 0: x = v.max(4)','# 2 × 2 里留最大');add('look','    return x.mean((2, 3)) @ P[6] + P[7], T')}else{add('look','        if l == 0: x = x.reshape(n, 8, 12, 2, 12, 2).max((3, 5))','# 2 × 2 里留最大');add('look','    return x.mean((2, 3)) @ P[6] + P[7], x')}};
+  const backC=()=>{add('back','def 坡(x, c):','# 从第 c 个分数往回传，传到照片上');add('back','    s, T = 看(P, x); g = np.tile(P[6][:, c, None, None] / 144, (12, 12))[None]');add('back','    for l in (2, 1, 0):');add('back','        亮, 哪 = T[l]; n, f, h = 亮.shape[:3]; m = h // 2');add('back','        if l == 0:','# 只还给留下的那一格');add('back','            g = (np.eye(4)[哪] * g[..., None]).reshape(n, f, m, m, 2, 2)');add('back','            g = g.swapaxes(3, 4).reshape(n, f, h, h)');add('back','        e = ((g * 亮).transpose(0, 2, 3, 1) @ P[2 * l].T).reshape(n, h, h, -1, 3, 3)');add('back','        g = np.zeros((n, e.shape[3], h + 2, h + 2))');add('back','        for i in range(9):');add('back','            a, b = divmod(i, 3); g[:, :, a:a + h, b:b + h] += e[..., a, b].transpose(0, 3, 1, 2)');add('back','        g = g[:, :, 1:-1, 1:-1]');add('back','    return g, s[0, c]')};
+  const s=cfg.sc,c=cfg.c;
+  if(s==='tree'||s==='share'){
+    const boss=cfg.by==='boss',big=s==='share',S=Q.S||school(),forestC=()=>{add('grow','def 长(i):','# 森林里的一棵：每刀随便给一个尺寸，切到底');add('grow','    if (Y[i] == Y[i[0]]).all(): return Y[i].mean(0)');add('grow','    a = int(next(r) * 4)');add('grow','    for j in [a] + [j for j in range(4) if j != a]:','# 抽到的切不动，才看别的');add('grow','        g, t = 找刀(X[i, j], Y[i]); m = X[i, j] <= t');add('grow','        if g >= 0: return j, t, 长(i[m]), 长(i[~m])');add('grow','    return Y[i].mean(0)');add('grow','林 = []');add('grow','for b in range(100):','# 每棵发一份：放回去再抽，抽 100 次');add('grow','    r = 骰子(51000 + b); 林.append(长(np.sort([学[int(next(r) * 100)] for _ in range(100)])))');add('grow','def 问(树, x):','# 一批企鹅一起走到叶子');add('grow','    if len(树) == 3: return np.tile(树, (len(x), 1))');add('grow','    m = x[:, 树[0]] <= 树[1]; o = np.zeros((len(x), 3))');add('grow','    o[m], o[~m] = 问(树[2], x[m]), 问(树[3], x[~m]); return o');add('grow','森林 = lambda x: np.mean([问(树, x) for 树 in 林], 0)','# 一百棵取平均')};
+    imp();add('load',"d = np.genfromtxt(url + 'penguins.csv', delimiter=',', skip_header=1, dtype=str)");add('load',"d = d[d[:, 5] != 'NA']; X = d[:, 2:6].astype(float)",'# 342 只，四个尺寸');add('load','种 = np.unique(d[:, 0], return_inverse=True)[1]; Y = np.eye(3)[种]','# 哪一种');gp();add('dice','def 骰子(s):','# 和页面上同一串随机数');add('dice','    while True:');add('dice','        s = s + 0x6D2B79F5 & 0xffffffff; t = (s ^ s >> 15) * (1 | s) & 0xffffffff');add('dice','        t = t + ((t ^ t >> 7) * (61 | t) & 0xffffffff) & 0xffffffff ^ t; yield (t ^ t >> 14) / 2 ** 32');
+    add('load2','r = 骰子(401); a = list(range(342))','# 洗牌：前 100 只来学，后 242 只来考');add('load2','for i in range(342): j = i + int(next(r) * (342 - i)); a[i], a[j] = a[j], a[i]');add('load2','学, 考 = np.array(a[:100]), np.array(a[100:])');gp();
+    add('cut','def 找刀(x, Y):','# 切在哪最好：两边各猜自己的平均');add('cut',"    o = np.argsort(x, kind='stable'); x, c = x[o], np.cumsum(Y[o], 0)");add('cut','    n = np.arange(1, len(x))[:, None]');add('cut','    if x[0] == x[-1]: return -1, 0','# 都一样，切不动');add('cut','    g = (c[:-1] ** 2 / n + (c[-1] - c[:-1]) ** 2 / (len(x) - n)).sum(1); g[x[1:] == x[:-1]] = -1');add('cut','    k = g.argmax(); return g[k], (x[k] + x[k + 1]) / 2');gp();
+    if(big){const w=Q.w;forestC();gp();add('share',`x, c = X[${cfg.big}], ${w.c}; v = {}`,`# 问的是哪一只，说它是${PG.SP[w.c]}的把握`);add('share','for S in range(16):','# 哪几个进了场；没进场的，拿学过的 100 只的数顶着');add('share','    Z = X[学].copy(); m = [j for j in range(4) if S >> j & 1]');add('share','    Z[:, m] = x[m]; v[S] = 森林(Z)[:, c].mean()');add('share','from itertools import permutations');add('share','功 = np.zeros(4)');add('share','for 队 in permutations(range(4)):','# 24 种排法');add('share','    S = 0');add('share','    for j in 队: 功[j] += (v[S | 1 << j] - v[S]) / 24; S |= 1 << j');add('share','print(v[0], v[15])',`# 谁都没进场，都进场了 → ${f3(w.v[0])} ${f3(w.v[15])}`,1);add('share','print(*功)',`# 四份功劳 → ${w.m.map(f3).join(' ')}`,1);return O}
+    add('small','def 小树(X, Y, 刀):','# 只切几刀，每次切最划算的那块');add('small','    块 = [(np.arange(len(X)), [])]','# 每块：有谁，走过哪几道题');add('small','    省 = lambda i, j: 找刀(X[i, j], Y[i])[0] - len(i) * (Y[i].mean(0) ** 2).sum()');add('small','    for _ in range(刀):');add('small','        _, k, j = max((省(i, j), -k, -j) for k, (i, _) in enumerate(块) for j in range(4))');add('small','        (i, 路), j = 块[-k], -j; t = float(找刀(X[i, j], Y[i])[1]); m = X[i, j] <= t');add('small','        块[-k] = i[m], 路 + [(j, t, 0)]; 块.append((i[~m], 路 + [(j, t, 1)]))');add('small','    def 答(x):','# 落在哪块，就说那块的平均');add('small','        o = np.zeros((len(x), 3))');add('small','        for i, 路 in 块: o[np.all([(x[:, j] > t) == g for j, t, g in 路], 0)] = Y[i].mean(0)');add('small','        return o');add('small','    return 答, 块');gp();
+    const T=Q.t,leaves=()=>add('ask','for _, 路 in 块: print(路)','# 每片叶子走过的题：第几个尺寸、切在哪、过没过');
+    if(!boss){add('ask',`答, 块 = 小树(X[学], Y[学], ${cfg.cut})`);add('ask','print((答(X[考]).argmax(1) != 种[考]).sum())',`# 没见过的 242 只错几只 → ${T.bad.length}`,1);leaves();return O}
+    forestC();gp();const t=treeOf('boss',cfg.cut);add('teach','r = 骰子(901); 抖 = X[学].std(0) * .35','# 造 1,000 只：随手抓一只真的，四个尺寸各抖一抖');add('teach','def 正态(): a, b = next(r), next(r); return np.sqrt(-2 * np.log(max(a, 1e-12))) * np.cos(2 * np.pi * b)');add('teach','Z = np.array([X[学[int(next(r) * 100)]] + 抖 * [正态() for _ in range(4)] for _ in range(1000)])');add('teach',`答, 块 = 小树(Z, 森林(Z), ${cfg.cut})`,'# 照森林说的几成把握来学');add('teach','师, 生 = 森林(X[考]).argmax(1), 答(X[考]).argmax(1)');add('teach','print((师 != 种[考]).sum(), (生 != 种[考]).sum())',`# 森林错几只，小树错几只 → ${S.bad} ${t.bad.length}`,1);add('teach','print((师 == 生).sum())',`# 两边说法一样的几只 → ${t.same}`,1);return O}
+  const p=Q.p;imp(1);gp();dice();gp();paintC(p);gp();
+  if(s==='snow'){netC(1);gp();lookC();gp();add('two','for i in 0, 3780:','# 平常练的，只在雪地上见过企鹅的');add('two','    P = 读(i); s, f = 看(P, x)');add('two','    m = np.maximum(np.tensordot(P[6][:, 0], f[0], 1), 0)','# 给“有企鹅”加分的格子');const b=p.it.find(q=>q[0]===0);
+    if(b){const y0=Math.max(0,b[1]-1),y1=Math.min(24,b[1]+10),x0=Math.max(0,b[2]-1),x1=Math.min(24,b[2]+8),R=Q.A.map(a=>{const M=grow(a.m,12);let u=0,v=0;M.forEach((q,i)=>{q=Math.max(0,q);v+=q;const r=Math.floor(i/24),k=i%24;if(r>=y0&&r<y1&&k>=x0&&k<x1)u+=q});return v>0?u/v:0});add('two','    大 = np.kron(m, np.ones((2, 2)))','# 加的分，有几成在企鹅那一框里');add('two',`    print(s[0, 0], 大[${y0}:${y1}, ${x0}:${x1}].sum() / max(大.sum(), 1e-9))`,`# 几分，几成 → ${Q.A.map((a,i)=>f2(a.z)+' '+f3(R[i])).join(' ')}`,1)}else add('two','    print(s[0, 0])',`# 有没有企鹅，几分 → ${Q.A.map(a=>f2(a.z)).join(' ')}`,1);return O}
+  const snow=cfg.nt==='snow',bk=X.is('fool')||s==='photo'&&cfg.m==='slope';if(cfg.nt==='raw'){add('net','P, i = [], 0');add('net','for c, k in (3, 8), (8, 16), (16, 16):','# 一步没练，随手填的数');add('net','    r = 骰子(1, i, c * k * 18); i += c * k * 18');add('net','    g = np.sqrt(-2 * np.log(r[::2])) * np.cos(2 * np.pi * r[1::2])');add('net','    P += [g.reshape(c * 9, k) * np.sqrt(2 / (c * 9)), np.zeros(k)]');add('net','r = 骰子(1, i, 128); g = np.sqrt(-2 * np.log(r[::2])) * np.cos(2 * np.pi * r[1::2])');add('net','P += [g.reshape(16, 4) * .3, np.zeros(4)]')}else netC(0,snow);gp();lookC(bk);gp();
+  const K4=`# ${KIND.slice(0,4).join('、')}，各几分 → ${[...Q.z].map(f2).join(' ')}`;
+  if(X.is('fool')){backC();gp();
+    if(cfg.md==='dot'){add('fool',`涂过 = []`);add('fool',`for _ in range(${Q.k}):`,'# 每次涂最灵的一格');add('fool',`    g = 坡(x, 0)[0][0]; 往 = (g ${Q.z0<0?'>':'<'} 0) * 1.; 值 = (g * (往 - x[0])).sum(0)${Q.z0<0?'':' * -1'}`,'# 三种颜色各推到头，分数大约动多少');add('fool','    for q in 涂过: 值[q] = -1');add('fool','    q = divmod(int(值.argmax()), 24); 涂过.append(q); x[(0, slice(None)) + q] = 往[(slice(None),) + q]');add('fool','print(看(P, x)[0][0, 0], 涂过)',`# 有没有企鹅，几分 → ${f2(Q.z[0])} ${Q.F.L.slice(0,Q.k).map(q=>q[0]+' '+q[1]).join(' ')}`,1)}
+    else{add('fool','原 = x.copy()');add('fool','for _ in range(20):','# 顺着坡挪 20 小步，每格最多动这么多');add('fool',`    x = np.clip(np.clip(x ${Q.z0<0?'+':'-'} ${+(cfg.eps/5).toFixed(4)} * np.sign(坡(x, 0)[0]), 原 - ${+cfg.eps.toFixed(3)}, 原 + ${+cfg.eps.toFixed(3)}), 0, 1)`);add('fool','print(看(P, 原)[0][0, 0], 看(P, x)[0][0, 0])',`# 有没有企鹅，原来几分，现在几分 → ${f2(Q.z0)} ${f2(Q.z[0])}`,1)}return O}
+  if(s==='net'){add('give',`s, f = 看(P, x); 给 = f[0].mean((1, 2)) * P[6][:, ${c}]`,`# 16 张图各取平均，乘上各自的数：${KIND[c]}`);const g=[...Q.give];add('give','print(*给[:8].round(1))',`# 前 8 枚各几分 → ${g.slice(0,8).map(r1).join(' ')}`,1);add('give','print(*给[8:].round(1))',`# 后 8 枚 → ${g.slice(8).map(r1).join(' ')}`,1);add('give',`print(给.sum() + P[7][${c}], s[0, ${c}])`,`# 加起来，添上底分，就是分数 → ${f2(Q.z[c])} ${f2(Q.z[c])}`,1);return O}
+  if(s==='four'){add('look','print(*看(P, x)[0][0])',K4,1);return O}
+  if(cfg.m==='cover'){
+    if(cfg.cl){const [r,k]=cfg.cl,a=Math.max(0,r),b=Math.max(0,k);add('cover',`z = 看(P, x)[0][0, ${c}]; x[..., ${a}:${r+5}, ${b}:${k+5}] = .5`,`# 盖上灰布，再问${KIND[c]}`);add('cover',`print(z, 看(P, x)[0][0, ${c}])`,`# 没盖几分，盖了几分 → ${f2(Q.z[c])} ${f2(Q.y[c])}`,1);return O}
+    add('cover',`批 = x.repeat(${Math.max(1,cfg.n)+1}, 0)`,'# 头一张不盖');add('cover',`for i in range(${cfg.n}):`,'# 灰布挪一个地方，问一遍；行和列从 0 数起');add('cover','    r, k = i // 10 * 2, i % 10 * 2; 批[i + 1, :, r:r + 5, k:k + 5] = .5');add('cover',`s = 看(P, 批)[0][:, ${c}]; i = s[1:].argmin()`,`# 只看${KIND[c]}这一问`);add('cover','print(s[0], s[i + 1], i // 10 * 2, i % 10 * 2)',cfg.n?`# 没盖几分，最少剩几分，盖在第几行第几列 → ${f2(Q.z[c])} ${f2(Q.z[c]-Q.D[Q.i])} ${SPOT[Q.i].join(' ')}`:'# 还没开始盖',!!cfg.n);return O}
+  if(cfg.m==='slope'){backC();gp();add('slope',`g, s = 坡(x, ${c}); 图 = abs(g[0]).max(0)`,'# 三种颜色里挑最陡的；行和列从 0 数起');add('slope','print(s, *divmod(int(图.argmax()), 24), 图.max())',`# 几分，最陡的在第几行第几列，多陡 → ${f2(Q.z[c])} ${Q.top[0]} ${Q.top[1]} ${f3(Q.top[2])}`,1);return O}
+  if(cfg.m==='lime'){const n=Math.max(10,cfg.n);add('lime',`Φ = (骰子(${cfg.seed}, 0, ${n*36}).reshape(${n}, 36) < .5) * 1.; Φ[0] = 1`,'# 36 块各露没露；头一张全露');add('lime','露 = np.kron(Φ.reshape(-1, 6, 6), np.ones((4, 4)))[:, None]');add('lime',`y = 看(P, x * 露 + .5 * (1 - 露))[0][:, ${c}]`,'# 盖住的涂灰，再问');add('lime','K = np.exp(-((1 - Φ.mean(1)) / .35) ** 2)[:, None]','# 盖得越少，离原样越近，说话越响');add('lime',`Φ = np.c_[np.ones(${n}), Φ]; λ = .5; I = np.eye(37)`);add('lime','w = np.linalg.solve(Φ.T @ (K * Φ) + λ * I, Φ.T @ (K[:, 0] * y))','# 第一行代码，画线');add('lime','print(w[1:].argmax(), w[1:].max())',Q.l?`# 最要紧的是第几块（从 0 数起），值几分 → ${Q.i} ${f3(Q.l.w[Q.i+1])}`:'# 先试十张',!!Q.l);return O}
+  add('cam',`s, f = 看(P, x); m = np.tensordot(P[6][:, ${c}], f[0], 1) / 144`,`# 每一块给${KIND[c]}几分`);add('cam',`print(m[m > 0].sum(), m[m < 0].sum(), P[7][${c}])`,`# 加分，减分，底分 → ${f2(Q.add)} ${f2(Q.sub)} ${f3(Q.b0)}`,1);add('cam',`print(m.sum() + P[7][${c}], s[0, ${c}])`,`# 加起来，和网络自己给的 → ${f4(Q.add+Q.sub+Q.b0)} ${f4(Q.z[c])}`,1);return O;
+}
+const two=()=>{const s=cfg.sc;if(s==='tree')return cfg.by==='boss'?{line:2,on:['似然'],note1:'',note2:'老师给的不是对错，是三种各几成'}:{line:2,on:['分母'],note1:'',note2:'走到哪片叶子，就数那儿三种各几只，除以总数'};if(s==='share')return {line:2,on:['似然'],note1:'',note2:'每来一个尺寸，把握改一回；改多少，就记在它头上'};if(s==='lime')return {line:1,on:['Φ','K','λ','y'],note1:'一个字没改：Φ 是 36 块露没露，y 是网络给的分',note2:''};if(s==='net')return {line:1,on:['Φ'],note1:'Φ 是 40 枚图章挑出来的，最后一步还是一条线',note2:''};if(X.is('fool')||cfg.m==='slope')return {line:1,on:['Φ'],note1:'放大了看，弯的也是直的：坡就是附近那条线的 w',note2:''};if(s==='snow')return {line:1,on:['y'],note1:'给它看的 y，每一只企鹅都站在雪地上',note2:''};if(cfg.m==='cover')return {line:1,on:['Φ'],note1:'不看里头，只改 Φ，看答案变不变',note2:''};return {line:1,on:['Φ'],note1:'最后一步是一条线，所以每个 Φ 出了几分，拆得开',note2:''}};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,k)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${k}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,btns=(...a)=>`<div class="btns">${a.join('')}</div>`;
+const css3=c=>`rgb(${c.map(v=>Math.round(v*255)).join()})`,spr=(k,n=30)=>{const a=ART[k],h=a.length,w=a[0].length;let p='';a.forEach((l,r)=>[...l].forEach((ch,c)=>{if(ch!=='.')p+=`<rect x="${c}" y="${r}" width="1.04" height="1.04" fill="${css3(ch==='K'?[.20,.26,.42]:PAL[ch])}"/>`}));const s=9.4;return `<svg viewBox="${(w-s)/2} ${(h-s)/2} ${s} ${s}" width="${n}" height="${n}" aria-hidden="true">${p}</svg>`};
+const cut4=(x,r,k,n,w=52)=>{let p='';for(let a=0;a<n;a++)for(let b=0;b<n;b++){const i=r+a,j=k+b,o=i<0||j<0||i>=H||j>=H;p+=`<rect x="${b}" y="${a}" width="1.04" height="1.04" fill="${o?'#0E1730':css3([0,1,2].map(q=>x[q*HH+i*H+j]))}"/>`}return `<svg viewBox="0 0 ${n} ${n}" width="${w}" height="${w}" aria-hidden="true">${p}</svg>`};
+const asks=()=>`<div class="asks" role="group" aria-label="问哪一样">${[0,1,2,3].map(k=>`<button type="button" data-ask="${k}" class="${cfg.c===k?'on':''}" aria-pressed="${cfg.c===k}">${spr(k)}<span>${KIND[k]}</span></button>`).join('')}</div>`;
+const own={
+  tour:()=>asks()+btns(btn('rise','从头看一遍',1),btn('pic','换一张照片')),
+  walk:()=>btns(btn('walk','从头走一遍',1),btn('bird','换一只来问')),
+  teach:()=>seg('这棵小树',[['self','自己学的'],['boss','跟森林学的']],cfg.by,'by')+btns(btn('teach','从头教一遍',1)),
+  net:()=>seg('卡片上画',[['num','它的数'],['top','它最爱看的']],cfg.face,'face')+asks()+btns(btn('feed','从头喂一遍',1),btn('pic','换一张照片')),
+  cover:()=>asks()+btns(btn('scan','从头盖一遍',1),btn('pic','换一张照片')),
+  slope:()=>asks()+seg('哪张网络',[['fair','练好的'],['raw','一步没练的']],cfg.nt,'nt')+btns(btn('slope','从头传一遍',1),btn('pic','换一张照片')),
+  lime:()=>asks()+btns(btn('fit','从头试一遍',1),btn('seed','换一批随手盖的'),btn('pic','换一张照片')),
+  cam:()=>asks()+btns(btn('sum','从头算一遍',1),btn('pic','换一张照片')),
+  snow:()=>seg('照片',[[0,'雪地上的企鹅'],[1,'搬到石滩上'],[2,'企鹅走了']],cfg.tk,'tk')+btns(btn('swap','三张挨个问',1),btn('pic','换一张照片')),
+  make:()=>`<div class="asks" role="group" aria-label="放上去或拿走">${[0,1,2,3].map(k=>{const n=Q.p.it.some(q=>q[0]===k);return `<button type="button" data-put="${k}" class="${n?'on':''}" aria-pressed="${n}">${spr(k)}<span>${n?'拿走':'放上去'}</span></button>`}).join('')}</div>`+seg('地面',GROUND.map((g,i)=>[i,g]),Q.p.fl,'fl')+seg('问谁',[['fair','平常练的'],['snow','只认雪的']],cfg.nt,'nt')+seg('问它',[0,1,2,3].map(k=>[k,KIND[k]]),cfg.c,'ask'),
+  fool:()=>seg('怎么骗',[['dot','涂几格'],['haze','每格动一点点']],cfg.md,'md')+btns(btn('paint',cfg.md==='dot'?'从头涂一遍':'从头动一遍',1),btn('pic','换一张照片')),
+  share:()=>seg('问哪只',BIRDS.map(i=>[i,PG.SP[SPX[i]]]),cfg.big,'big')+btns(btn('enter','从头进一遍',1),btn('order','换个排法'),btn('all','24 种全走一遍'))
+};
+function status(){
+  const s=cfg.sc;if(s==='tree')return `<b>${cfg.by==='self'?'自己学的':'跟森林学的'}小树，切 ${cfg.cut} 刀，错 ${Q.t.bad.length} 只。</b> 往左是没过，往右是过了；台子上是没见过的 242 只，脚下红的走错了。后面亮着的，是同一只企鹅在 100 棵树里走过的路。`;
+  if(s==='share')return `<b>${Q.o.map((j,i)=>i<cfg.st?DIMS[j]:'').filter(Boolean).join('、')||'谁都没'}进场了。</b> 台阶多高，就是说它是${PG.SP[Q.w.c]}的把握；绿的是这一步涨的，橙的是跌的。右边四根，是 24 种排法平均下来各涨多少。`;
+  if(s==='snow')return `<b>同一张照片，两张网络。</b> 左边平常练的说${says(Q.A[0].z,0)}，右边只在雪地上见过企鹅的说${says(Q.A[1].z,0)}。站起来的，是给“有企鹅”加分的地方。照片里的东西能拖。`;
+  if(s==='net')return cfg.s>=0?`<b>选中了一张卡片。</b> 照片上站起来的，是它响的地方；蓝线是让它更响的，橙线是压着它的。再点一下就放开。`:`<b>越亮的卡片，这张照片上越响。</b> 蓝线给${KIND[cfg.c]}加分，橙线减分，越粗给得越多。点一张卡片，问问它自己。`;
+  if(X.is('fool'))return cfg.md==='dot'?`<b>涂了 ${Q.k} 格，它说${says(Q.z[0],0)}。</b> 站起来的，就是涂过的格子。`:`<b>每格最多动 ${F2(cfg.eps)}，它说${says(Q.z[0],0)}。</b> 照片看上去还是那张，只多了点杂色。`;
+  if(X.is('make'))return `<b>它说${[0,1,2,3].filter(k=>Q.z[k]>0).map(k=>'有'+KIND[k]).join('、')||'什么也没有'}。</b> 照片上的东西按住就能拖，杂物也行。`;
+  if(s==='four')return `<b>四种问法，问的都是${KIND[cfg.c]}。</b> 站得高的格子要紧，暗下去的不要紧。点右边的图标，换一样来问；照片里的东西能拖。`;
+  if(cfg.m==='cover')return Q.y?`<b>盖在这儿，${KIND[cfg.c]}从 ${F1(Q.z[cfg.c])} 分到 ${F1(Q.y[cfg.c])} 分。</b> 灰布接着拖。`:`<b>盖过 ${cfg.n} 个地方。</b> 站得高的，是一盖就掉分的。灰布能拖，照片里的东西也能拖。`;
+  if(cfg.m==='slope')return `<b>${cfg.nt==='raw'?'一步没练的网络，坡撒得到处都是。':'越陡的格子，站得越高。'}</b> 照片里的东西能拖，坡跟着变。`;
+  if(cfg.m==='lime')return `<b>试了 ${cfg.n} 张。</b> 小照片蓝框是说有，橙框是说没有，越亮的离原样越近，说话越响。站起来的，是最要紧的几块。`;
+  return `<b>站起来的加分，发橙的减分。</b> 后面那排是账本：蓝的加，橙的减，再添上底分，就是网络给的分。`;
+}
+function ui(){
+  const R=(k,n,t)=>{$('#n'+k).textContent=n;$('#r'+k).textContent=t},s=cfg.sc,c=cfg.c,K=KIND[c],z=Q.z&&Q.z[c];let L;
+  if(s==='tree')L=[['小树错',Q.t.bad.length+' 只'],['森林错',Q.S.bad+' 只'],['小树要答',Q.path.length-1+' 道'],['森林要答',Q.hops+' 道']];
+  else if(s==='share')L=[['现在的把握',near1(Q.v[cfg.st])],['谁都没进场',pc(Q.v[0])],[cfg.st?`${DIMS[Q.o[cfg.st-1]]}这回涨了`:'还没进场',cfg.st?sg((Q.v[cfg.st]-Q.v[cfg.st-1])*100,0)+' 个点':'—'],['它平均涨',cfg.st?sg(Q.w.m[Q.o[cfg.st-1]]*100,0)+' 个点':'—']];
+  else if(s==='snow')L=[['平常练的',`${F1(Q.A[0].z)} 分`],['只认雪的',`${F1(Q.A[1].z)} 分`],['照原样考','都是 100%'],['打乱了考','100%、56%']];
+  else if(X.is('fool'))L=[['有没有企鹅',F1(Q.z[0])+' 分'],['把握',near1(Q.b[0])],['原来',F1(Q.z0)+' 分'],cfg.md==='dot'?['涂了',Q.k+' 格']:['每格最多动',F2(cfg.eps)]];
+  else{L=[[K,F1(z)+' 分'],['把握',near1(Q.b[c])]];if(s==='net')L.push(['出力最多的',`第 ${best(Q.give)+1} 枚`],['选中的',cfg.s<0?'—':`第${'一二三'[stampOf(cfg.s)[0]]}层第 ${stampOf(cfg.s)[1]+1} 枚`]);else if(s==='four')L.push(['闭着眼瞎指',pc(HIT.blind,1)],['四种问法','95% 到 100%']);else if(cfg.m==='cover')L.push(Q.y?['盖在这儿剩',F1(Q.y[c])+' 分']:['掉得最多',Q.i>=0?F1(Q.D[Q.i])+' 分':'—'],['问了',cfg.n+' 遍']);else if(cfg.m==='slope')L.push(['最陡的一格',`${Q.top[0]+1} 行 ${Q.top[1]+1} 列`],['问了','1 遍']);else if(cfg.m==='lime')L.push(['最要紧的一块',Q.l?sg(Q.l.w[Q.i+1])+' 分':'—'],['线说得通',Q.l?pc(Q.l.fit):'—']);else L.push(['加分',sg(Q.add,1)],['减分',F1(Q.sub)])}
+  L.forEach((q,i)=>R(i+1,...q));
+  const S=(on,v,t,lab,mx,mn=0)=>{const e=$('#sT');e.disabled=!on;e.min=mn;if(mx!==undefined)e.max=mx;e.value=v;$('#vT').textContent=on?t:'—';$('#lT').textContent=lab||'—'},T=s==='tree'?[cfg.cut,cfg.cut+' 刀','小树切几刀',4,1]:s==='share'?[cfg.ord,`第 ${cfg.ord+1} 种`,'排法',23]:s==='net'?[cfg.lay,['还没看','第一层','第二层','第三层','四个答案'][cfg.lay],'看到哪了',4]:s==='lime'?[cfg.n/10,cfg.n+' 张','试了几张',20,1]:X.is('fool')?cfg.md==='dot'?[Q.k,Q.k+' 格','涂几格',Math.max(1,Q.F.L.length)]:[Math.round(cfg.eps*100),F2(cfg.eps),'最多动多少',10]:s==='four'?[cfg.up,cfg.up+' 种','立起来几种',4]:cfg.m==='cover'&&s==='photo'?[cfg.n,cfg.n+' 处','盖过几处',100]:null;
+  S(!!T,T?T[0]:0,T?T[1]:'',T?T[2]:'—',T?T[3]:10,T?T[4]:0);$('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const G='#00F2A9',GR='#94A3B8',B1='#7DD3FC',OR='#F9A866',W=sv.clientWidth||280,Hh=Math.round(118*clamp(W/280,.7,1)),put=h=>{sv.setAttribute('viewBox',`0 0 ${W} ${Hh}`);sv.innerHTML=h},tx=(x,y,s,c=GR,a='middle',b='')=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" fill="${c}" text-anchor="${a}"${b}>${s}</text>`,rc=(x,y,w,h,c,o=1)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(.5,w).toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="2" fill="${c}" fill-opacity="${o}"/>`,bd=' font-weight="700"',mk=x=>({x,c:'#0E7F66',dash:'3 3'});
+  const rows=(r,l)=>{const pp=v=>pc(v,v<.3?1:0);const n=r.length;put(r.map(([a,v,on,c],i)=>{const y=Hh*(i+.5)/n+1,w=v*(W-l-46),h=Math.min(11,Hh/n-6);return tx(l-6,y+4,a,on?'#E2E8F0':GR,'end')+rc(l,y-h/2,w,h,c||(on?G:B1),on?1:.42)+tx(l+6+w,y+4,pp(v),on?'#E2E8F0':GR,'start',bd)}).join(''))};
+  if(k==='cuts'){tt.innerHTML=TALL?'切几刀，错几成':`切几刀，错几成：<b style="color:#7DD3FC">蓝</b> 自己学${cfg.by==='boss'?'，<b style="color:#00F2A9">绿</b> 跟森林学':''}`;const L=a=>a.map((v,i)=>[i+1,v]);PG.chart(sv,{h:118,l:34,x:[1,4],y:[0,.25],xt:[[1,'1'],[2,'2'],[3,'3'],[4,'4 刀']],yt:[[0,'0'],[.1,'10%'],[.2,'20%']],grid:1,vs:[mk(cfg.cut),{x:2.75,c:'#EAF4FF',w:.001,t:'森林',dy:TALL?62:80}],lines:[{p:[[1,CUTS.top],[4,CUTS.top]],c:'#EAF4FF',dash:'4 3',w:1.4},{p:L(CUTS.self),c:B1,w:2},...(cfg.by==='boss'?[{p:L(CUTS.boss),c:G,w:2.2}]:[])]})}
+  else if(k==='hits'){tt.innerHTML=TALL?'指到东西身上的':'600 张照片，指到东西身上的占几成';rows([['瞎指',HIT.blind],['遮一遮',HIT.cover,1],['坡',HIT.slope],['画线',HIT.lime],['对账',HIT.cam]],TALL?46:54)}
+  else if(k==='ins'){tt.innerHTML=TALL?'坡有几成在东西身上':'坡有几成落在东西身上（600 张平均）';const raw=cfg.nt==='raw';rows([['瞎撒',INS.box],['没练的',INS.raw,raw],['练好的',INS.fair,!raw]],TALL?46:54)}
+  else if(k==='same'){tt.innerHTML=TALL?'两批说的是同一块':'换一批再试，最要紧的还是那块吗';PG.chart(sv,{h:118,l:34,x:[20,200],y:[.5,1],xt:[[20,'20'],[100,'100'],[200,'200 张']],yt:[[.5,'50%'],[.75,'75%'],[1,'100%']],grid:1,vs:cfg.n>=20?[mk(cfg.n)]:[],lines:[{p:SAME,c:G,w:2.2,fill:.1}]})}
+  else if(k==='exam'){tt.innerHTML=TALL?'有没有企鹅，对几成':'2,000 张，有没有企鹅，对几成';rows([['平常练的，原样考',1,0],['平常练的，打乱考',1,0],['只认雪的，原样考',1,0,OR],['只认雪的，打乱考',EXAM.snow[1],1,OR]].map(r=>TALL?[r[0].slice(0,2)+r[0].slice(5,7),...r.slice(1)]:r),TALL?50:100)}
+  else if(k==='fool'){if(cfg.md==='dot'){const z=[Q.z0,...Q.F.L.map(q=>q[2])],n=z.length-1,lo=Math.floor(Math.min(...z,-2)),hi=Math.ceil(Math.max(...z,2));tt.innerHTML=TALL?'涂几格，几分':'涂几格，有没有企鹅给几分';PG.chart(sv,{h:118,l:30,x:[0,Math.max(1,n)],y:[lo-1,hi+1],xt:[...Array(n+1)].map((_,i)=>[i,i===n?i+' 格':String(i)]).filter((_,i)=>n<8||i%5===0||i===n),yt:[[lo,fmt(lo,0)],[0,'0'],[hi,fmt(hi,0)]],grid:1,vs:[mk(Q.k)],lines:[{p:[[0,0],[Math.max(1,n),0]],c:'#EAF4FF',dash:'4 3',w:1.2},{p:z.map((v,i)=>[i,v]),c:G,w:2.2}],dots:[{x:Q.k,y:z[Q.k],c:G}]})}else{tt.innerHTML=TALL?'最多动多少，几成改口':'<b style="color:#00F2A9">绿</b> 没说成有　<b style="color:#F9A866">橙</b> 有说成没';PG.chart(sv,{h:118,l:34,x:[0,.1],y:[0,1.02],xt:[[0,'0'],[.06,'0.06'],[.1,'0.1']],yt:[[0,'0'],[.5,'50%'],[1,'100%']],grid:1,vs:[mk(cfg.eps)],lines:[{p:EPS.map(q=>[q[0],q[2]]),c:OR,w:2},{p:EPS.map(q=>[q[0],q[1]]),c:G,w:2.2}]})}}
+  else{tt.innerHTML=TALL?'认哪种，靠什么':'认哪一种，靠哪个尺寸（242 只平均）';const l=TALL?40:52,w=(W-l-4)/4,h=(Hh-20)/3;put(DIMS.map((d,j)=>tx(l+w*(j+.5),11,d)).join('')+WORK.map((r,i)=>tx(l-6,20+h*(i+.62),PG.SP[i],i===SPX[cfg.big]?'#E2E8F0':GR,'end')+r.map((v,j)=>rc(l+w*j+2,19+h*i,w-4,h-4,G,.08+v*2)+tx(l+w*(j+.5),20+h*(i+.62),fmt(v*100,0),'#F0F9FF','middle',bd)).join('')).join(''))}
+}
+/* ---------- 3D ---------- */
+const E={},MINT=0x00F2A9,ICE=0xEAF4FF,DARK=0x1A2640,BODY=0x24304C,BLUE=0x38BDF8,ORG=0xF97316,RED=0xF43F5E,GOLD=0xF5B94A,GREY=0x5B79B4,c0=new THREE.Color(),c1=new THREE.Color(),M4=new THREE.Matrix4(),QT=new THREE.Quaternion(),lam=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}),flat=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o}),lit=(k=.14)=>lam(0xffffff,{emissive:0xffffff,emissiveIntensity:k}),sm=k=>k<=0?0:k>=1?1:k*k*(3-2*k),mix=(a,b,k)=>a+(b-a)*k,UB=new THREE.BoxGeometry(1,1,1),UY=UB.clone().translate(0,.5,0),DISC=new THREE.CylinderGeometry(.5,.5,1,26),RX=a=>QT.setFromAxisAngle(V3(1,0,0),a),HIDE=V3(0,-60,0),I4=[0,1,2,3];
+const isl=(S,g,x,z,w,d,y=-.02)=>MV.island(S,{group:g,x,y,z,w,d,top:'body',delay:-1}),solo=(S,g,size,n=1,seed=3)=>PG.flock(S,{group:g,data:[...Array(n)].map((_,i)=>({i,sp:0,isl:0,sex:1,v:[46,18,200,4300]})),size,seed}),tag=(S,g,cls='',o={})=>S.label('',[0,-60,0],{group:g,cls,...o});
+const inst=(S,g,geo,m,n,col=DARK)=>{const q=new THREE.InstancedMesh(geo,m,n);q.frustumCulled=false;for(let i=0;i<n;i++){q.setColorAt(i,c0.set(col));q.setMatrixAt(i,M4.makeScale(1e-4,1e-4,1e-4).setPosition(0,-60,0))}S.add(g,q);q.put=(i,x,y,z,w,h,d,c)=>{q.setMatrixAt(i,M4.makeScale(Math.max(w,1e-4),Math.max(h,1e-4),Math.max(d,1e-4)).setPosition(x,y,z));if(c!==undefined)q.setColorAt(i,c.isColor?c:c0.set(c));return q};q.tip=(i,p,a,w,h,d,c)=>{q.setMatrixAt(i,M4.compose(p,RX(-a),V3(Math.max(w,1e-4),Math.max(h,1e-4),Math.max(d,1e-4))));if(c!==undefined)q.setColorAt(i,c.isColor?c:c0.set(c));return q};q.hide=i=>q.setMatrixAt(i,M4.makeScale(1e-4,1e-4,1e-4).setPosition(0,-60,0));q.end=k=>{if(k!==undefined)q.count=k;q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true};return q};
+// 往后仰着的板子：底边在 (x, z)，高 h，仰 a；lean 给中心，onB 给板子上一点
+const lean=(x,z,h,a,y=.05)=>V3(x,y+h/2*Math.cos(a),z-h/2*Math.sin(a)),onB=(o,x,y,d=0)=>V3(o.c.x+x,o.c.y+y*Math.cos(o.a)+d*Math.sin(o.a),o.c.z-y*Math.sin(o.a)+d*Math.cos(o.a));
+// 躺着的照片：n 张，每张 24 × 24 根小柱子，颜色就是照片的颜色；要紧的站起来，不要紧的暗下去，慢慢变
+const TH=.22,slabs=(S,g,n)=>{const N=n*HH,q=inst(S,g,UY,lit(.03),N),bk=inst(S,g,UB,lam(0xffffff),n,0x0E1730),B={q,bk,o:[],h:new Float32Array(N),H:new Float32Array(N),k:new Float32Array(N*3),K:new Float32Array(N*3),live:0};
+  const lay=b=>{const o=B.o[b];if(!o){bk.hide(b);for(let j=0;j<HH;j++)q.hide(b*HH+j);return}const u=o.s/H;bk.put(b,o.x,o.y-.05,o.z,o.s+.16,.09,o.s+.16);for(let j=0;j<HH;j++){const i=b*HH+j;q.setMatrixAt(i,M4.makeScale(u*.95,.03+B.h[i]*o.s*TH,u*.95).setPosition(o.x+(j%H-11.5)*u,o.y,o.z+(Math.floor(j/H)-11.5)*u));q.setColorAt(i,c0.setRGB(B.k[i*3],B.k[i*3+1],B.k[i*3+2]))}};
+  // o：摆在哪、多大；x：照片；M：每格多要紧（0 到 1，没有就平着）；w：哪些格另外上色 [颜色, 几成, 多高]；hf：都压低一点
+  B.set=(b,o,x,M,w,hf=1)=>{B.o[b]=o;if(!o)return;for(let j=0;j<HH;j++){const i=b*HH+j,m=M?.23+.77*M[j]:1;c0.setRGB(x[j]*m,x[HH+j]*m,x[2*HH+j]*m);const e=w&&w(j);if(e)c0.lerp(c1.set(e[0]),e[1]);B.K[i*3]=c0.r;B.K[i*3+1]=c0.g;B.K[i*3+2]=c0.b;B.H[i]=e&&e[2]!==undefined?e[2]:M?M[j]*hf:0}};
+  B.end=now=>{if(now||NV.RM){B.h.set(B.H);B.k.set(B.K);B.live=0}else B.live=1;for(let b=0;b<n;b++)lay(b);q.end();bk.end()};
+  B.tick=dt=>{if(!B.live)return;const e=Math.min(1,dt*(E.md||7));let m=0;for(let b=0;b<n;b++){if(!B.o[b])continue;for(let i=b*HH;i<(b+1)*HH;i++){const v=B.H[i]-B.h[i];m=Math.max(m,Math.abs(v));B.h[i]+=v*e}for(let i=b*HH*3;i<(b+1)*HH*3;i++){const v=B.K[i]-B.k[i];m=Math.max(m,Math.abs(v));B.k[i]+=v*e}}if(m<.004){B.h.set(B.H);B.k.set(B.K);B.live=0}for(let b=0;b<n;b++)if(B.o[b])lay(b);q.end()};
+  B.at=e=>{const h=S.pick(e,[q]);return h?{b:Math.floor(h.instanceId/HH),j:h.instanceId%HH}:null};B.cell=(e,b)=>{const o=B.o[b],p=PG.hit(S,e,o.y+.04);return p?[Math.floor((p.z-o.z)/o.s*H+12),Math.floor((p.x-o.x)/o.s*H+12)]:null};B.top=(b,j,y=.05)=>{const o=B.o[b],u=o.s/H;return V3(o.x+(j%H-11.5)*u,o.y+B.H[b*HH+j]*o.s*TH+y,o.z+(Math.floor(j/H)-11.5)*u)};return B};
+// 一大片小卡片：画在一张画布上，一格一张；u 是每张几像素
+const sheet=(S,g,cols,rows,w,u)=>{const cv=document.createElement('canvas');cv.width=cols*u;cv.height=rows*u;const x=cv.getContext('2d'),t=new THREE.CanvasTexture(cv);t.anisotropy=8;const h=w*rows/cols,m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),flat(0xffffff,{map:t}));S.add(g,m);x.fillStyle='#0A1122';x.fillRect(0,0,cv.width,cv.height);const tmp=document.createElement('canvas');tmp.width=tmp.height=H;const tx=tmp.getContext('2d'),im=tx.createImageData(H,H);
+  const D={m,w,h,cols,rows,o:null,place(px,z,a,y=.05){D.o={c:lean(px,z,h,a,y),a};m.position.copy(D.o.c);m.rotation.x=-a},pos:i=>onB(D.o,((i%cols)+.5)/cols*w-w/2,h/2-(Math.floor(i/cols)+.5)/rows*h,.05),
+    card(i,c,f){const X0=(i%cols)*u,Y0=Math.floor(i/cols)*u,b=Math.max(2,Math.round(u*.06));x.globalAlpha=1;x.fillStyle='#0A1122';x.fillRect(X0,Y0,u,u);if(!c)return;x.fillStyle=c;x.fillRect(X0+1,Y0+1,u-2,u-2);x.fillStyle='#0C1427';x.fillRect(X0+b,Y0+b,u-2*b,u-2*b);f(x,X0+b,Y0+b,u-2*b);x.globalAlpha=1},
+    photo(c,X0,Y0,z,v){for(let j=0;j<HH;j++){im.data[j*4]=v[j]*255;im.data[j*4+1]=v[HH+j]*255;im.data[j*4+2]=v[2*HH+j]*255;im.data[j*4+3]=255}tx.putImageData(im,0,0);c.imageSmoothingEnabled=false;c.drawImage(tmp,X0,Y0,z,z)},
+    end(){t.needsUpdate=true},at(e){const q=S.pick(e,[m]);return !q||!q.uv?-1:Math.min(rows-1,Math.floor((1-q.uv.y)*rows))*cols+Math.min(cols-1,Math.floor(q.uv.x*cols))}};return D};
+/* 各个场景摆在哪 */
+const PH=TALL?{x:0,y:0,z:-.75,s:4.9}:{x:-1.15,y:0,z:0,s:5.4},FR=TALL?{x:[-1.32,1.32],z:[-2.15,.5],s:2.45}:{x:[-2.62,.42],z:[-1.52,1.52],s:2.8},LM=TALL?{x:0,y:0,z:1.75,s:4.4}:{x:2.75,y:0,z:.1,s:4.5},WA=TALL?{c:20,r:10,w:5.5,x:0,z:-1.35,a:1.02}:{c:16,r:13,w:5.3,x:-2.7,z:2.3,a:1.32},SN=TALL?{x:[-1.42,1.42],z:-.9,s:2.6,az:1.5}:{x:[-2.35,2.35],z:-.75,s:3.9,az:2.35};
+const NT={ph:{x:-2.72,y:0,z:2.12,s:2.6},a:1.35,w1:4.6,x1:1.8,z1:3.42,w:8.4,z2:.12,y2:.06,z3:-2.78,y3:.22,za:-5.46,ya:.45};
+const seatOf=i=>{const s=cfg.sc;if(s==='net')return {x:-3.15+2.1*i,y:NT.ya,z:NT.za,w:1.7,d:.8,k:1};if(TALL)return {x:-1.98+1.32*i,y:0,z:s==='four'?3:cfg.m==='cover'?3.3:2.8,w:1.22,d:1,k:.78};return s==='four'?{x:3.55,y:0,z:-2.1+1.4*i,w:2.05,d:1.12,k:1}:{x:3.92,y:0,z:(X.sc().inset?-1.02:-1.5)+1.34*i,w:2.05,d:1.12,k:1}};
+const TR=TALL?{fc:13,fr:8,fx:.44,fz:.5,f0:-5.35,fh:.62,z0:-.7,z1:3.2,y0:.85,W:5.9,pd:1.9,sw:1.72,ps:.2}:{fc:20,fr:5,fx:.52,fz:.6,f0:-4.75,fh:.98,z0:-.8,z1:2.85,y0:.85,W:10.2,pd:1.9,sw:1.95,ps:.24};
+const SR=TALL?{x:i=>-2.2+1.1*i,w:.95,z:-1.1,h:2.6,bx:j=>-1.95+1.3*j,bz:2.35,bh:3.4}:{x:i=>-4.75+1.28*i,w:1.12,z:0,h:3,bx:j=>2.35+1.08*j,bz:0,bh:4.6};
+const BOX={four:()=>TALL?[PG.b3(-2.6,2.6,0,.55,-3.4,1.8),PG.b3(-2.6,2.6,0,1.1,2.6,3.55)]:[PG.b3(-4.1,1.9,-.1,.5,-3,3),PG.b3(2.4,4.6,-.1,1.25,-2.6,2.7)],
+  photo:()=>[PG.b3(PH.x-PH.s/2-.1,PH.x+PH.s/2+.1,-.1,.9,PH.z-PH.s/2-(X.vis('bill')||X.is(7)||X.is('make')?1.35:.1),PH.z+PH.s/2+.1),TALL?PG.b3(-2.6,2.6,0,1.1,2.3,cfg.m==='cover'?3.85:3.35):PG.b3(2.8,4.95,-.1,1.2,-1.6,X.sc().inset?3.6:3.1)],
+  lime:()=>[PG.b3(WA.x-WA.w/2,WA.x+WA.w/2,0,E.wl.h*Math.cos(WA.a)+.05,WA.z-E.wl.h*Math.sin(WA.a),WA.z),PG.b3(LM.x-LM.s/2-.1,LM.x+LM.s/2+.1,-.05,.8,LM.z-LM.s/2,LM.z+LM.s/2)],
+  snow:()=>[PG.b3(SN.x[0]-SN.s/2-.1,SN.x[1]+SN.s/2+.1,-.05,.85,SN.z-SN.s/2-.1,SN.z+SN.s/2),PG.b3(SN.x[0]-1,SN.x[1]+1,-.1,1.1,SN.az-.5,SN.az+.55)],
+  net:()=>[PG.b3(-4.25,4.25,0,.2,2.2,3.75),PG.b3(-4.25,4.25,.4,NT.ya+1.3,NT.za-.4,NT.za)],
+  tree:()=>[PG.b3(-TR.W/2,TR.W/2,-.1,.3,TR.z1-.4,TR.z1+TR.pd/2+.45),PG.b3(-TR.fc*TR.fx/2,TR.fc*TR.fx/2,0,TR.fh+.25,TR.f0,TR.f0+1)],
+  share:()=>TALL?[PG.b3(-2.75,2.75,0,SR.h+.75,SR.z-.4,SR.z+.6),PG.b3(-2.6,2.6,-.1,1.6,SR.bz-.3,SR.bz+.8)]:[PG.b3(-5.4,6.1,-.1,SR.h+.75,-.5,1)]};
+const DIR={four:PG.dir(.03,TALL?1.45:1.1,1),photo:PG.dir(.03,TALL?1.4:1.05,1),lime:PG.dir(.02,TALL?1.45:1.15,1),snow:PG.dir(.02,TALL?1.35:1.05,1),net:PG.dir(.02,TALL?1.5:1.12,1),tree:PG.dir(.02,TALL?1.05:.78,1),share:PG.dir(TALL?.05:.1,TALL?.62:.42,1)};
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-4:-3.4,maxParticles:500,particleSize:.05});X.S=S;MV.view(S,'raised',{fov:30});
+  photoS(S);netS(S);limeS(S);treeS(S);shareS(S);S.box('all',{x:0,y:1.4,w:14,h:9});MV.stars(S);S.hover(hover);hands(S);S.onFrame(frame);return S;
+}
+/* 照片、四个答案、灰布、账本 */
+function photoS(S){
+  E.pb=slabs(S,'photo',4);E.pl=I4.map(()=>tag(S,'photo',TALL?'sm':''));E.ap=inst(S,'photo',UB,lam(0xffffff),6,BODY);E.as=inst(S,'photo',UB,lit(.08),6*81);E.ab=inst(S,'photo',UY,lit(.14),12);E.af=PG.bars(S,{group:'photo',n:8,size:.045,color:MINT});E.al=[0,1,2,3,4,5].map(()=>tag(S,'photo',TALL?'num':''));E.gd=solo(S,'photo',TALL?.42:.5,1);E.gd.color(0,0x2FD39A);E.g0=null;
+  E.cl=new THREE.Mesh(UB,lam(0xA9B4C6,{transparent:true,opacity:.9}));E.cl.position.copy(HIDE);S.add('cloth',E.cl);E.ct=V3(0,0,0);
+  E.bb=inst(S,'bill',UB,lit(.12),6);E.bl=I4.map(()=>tag(S,'bill',TALL?'num':''));E.bt=[1,1,1];
+}
+function ans(L){                                                     // L：每个答案 {k 哪一样, p 柱子多高, z 几分, o 摆在哪, on 现在问的}
+  let n=0;for(let i=0;i<6;i++){const a=L[i],l=E.al[i];if(!a){E.ap.hide(i);for(let q=0;q<81;q++)E.as.hide(i*81+q);E.ab.hide(i*2);E.ab.hide(i*2+1);l.p.copy(HIDE);continue}const o=a.o,k=o.k,u=.094*k,A=ART[a.k],h=A.length,w=A[0].length,sx=o.x-o.w*.21,b={c:lean(sx,o.z+o.d*.26,h*u,.42,o.y+.05),a:.42};E.ap.put(i,o.x,o.y-.03,o.z,o.w,.12,o.d,a.on?0x1C4A50:BODY);
+    for(let q=0;q<81;q++){const r=Math.floor(q/9),c=q%9,ch=r<h&&c<w?A[r][c]:'.';if(ch==='.'){E.as.hide(i*81+q);continue}const P=ch==='K'?[.24,.30,.46]:PAL[ch];E.as.tip(i*81+q,onB(b,(c-(w-1)/2)*u,((h-1)/2-r)*u),.42,u*.97,u*.97,u*1.3,c1.setRGB(...P))}
+    const bx=o.x+o.w*.3,bw=.3*k,H1=1.05*k;E.ab.put(i*2,bx,o.y+.03,o.z,bw+.08,.03,bw+.08,0x33446B);E.ab.put(i*2+1,bx,o.y+.05,o.z,bw,Math.max(.012,a.p*H1),bw,a.on?MINT:GREY);l.el.innerHTML=a.z===null?'？':TALL?a.z>0?`<b>有</b> ${F1(a.z)}`:`没有 ${F1(a.z)}`:a.z>0?`<b>有</b>　${F1(a.z)} 分`:`没有　${F1(a.z)} 分`;l.el.className='lb'+(TALL?' num':'')+(a.on?' ac':'');l.p.set(o.x+(TALL?0:o.w*.1),o.y+(TALL?1.02:Math.max(.98*k,a.p*H1+.24)),o.z-(TALL?.1:0));
+    if(a.on){const x0=o.x-o.w/2-.05,x1=o.x+o.w/2+.05,z0=o.z-o.d/2-.05,z1=o.z+o.d/2+.05,y=o.y+.04,P=[V3(x0,y,z0),V3(x1,y,z0),V3(x1,y,z1),V3(x0,y,z1)];P.forEach((p,j)=>E.af.set(n++,p,P[(j+1)%4]))}}
+  E.ap.end();E.as.end();E.ab.end();E.af.end(n);
+}
+const tallOf=z=>z>0?.25+.75*Math.min(1,z/25):0,four4=()=>{const w=cfg.sc==='net'&&cfg.lay<4,v=cfg.m==='cover'&&cfg.sc==='photo'?Q.y||(E.run&&E.run.name==='scan'&&cfg.n?Q.J.cov.Z[cfg.n-1]:Q.z):Q.z;ans(I4.map(k=>({k,p:w?0:tallOf(v[k]),z:w?null:v[k],o:seatOf(k),on:k===cfg.c})))};      // 柱子多高：说有的至少四分之一，分越高越高
+function guide(to,now){const s=E.gd.s[0];if(!to){E.gd.put(0,HIDE);E.g0=null;return}if(now||NV.RM||!E.g0)E.gd.put(0,to);else if(E.g0.distanceTo(to)>.05)E.gd.walk(0,[to],{dur:.7});E.g0=to.clone()}
+function drawPhoto(){
+  const s=cfg.sc,x=Q.x,B=E.pb;if(s==='four'){I4.forEach(i=>{const o={x:FR.x[i%2],y:0,z:FR.z[i>>1],s:FR.s};B.set(i,o,x,Q.M[i]);const l=E.pl[i];l.el.innerHTML=(Q.M[i]?'<b>':'')+MN[FOUR[i]]+(Q.M[i]?'</b>':'')+(TALL?'':`　问 ${[100,1,200,1][i]} 遍`);l.p.set(o.x,.1,o.z+o.s/2+.17)});B.end(E.snap);four4();guide(TALL?null:V3(2.15,0,seatOf(cfg.c).z),E.snap);return}
+  if(s==='snow'){[0,1].forEach(i=>{const a=Q.A[i],o={x:SN.x[i],y:0,z:SN.z,s:SN.s},g=lift(grow(a.m,12),'cam');B.set(i,o,x,g);E.pl[i].el.innerHTML=i?'<b>只在雪地上见过企鹅的</b>':'<b>平常练的</b>';E.pl[i].p.set(o.x,.1,o.z-o.s/2-.3)});[2,3].forEach(i=>{B.set(i,null);E.pl[i].p.copy(HIDE)});B.end(E.snap);ans(Q.A.map((a,i)=>({k:0,p:tallOf(a.z),z:a.z,o:{x:SN.x[i],y:0,z:SN.az,w:TALL?1.5:2.05,d:1.1,k:TALL?.85:1},on:a.z>0})));guide(null);return}
+  const o=s==='net'?NT.ph:s==='lime'?LM:PH;[1,2,3].forEach(i=>B.set(i,null));E.pl.forEach(l=>l.p.copy(HIDE));let M=Q.M||null,w=null,v=x;
+  if(s==='net'){if(cfg.s>=0){const [l,f]=stampOf(cfg.s),h=SZ[l],m=Q.r.T[l].y.slice(f*h*h,(f+1)*h*h),k=Math.max(...m,1e-9);M=(l?grow(m,12):Float64Array.from(m)).map(q=>q/k)}}
+  else if(X.is('fool')){v=Q.y;if(cfg.md==='dot'){const S1=new Set(Q.F.L.slice(0,Q.k).map(q=>q[0]*H+q[1]));w=j=>S1.has(j)?[MINT,0,.42]:null}}
+  else if(cfg.m==='cam'&&cfg.up){const g=grow(Q.m,12),m=Math.max(...g,.6);w=j=>g[j]<-1e-9?[ORG,Math.min(.6,.06-g[j]/m*1.8),0]:null}
+  if(s==='photo'&&cfg.m==='cover'){const c=cfg.cl||(cfg.n&&E.run&&E.run.name==='scan'?SPOT[cfg.n-1]:null);E.at=c;if(c){const [r,k]=c;w=j=>{const a=Math.floor(j/H),b=j%H;return a>=r&&a<r+5&&b>=k&&b<k+5?[0x7C879B,1,0]:null}}}
+  B.set(0,o,v,M,w,s==='photo'&&cfg.m==='cover'&&E.at?.28:1);B.end(E.snap);if(s==='lime'){ans([]);guide(null);drawWall();return}four4();if(s==='net'){guide(null);drawNet();return}
+  if(cfg.m==='cover'){const c=E.at,u=PH.s/H;if(c)E.ct.set(PH.x+(c[1]+2-11.5)*u,.4,PH.z+(c[0]+2-11.5)*u);else if(TALL)E.ct.set(PH.x+PH.s/2-2.5*u,.1,PH.z+PH.s/2+.42);else E.ct.set(2.2,.06,1.9);E.cl.scale.set(5*u,.12,c||!TALL?5*u:.5);if(E.snap||NV.RM||E.cl.position.y<-9)E.cl.position.copy(E.ct)}else guide(TALL?null:V3(2.25,0,seatOf(cfg.c).z),E.snap);
+  if(cfg.m==='cam')drawBill();
+}
+/* 账本：立在照片后头的一块斜板，加分往右，减分往回，剩下的就是分数 */
+const BO=()=>({c:lean(PH.x,PH.z-PH.s/2-.12,1.45,.95,.02),a:.95});
+function drawBill(){
+  const o=BO(),W=PH.s,s=Q.add+Q.sub+Q.b0,lo=Math.min(0,s,Q.add+Q.sub),hi=Math.max(Q.add,1),x0=-W/2+(TALL?1.35:1.55),x1=W/2-.2,fx=v=>x0+(v-lo)/(hi-lo)*(x1-x0),[a,b,t]=E.bt,bar=(i,u,v,y,c)=>{const p=fx(Math.min(u,v)),q=fx(Math.max(u,v));E.bb.tip(i,onB(o,(p+q)/2,y,.07),o.a,Math.max(.03,q-p),.27,.12,c)};E.bb.tip(0,onB(o,0,0,-.03),o.a,W+.15,1.45,.08,0x121C36);
+  bar(1,0,Q.add*a,.46,BLUE);bar(2,Q.add+Q.sub*b,Q.add,.06,0xE8792B);if(!b)E.bb.hide(2);bar(3,0,s*t,-.42,ICE);if(!t)E.bb.hide(3);E.bb.tip(4,onB(o,fx(0),0,.02),o.a,.02,1.3,.06,0x5B6C92);E.bb.hide(5);E.bb.end();
+  const L=[[`加分 <b>${a>=1?sg(Q.add,1):''}</b>`,.46,fx(Q.add*a)],[b?`减分 <b>${b>=1?fmt(Q.sub,1):''}</b>`:'',.06,fx(Q.add)],[t?`合计 <b>${t>=1?F1(s):''}</b>`:'',-.42,fx(Math.max(0,s*t))]];L.forEach(([h,y,p],i)=>{const l=E.bl[i];l.el.innerHTML=h;l.p.copy(onB(o,-W/2+(TALL?.62:.74),y,.16))});E.bl[3].p.copy(HIDE);
+}
+/* 四十张卡片：一枚图章一张 */
+function netS(S){
+  E.nk=[sheet(S,'net',4,2,NT.w1,108),sheet(S,'net',8,2,NT.w,108),sheet(S,'net',8,2,NT.w,108)];E.nk[0].place(NT.x1,NT.z1,NT.a,.02);E.nk[1].place(0,NT.z2,NT.a,NT.y2);E.nk[2].place(0,NT.z3,NT.a,NT.y3);E.nl=PG.bars(S,{group:'net',n:220,size:.03,opacity:.9});E.nt=[0,1,2].map(i=>{const l=tag(S,'net','sm');l.el.innerHTML=TALL?['第一层','第二层','第三层'][i]:['<b>第一层</b> 一次看 3 × 3 格','<b>第二层</b> 一次看 8 × 8 格','<b>第三层</b> 一次看 12 × 12 格'][i];const k=E.nk[i];l.p.copy(onB(k.o,-k.w/2+(TALL?.5:1.05),-k.h/2-(i===2?.14:.2),.02));return l});
+}
+const deckAt=s=>s<8?[E.nk[0],s]:s<24?[E.nk[1],s-8]:[E.nk[2],s-24];
+function face(x,X0,Y0,z,s){                                          // 卡片上画什么：它的数（一行一张图，九个位置），或者它最爱看的那一块
+  const [l,f]=stampOf(s);if(cfg.face==='num'){const P=NET.fair[2*l],C=WIDE[l],F=WIDE[l+1];let m=0;for(let c=0;c<C*9;c++)m=Math.max(m,Math.abs(P[c*F+f]));for(let c=0;c<C;c++)for(let q=0;q<9;q++){const v=P[(c*9+q)*F+f]/m,g=x.globalAlpha;x.fillStyle=v>0?'#38BDF8':'#F97316';x.globalAlpha=g*Math.min(1,.06+Math.abs(v)**.8);x.fillRect(X0+q*z/9,Y0+c*z/C,z/9-.8,z/C-.8);x.globalAlpha=g}return}
+  const [i,r,k]=LIKE[s][0],n=SEES[l],[a,b]=windowOf(l,r,k),X2=shotOf(i);for(let p=0;p<n;p++)for(let q=0;q<n;q++){const u=a+p,v=b+q;x.fillStyle=u<0||v<0||u>=H||v>=H?'#0B1222':css3([0,1,2].map(c=>X2[c*HH+u*H+v]));x.fillRect(X0+q*z/n,Y0+p*z/n,z/n+.4,z/n+.4)}
+}
+function drawNet(){
+  for(let s=0;s<40;s++){const [d,i]=deckAt(s),[l]=stampOf(s),on=cfg.lay>l,k=on?Q.act[s].k**1.6:0,sel=cfg.s===s;c0.set(0x26324E).lerp(c1.set(sel?GOLD:MINT),sel?1:Math.min(1,k*1.15));d.card(i,'#'+c0.getHexString(),(x,a,b,z)=>{x.globalAlpha=cfg.lay===0&&cfg.face==='num'?.75:on?.3+.7*k:.26;face(x,a,b,z,s)})}E.nk.forEach(d=>d.end());
+  let n=0;const line=(p,q,v,m)=>{const k=Math.abs(v)/m;if(k<.04)return;const m1=p.clone().add(q).multiplyScalar(.5);m1.y+=.5+p.distanceTo(q)*.16;let a=p;for(let i=1;i<=7;i++){const u=i/7,b=V3(0,0,0).addScaledVector(p,(1-u)**2).addScaledVector(m1,2*u*(1-u)).addScaledVector(q,u*u);E.nl.set(n++,a,b,v>0?BLUE:ORG,.014+.07*k);a=b}},t=seatOf(cfg.c),goal=V3(t.x,t.y+.12,t.z+t.d/2-.05);if(cfg.lay>=4){const s=cfg.s,g=Q.give,m=Math.max(...[...g].map(Math.abs),1e-9);if(s<0||s>=24)for(let k=0;k<16;k++)if(s<0||s===24+k)line(E.nk[2].pos(k),goal,g[k],m);if(s>=8){const l=stampOf(s)[0],f=Q.from,e=Math.max(...[...f].map(Math.abs),1e-9),[d,i]=deckAt(s),to=d.pos(i);for(let k=0;k<f.length;k++)line(E.nk[l-1].pos(k),to,f[k],e)}}E.nl.end(n);
+}
+/* 二百张随手盖过的小照片 */
+function limeS(S){E.wl=sheet(S,'lime',WA.c,WA.r,WA.w,58);E.wl.place(WA.x,WA.z,WA.a,.02);E.wk='';E.wn=0;E.wt=tag(S,'lime',TALL?'sm':'');E.wt.p.copy(onB(E.wl.o,0,-E.wl.h/2-.16,.1));E.pf=PG.bars(S,{group:'lime',n:4,size:.05,color:GOLD})}
+function drawWall(){
+  const L=Q.J.lim,k=Q.key+cfg.c+','+cfg.seed+cfg.nt;if(E.wk!==k){E.wk=k;E.wn=0;for(let i=0;i<WA.c*WA.r;i++)E.wl.card(i,null)}if(cfg.n<E.wn){for(let i=cfg.n;i<E.wn;i++)E.wl.card(i,null);E.wn=cfg.n}
+  for(let i=E.wn;i<cfg.n;i++){const F=L.F[i],K=L.K[i],v=Float64Array.from(Q.x);for(let c=0;c<3;c++)for(let j=0;j<HH;j++)if(!F[Math.floor(Math.floor(j/H)/4)*6+Math.floor(j%H/4)])v[c*HH+j]=.5;c0.set(0x16213C).lerp(c1.set(L.y[i]>0?BLUE:ORG),Math.min(1,.42+K*1.8));E.wl.card(i,'#'+c0.getHexString(),(x,a,b,z)=>{x.globalAlpha=Math.min(1,.55+K*1.4);E.wl.photo(x,a,b,z,v)})}E.wn=cfg.n;E.wl.end();
+  E.wt.el.innerHTML=cfg.n?`<b>${cfg.n}</b> 张，每张盖住一半左右`:'还没开始试';if(Q.l){const r=Math.floor(Q.i/6),q=Q.i%6,u=LM.s/6,x=LM.x-LM.s/2+q*u,z=LM.z-LM.s/2+r*u,y=.05+LM.s*TH*Math.min(1,Math.max(0,Q.l.w[Q.i+1])/FLOORS.lime)+.03,P=[V3(x,y,z),V3(x+u,y,z),V3(x+u,y,z+u),V3(x,y,z+u)];P.forEach((p,i)=>E.pf.set(i,p,P[(i+1)%4]));E.pf.end(4)}else E.pf.end(0);
+}
+/* 后面一片森林，前面一棵小树 */
+function treeS(S){
+  isl(S,'tree',0,TR.f0+(TR.fr-1)*TR.fz/2,TR.fc*TR.fx+.3,TR.fr*TR.fz+.25);E.fb=PG.bars(S,{group:'tree',n:2600,size:.013});E.fl=inst(S,'tree',UB,lit(.25),1400);E.fr=null;E.fL=-1;E.tn=inst(S,'tree',UB,lit(.06),4,BODY);E.tp=inst(S,'tree',UB,lam(0xffffff),5,BODY);E.te=PG.bars(S,{group:'tree',n:10,size:.06});E.tq=[0,1,2,3].map(()=>tag(S,'tree'));E.tl=[0,1,2,3,4].map(()=>tag(S,'tree',TALL?'sm':''));E.tc=tag(S,'tree',TALL?'sm':'');E.tc.p.set(TALL?-1.75:0,TR.fh+.42,TR.f0);
+  E.tk=null;E.td=inst(S,'tree',DISC,lam(0xffffff,{emissive:0xffffff,emissiveIntensity:.3}),244,RED);E.tb=PG.balls(S,{group:'tree',n:260,r:TALL?.045:.055});E.tS='';E.rt=9;E.lt=100;
+}
+function plant(){                                                    // 森林只种一回：每棵树的每个叉在哪，画在哪根棍子上
+  if(E.fr)return;const O=school().O;E.fr=[];let n=0,m=0;O.forEach((T,b)=>{const P=[],w=TR.fx*.84,x0=(b%TR.fc-(TR.fc-1)/2)*TR.fx,z0=TR.f0+Math.floor(b/TR.fc)*TR.fz,dep=[0],lx=[];let L=0,D=1;const go=(i,d)=>{dep[i]=d;D=Math.max(D,d);if(T[i][0]<0)return lx[i]=L++;return lx[i]=(go(T[i][0],d+1)+go(T[i][1],d+1))/2};go(0,0);T.forEach((t,i)=>P[i]=V3(x0+((lx[i]+.5)/L-.5)*w,.14+dep[i]/D*(TR.fh-.14),z0));const e=[];T.forEach((t,i)=>{if(t[0]>=0)[t[0],t[1]].forEach(k=>e[k]=n++)});e[0]=n++;const f=[];T.forEach((t,i)=>{if(t[0]<0)f[i]=m++});E.fr.push({T,P,e,f,x0,z0})});E.fn=[n,m];
+}
+function lightWood(){                                                // 亮着的：这只企鹅在前 E.lt 棵树里走过的路
+  plant();const k=cfg.who+','+E.lt;if(E.fL===k)return;E.fL=k;E.fr.forEach((t,b)=>{const on=new Set(b<E.lt?pathOf(t.T,Q.x):[]);E.fb.set(t.e[0],V3(t.P[0].x,0,t.z0),t.P[0],on.size?MINT:0x3B4C70,on.size?.026:.02);t.T.forEach((q,i)=>{if(q[0]>=0)[q[0],q[1]].forEach(c=>{const h=on.has(c);E.fb.set(t.e[c],t.P[i],t.P[c],h?MINT:0x33446B,h?.026:.012)});else{const h=on.has(i),s=h?TALL?.075:.1:TALL?.032:.042;E.fl.put(t.f[i],t.P[i].x,t.P[i].y+.01,t.z0,s,s,s,c0.set(PG.COL[best(q[4])]).multiplyScalar(h?1.15:.62))}})});E.fb.end(E.fn[0]);E.fl.end(E.fn[1]);
+}
+function spec(T){                                                    // 小树每个叉、每片叶子摆在哪
+  const L=[],dep=[];let D=1;const go=(i,d)=>{dep[i]=d;D=Math.max(D,d);if(T[i][0]<0){L.push(i);return}go(T[i][0],d+1);go(T[i][1],d+1)};go(0,0);const w=TR.W/L.length,P=[],x=i=>T[i][0]<0?(L.indexOf(i)+.5)*w-TR.W/2:(x(T[i][0])+x(T[i][1]))/2;T.forEach((t,i)=>P[i]=t[0]<0?V3(x(i),0,TR.z1):V3(x(i),TR.y0*(1-dep[i]/(D+.35)),TR.z0+(TR.z1-TR.pd/2-.75-TR.z0)*dep[i]/Math.max(1,D-1)*(D>1?1:0)));return {L,P,w:Math.min(w-.16,TALL?1.9:3),D};
+}
+const seats=(m,cx,cz,w,d)=>{const mx=TALL?.21:.27,c=Math.max(1,Math.ceil(Math.sqrt(m*w/d))),r=Math.ceil(m/c),dx=Math.min(mx,w/c),dz=Math.min(mx*1.05,d/Math.max(1,r));return [...Array(m)].map((_,i)=>V3(cx+(i%c-(Math.min(c,m)-1)/2)*dx,0,cz+(Math.floor(i/c)-(r-1)/2)*dz))};
+function drawTree(){
+  const {T}=Q,g=spec(T),S=Q.S;E.sp=g;if(!E.tk){E.tk=PG.flock(X.S,{group:'tree',data:S.J.map(i=>BIRD[i]),size:TR.ps,seed:4});E.tx=new Map(S.J.map((i,k)=>[i,k]));E.tw=[]}
+  const on=new Set(Q.path.slice(0,E.rt+1));let a=0,b=0,e=0;T.forEach((t,i)=>{if(t[0]>=0){const p=g.P[i];E.tn.put(a,p.x,p.y-.08,p.z,TR.sw,.13,TALL?.42:.5,on.has(i)?0x1C5A58:0x2A3858);const l=E.tq[a++];l.el.innerHTML=`${DIMS[t[2]]}过 <b>${num(t[3],t[2])}</b>？`;l.el.className='lb'+(on.has(i)?' ac':'');l.p.set(p.x,p.y+.16,p.z+.05);[t[0],t[1]].forEach(c=>{const q=g.P[c],h=on.has(c);E.te.set(e++,V3(p.x+(q.x>p.x?1:-1)*.3,p.y-.05,p.z+.1),V3(q.x,q.y+(T[c][0]<0?.02:-.05),q.z-(T[c][0]<0?TR.pd/2:.2)),h?MINT:0x4A5E8C,h?.085:.05)})}
+    else{const p=g.P[i],k=best(t[4]),h=on.has(i);E.tp.put(b,p.x,-.05,p.z,g.w,.1,TR.pd,c0.set(BODY).lerp(c1.set(PG.COL[k]),h?.42:.22));const l=E.tl[b++];l.el.innerHTML=`<b>${PG.SP[k]}</b>${TALL&&g.L.length>4?'<br>':' '}${near1(t[4][k])}`;l.p.set(p.x,0,p.z+TR.pd/2+(TALL&&g.L.length>4?.36:.24))}});for(let i=a;i<4;i++){E.tn.hide(i);E.tq[i].p.copy(HIDE)}for(let i=b;i<5;i++){E.tp.hide(i);E.tl[i].p.copy(HIDE)}E.tn.end();E.tp.end();E.te.end(e);
+  const key=cfg.by+cfg.cut,bad=new Set(Q.t.bad),pos=[];g.L.forEach(l=>{const I=S.J.filter(i=>Q.t.L.get(i)===l).sort((p,q)=>bad.has(p)-bad.has(q)||p-q),s=seats(I.length,g.P[l].x,g.P[l].z-.02,g.w-.18,TR.pd-.32);I.forEach((i,k)=>pos[E.tx.get(i)]=s[k])});const wi=E.tx.get(cfg.who),end=g.P[Q.path[Q.path.length-1]];
+  S.J.forEach((i,k)=>{const me=i===cfg.who,p=me?V3(end.x,0,end.z+TR.pd/2-.12):pos[k],s=E.tk.s[k];E.tk.look(k,{k:me?1.9:1},E.snap);if(me&&E.wk2){if(!E.run||!E.run.f)E.tk.put(k,g.P[0]);return}if(E.snap||NV.RM||!E.tw[k])E.tk.put(k,p);else if(E.tw[k].distanceTo(p)>.02)E.tk.walk(k,[p],{dur:.9,delay:(k*37%23)/60});E.tw[k]=p});E.tS=key;E.tz=1;lightWood();E.tc.el.innerHTML=TALL?`<b>森林</b> 错 ${S.bad} 只`:`<b>森林</b>　100 棵树，错 ${S.bad} 只`;
+}
+const route=()=>{const g=E.sp,P=Q.path.map((i,k)=>{const p=g.P[i];return k<Q.path.length-1?V3(p.x,p.y,p.z+.02):V3(p.x,0,p.z+TR.pd/2-.12)});return P};
+/* 四个尺寸排队进场：台阶一级一级往上 */
+function shareS(S){
+  E.sk=inst(S,'share',UY,lit(.08),10,BODY);E.sb=inst(S,'share',UY,lit(.12),8,BODY);E.sd=PG.balls(S,{group:'share',n:96,r:TALL?.05:.05});E.sl=[0,1,2,3,4].map(()=>tag(S,'share'));E.sn=[0,1,2,3,4].map(()=>tag(S,'share',TALL?'sm':''));E.sm=[0,1,2,3].map(()=>tag(S,'share'));E.so=[0,1,2,3].map(()=>tag(S,'share',TALL?'sm':''));E.sp2=PG.flock(S,{group:'share',data:BIRDS.map(i=>BIRD[i]),size:TALL?.62:.72,seed:5,st:[0,1,2,3].map(j=>[PG.mean(VV.map(v=>v[j])),PG.sd(VV.map(v=>v[j]))])});E.sq=-1;isl(S,'share',(SR.x(0)+SR.x(4))/2,SR.z,SR.x(4)-SR.x(0)+SR.w+.25,1.6);isl(S,'share',(SR.bx(0)+SR.bx(3))/2,SR.bz,SR.bx(3)-SR.bx(0)+1.1,1.5);
+}
+function drawShare(){
+  const {w,o,v,x}=Q,st=cfg.st;for(let i=0;i<5;i++){const on=i<=st,h=on?v[i]*SR.h:.02,l=i&&on?v[i-1]*SR.h:0,lo=i?Math.min(l,h):h,hi=Math.max(l,h),X0=SR.x(i);E.sk.put(i,X0,0,SR.z,SR.w,Math.max(.02,lo),1.2,on?0x35456E:0x222E4A);if(i&&on)E.sk.put(5+i,X0,lo,SR.z,SR.w,Math.max(.01,hi-lo),1.2,h>=l?0x17C48E:0xE8792B);else E.sk.hide(5+i);E.sl[i].el.innerHTML=on?`<b>${near1(v[i])}</b>${i&&!TALL?`　${sg((v[i]-v[i-1])*100,0)}`:''}`:'';E.sl[i].p.set(X0,hi+.2+(i===st?SR.h*.33:0),SR.z);const j=o[i-1];E.sn[i].el.innerHTML=i?`<b>${DIMS[j]}</b>${TALL?'':`<br>${num(x[j],j)} ${UNIT[j]}`}`:TALL?'没进场':'<b>谁都没</b><br>进场';E.sn[i].p.set(X0,-.05,SR.z+(TALL?.98:1.05))}E.sk.end();
+  const n=cfg.all;let k=0;for(let j=0;j<4;j++){const m=n?w.R.slice(0,n).reduce((a,r)=>a+r[j],0)/n:0,h=m*SR.bh,X0=SR.bx(j);E.sb.put(j,X0,0,SR.bz,.52,.02,.52,0x33446B);E.sb.put(4+j,X0,Math.min(0,h),SR.bz,.44,Math.max(.012,Math.abs(h)),.44,h>=0?0x17C48E:0xE8792B);E.so[j].el.innerHTML=`<b>${DIMS[j]}</b>`;E.so[j].p.set(X0,-.05,SR.bz+(TALL?.95:1.05));let top=h;for(let q=0;q<n;q++){const y=w.R[q][j]*SR.bh;top=Math.max(top,y);const me=q===cfg.ord;E.sd.set(k++,V3(X0+((q*7)%24/24-.5)*.42,Math.max(.03,y),SR.bz+.42),me?GOLD:0x7DA8E8,me?1.7:.8)}E.sm[j].el.innerHTML=n?`<b>${sg(m*100,0)}</b>`:'';E.sm[j].p.set(X0,top+.24,SR.bz)}E.sb.end();E.sd.end(k);
+  BIRDS.forEach((b,i)=>{const me=b===cfg.big,to=V3(SR.x(st),v[st]*SR.h,SR.z+.1);E.sp2.look(i,{k:me?1:0},E.snap);if(!me)return;if(E.snap||NV.RM||E.sq!==b)E.sp2.put(i,to);else if(E.sp2.s[i].p.distanceTo(to)>.03)E.sp2.walk(i,[to],{dur:.42});});E.sq=cfg.big;
+}
+function draw(){if(!X.S)return;({tree:drawTree,share:drawShare})[cfg.sc]?({tree:drawTree,share:drawShare})[cfg.sc]():drawPhoto()}
+
+/* ---------- 动画 ---------- */
+const turnBy=(L,gap,set,tail=.4)=>{let k=-1;return t=>{const i=Math.min(L.length-1,Math.floor(t/gap));if(i!==k){k=i;set(L[i],i);recalc();X.refresh(true)}return t>=gap*L.length-tail}},shoot=(from,n,c,to)=>{if(NV.RM)return;c=new THREE.Color(c);for(let i=0;i<n;i++)X.S.spark(from(i),to(i),{delay:Math.random()*.7,color:c})};
+const others=()=>{const h=there(Q.p),L=I4.filter(k=>h[k]&&k!==E.c1);return L.length?L[0]:E.c1};
+const RUN={
+  rise:()=>{let k=0;return t=>{const g=t>.5?t>1.7?t>2.9?t>4.1?4:3:2:1:0;if(g!==cfg.up&&k<9){cfg.up=g;recalc();X.refresh()}if(t>6.4&&k<9){k=9;cfg.c=E.c1;recalc();X.refresh(true)}return t>8.4}},
+  walk:()=>{const i=E.tx.get(cfg.who),P=route(),n=P.length;E.tk.put(i,P[0]);E.tk.walk(i,P.slice(1),{dur:3});let k=-1;return t=>{const e=Math.min(n-1,Math.floor(t/3*(n-1)+.35)),m=Math.round(clamp((t-3.5)/1.6,0,1)*100),q=e+','+m;if(q!==k){k=q;E.rt=e;E.lt=m;draw()}return t>5.6}},
+  teach:()=>{const O=school(),n=260,B=[...Array(n)].map((_,i)=>{const r=E.fr[(i*37)%100],y=O.YZ[i],c=new THREE.Color(0);[0,1,2].forEach(k=>{c1.set(PG.COL[k]);c.r+=c1.r*y[k];c.g+=c1.g*y[k];c.b+=c1.b*y[k]});return {t:.2+i*.011,from:V3(r.x0,TR.fh,r.z0),x:O.Z[i],c}});let done=0;return t=>{let m=0;if(!done&&t>2.4){done=1;cfg.by='boss';recalc();X.refresh(true)}const g=E.sp;B.forEach(b=>{const u=t-b.t;if(u<0||u>2.3)return;const pt=pathOf(Q.T,b.x).map((i,k,a)=>k<a.length-1?g.P[i]:V3(g.P[i].x,.05,g.P[i].z-.2)),L=[b.from,...pt],s=clamp(u/2.1,0,.9999)*(L.length-1),k=Math.floor(s),f=s-k,p=V3(0,0,0).lerpVectors(L[k],L[k+1],f);p.y+=Math.sin(Math.PI*f)*(k?.14:.75)+.06;E.tb.set(m++,p,c0.copy(b.c).getHex(),1)});E.tb.end(m);return t>5.4}},
+  feed:()=>{let k='';return t=>{const l=Math.min(4,Math.floor((t+.2)/.95)),f=t>4.6?'top':'num',q=l+f;if(q!==k){k=q;cfg.lay=l;cfg.face=f;recalc();X.refresh(true)}return t>5.8}},
+  scan:()=>{const D=E.dur;return t=>{grind(Q.J,'cover',100,9);const n=Math.min(Q.J.cov.D.length,Math.ceil(100*Math.min(1,t/D)));if(n!==cfg.n){cfg.n=n;recalc();X.refresh()}return n>=100&&t>D+.3}},
+  slope:()=>{let k=0;const o=seatOf(cfg.c);shoot(()=>V3(o.x,o.y+.6,o.z),90,0xF472B6,i=>E.pb.top(0,(i*131)%HH));return t=>{if(!k&&t>.9){k=1;cfg.up=1;recalc();X.refresh(true)}return t>2.2}},
+  fit:()=>{const D=E.dur;return t=>{grind(Q.J,'lime',200,9);const n=Math.min(Math.floor(Q.J.lim.y.length/10)*10,10*Math.ceil(20*Math.min(1,t/D)));if(n!==cfg.n){cfg.n=n;recalc();X.refresh()}return n>=200&&t>D+.3}},
+  sum:()=>{let k=0;return t=>{if(!k&&t>.6){k=1;cfg.up=1;recalc();X.refresh(true)}if(k===1&&t>1.7){k=2;const g=grow(Q.m,12),P=[...Array(HH).keys()].filter(j=>g[j]>.12),o=BO();if(P.length)shoot(i=>E.pb.top(0,P[(i*53)%P.length]),110,BLUE,()=>onB(o,(Math.random()-.6)*PH.s*.7,.46,.1))}const b=[sm((t-2)/1.3),sm((t-3.6)/.9),sm((t-4.7)/.8)];if(b.some((v,i)=>v!==E.bt[i])){E.bt=b;drawBill()}return t>5.7}},
+  swap:()=>turnBy([0,1,2,0],2.9,k=>cfg.tk=k,1.6),
+  place:()=>{let k='';const b=clone(E.made),i=b.it.findIndex(q=>q[0]===0);return t=>{if(i<0)return true;const u=clamp(t/5.4,0,1),[,y0,x0]=b.it[i],y=clamp(Math.round(y0+8*Math.sin(u*Math.PI*2)),0,15),x=clamp(Math.round(x0+(17-x0)*Math.sin(u*Math.PI)**2),0,17),q=y+','+x;if(q!==k){k=q;const p=clone(b);p.it[i][1]=y;p.it[i][2]=x;cfg.P=p;recalc();X.refresh()}return t>5.5}},
+  paint:()=>cfg.md==='dot'?turnBy([...Array(Q.F.L.length+1).keys()],Math.min(1.25,6/(Q.F.L.length+1)),k=>cfg.k=k,-.2):turnBy([0,.01,.02,.03,.04,.05,.06],.7,v=>cfg.eps=v,-.2),
+  enter:()=>{const L=[];for(let i=0;i<5;i++)L.push([21,i,0,.85]);for(let i=0;i<5;i++)L.push([11,i,0,.85]);for(let i=0;i<24;i++)L.push([i,4,i+1,.14]);let T=0;const A=L.map(q=>{const s=T;T+=q[3];return s});let k=-1;return t=>{let i=0;while(i+1<L.length&&A[i+1]<=t)i++;if(i!==k){k=i;[cfg.ord,cfg.st,cfg.all]=L[i];recalc();X.refresh(i<11)}return t>T+.5}},
+  all:()=>{let k=-1;return t=>{const i=Math.min(23,Math.floor(t/.14));if(i!==k){k=i;cfg.ord=i;cfg.st=4;cfg.all=i+1;recalc();X.refresh()}return t>3.6}}
+};
+const ENDS={rise:()=>{cfg.up=4;if(E.c1!==undefined)cfg.c=E.c1},walk:()=>{E.rt=9;E.lt=100;E.wk2=0},teach:()=>{cfg.by='boss';if(E.tb)E.tb.end(0)},feed:()=>{cfg.lay=4;cfg.face='top'},scan:()=>{if(half(X))Q.J.cov.more();else grind(Q.J,'cover',100,999);cfg.n=100},slope:()=>cfg.up=1,fit:()=>{grind(Q.J,'lime',200,999);cfg.n=200},sum:()=>{cfg.up=1;E.bt=[1,1,1]},swap:()=>cfg.tk=0,place:()=>{if(E.made)cfg.P=E.made},paint:()=>{if(cfg.md==='dot')cfg.k=Q.F?Q.F.L.length:3;else cfg.eps=.06},enter:()=>{cfg.ord=21;cfg.st=4;cfg.all=24},all:()=>{cfg.ord=21;cfg.st=4;cfg.all=24}},
+  STARTS={rise:()=>{E.c1=cfg.c;cfg.up=0;cfg.c=others()},walk:()=>{E.rt=0;E.lt=0;E.wk2=1},teach:()=>cfg.by='self',feed:()=>{cfg.lay=0;cfg.face='num';cfg.s=-1},scan:()=>{cfg.n=0;cfg.cl=null},slope:()=>cfg.up=0,fit:()=>cfg.n=0,sum:()=>{cfg.up=0;E.bt=[0,0,0]},swap:()=>cfg.tk=0,place:()=>{E.made=clone(photo())},paint:()=>{if(cfg.md==='dot')cfg.k=0;else cfg.eps=0},enter:()=>{cfg.ord=21;cfg.st=0;cfg.all=0},all:()=>{cfg.all=0;cfg.st=4}};
+function launch(name,wait=.9,dur=7){E.run=null;if(!name)return;E.dur=dur;if(NV.RM||!X.S){if(name==='rise')E.c1=cfg.c;ENDS[name]();recalc();X.refresh(true);return}STARTS[name]();recalc();E.run={name,s:NV.clock()+wait,f:null};X.refresh(true)}
+function frame(now,dt){
+  if(!Q)return;if(E.run&&now>=E.run.s){const r=E.run;if(!r.f)r.f=RUN[r.name]();if(r.f(now-r.s)&&E.run===r){E.run=null;ENDS[r.name]();recalc();X.refresh(true)}}
+  const s=cfg.sc;if(s==='tree'){const b=E.tk&&E.tk.busy();if(E.tk&&(b||E.tz)){E.tz=b?1:0;let n=0;Q.t.bad.forEach(i=>{const p=E.tk.s[E.tx.get(i)].p,r=TR.ps*(i===cfg.who?0:1.15);E.td.put(n++,p.x,p.y+.012,p.z,r,.02,r,RED)});const w=E.tk.s[E.tx.get(cfg.who)].p;E.td.put(n++,w.x,w.y+.02,w.z,TR.ps*2.1,.025,TR.ps*2.1,MINT);E.td.end(n)}return}
+  if(s==='share')return;E.pb.tick(dt);if(Q.wait){if(grind(Q.J,Q.wait,Q.wait==='cover'?100:200,8)){recalc();X.refresh()}}
+  if(s==='photo'&&cfg.m==='cover'){E.cl.position.lerp(E.ct,Math.min(1,dt*16));const p=E.cl.position,g=E.gd.s[0];E.g0=null;E.gd.put(0,V3(p.x,p.y+.06,p.z));g.k=E.at?.8:.8}
+}
+
+/* ---------- 指一指、拖一拖 ---------- */
+const under=(b,j)=>{const r=Math.floor(j/H),k=j%H,L=Q.p.it;let q=-1;for(let i=L.length-1;i>=0;i--){const [t,y,x,f]=L[i],h=HI[t],w=WI[t];if(r<y||r>=y+h||k<x||k>=x+w)continue;if(ART[t][r-y][f?w-1-(k-x):k-x]!=='.')return i;if(q<0)q=i}return q};
+function hover(e){
+  if(!Q)return null;const s=cfg.sc;
+  if(s==='tree'){const i=E.tk?E.tk.pick(e):-1;if(i>=0){const q=Q.S.J[i],t=Q.t.T[Q.t.L.get(q)][4],k=best(t);return {html:`${PG.SP[SPX[q]]}，点一下就问它<br>小树说 <b>${PG.SP[k]}</b>，森林说 <b>${PG.SP[best(Q.S.q.get(q))]}</b>`}}const h=X.S.pick(e,[E.fl,E.fb.mesh]);if(!h)return null;const id=h.instanceId,b=E.fr.findIndex(t=>h.object===E.fl?t.f.includes(id):t.e.includes(id));if(b<0)return null;const T=E.fr[b].T,P=pathOf(T,Q.x);return {html:`第 ${b+1} 棵：<b>${P.length-1}</b> 道题，说 <b>${PG.SP[best(T[P[P.length-1]][4])]}</b><br>${P.slice(0,Math.min(6,P.length-1)).map(i=>`${DIMS[T[i][2]]} ${Q.x[T[i][2]]>T[i][3]?'过了':'没过'} ${num(T[i][3],T[i][2])}`).join('<br>')}${P.length>7?'<br>…':''}`}}
+  if(s==='share'){const p=X.S.pick(e,[E.sk,E.sb]);if(!p)return null;const i=p.instanceId%5;if(p.object===E.sb){const j=p.instanceId%4,r=Q.w.R.map(q=>q[j]);return {html:`${DIMS[j]}：平均 <b>${sg(Q.w.m[j]*100,1)}</b> 个点<br>24 种排法里，最少 ${sg(Math.min(...r)*100,0)}，最多 ${sg(Math.max(...r)*100,0)}`}}return i<=cfg.st?{html:`${i?Q.o.slice(0,i).map(j=>DIMS[j]).join('、')+'进场了':'谁都没进场'}<br>说它是${PG.SP[Q.w.c]}的把握 <b>${pc(Q.v[i],1)}</b>`}:null}
+  if(s==='net'){const s1=stampHit(e);if(s1>=0){const [l,f]=stampOf(s1),n=SEES[l];return {html:`第${'一二三'[l]}层第 ${f+1} 枚，最爱看的三处<br>${LIKE[s1].map(([i,r,k])=>cut4(shotOf(i),...windowOf(l,r,k),n)).join(' ')}<br>这张照片上响到 <b>${pc(Q.act[s1].k)}</b>`}}}
+  if(s==='lime'){const i=E.wl.at(e);if(i>=0&&i<cfg.n){const L=Q.J.lim;return {html:`第 ${i+1} 张：露着 ${L.F[i].reduce((a,b)=>a+b,0)} 块<br>${KIND[cfg.c]} <b>${F1(L.y[i])}</b> 分，说话响 <b>${pc(L.K[i])}</b>`}}}
+  const a=ansHit(e);if(a>=0&&s!=='snow')return {html:`点一下，问它为什么说${says(Q.z[a],a)}`};
+  const h=E.pb.at(e);if(!h)return null;const r=Math.floor(h.j/H),k=h.j%H,w=under(h.b,h.j),n=w>=0?`${KIND[Q.p.it[w][0]]}，可以拖`:GROUND[Q.p.fl],q=r>>1,t=k>>1,kind=s==='four'?FOUR[h.b]:s==='snow'?'cam':X.is('fool')?'':s==='net'?'':cfg.m;let m='';
+  if(kind==='cam'){const g=s==='snow'?Q.A[h.b].m:s==='four'?cam(Q.P,Q.x,cfg.c).m:Q.m;m=`这一块给了 <b>${sg(g[q*12+t],2)}</b> 分`}else if(kind==='slope'){const g=bright(Q.P,Q.x,cfg.c);m=`颜色动 0.1，分数大约动 <b>${F2(g[h.j]*.1)}</b>`}else if(kind==='lime'){const L=s==='four'?Q.J.lim.y.length>=200?Q.J.lim.line(200):null:Q.l;if(L)m=`这一块露着，值 <b>${sg(L.w[1+Math.floor(r/4)*6+Math.floor(k/4)])}</b> 分`}else if(kind==='cover'){const D=s==='four'?Q.J.cov.D:Q.D;if(D.length)m=`盖着它的那几回，平均掉 <b>${F2(blend(D)[h.j])}</b> 分`}
+  else if(X.is('fool')&&cfg.md==='dot'){const i=Q.F.L.slice(0,Q.k).findIndex(v=>v[0]===r&&v[1]===k);if(i>=0)m=`第 ${i+1} 个涂的，涂完 <b>${F1(Q.F.L[i][2])}</b> 分`}
+  return {html:n+(m?'<br>'+m:'')};
+}
+const stampHit=e=>{for(let i=0;i<3;i++){const k=E.nk[i].at(e);if(k>=0)return k+[0,8,24][i]}return -1},ansHit=e=>{const h=X.S.pick(e,[E.ap,E.as,E.ab]);return !h?-1:h.object===E.ap?h.instanceId:h.object===E.as?Math.floor(h.instanceId/81):h.instanceId>>1};
+function hands(S){
+  const el=S.renderer.domElement,boards=()=>['four','photo','snow','lime','net'].includes(cfg.sc)&&!X.is('fool');
+  PG.drag(S,{pick:e=>{if(!boards())return null;if(cfg.sc==='photo'&&cfg.m==='cover'&&S.pick(e,[E.cl]))return {cloth:1};const h=E.pb.at(e);if(!h)return null;if(cfg.sc==='photo'&&cfg.m==='cover'&&cfg.cl){const [r,k]=cfg.cl,a=Math.floor(h.j/H),b=h.j%H;if(a>=r&&a<r+5&&b>=k&&b<k+5)return {cloth:1}}const i=under(h.b,h.j);return i<0?null:{i,b:h.b,r:Math.floor(h.j/H),k:h.j%H}},
+    start:h=>{halt();if(h.cloth)return;const p=clone(photo()),v=Q.p.it[h.i].join(),n=p.it.findIndex(q=>q.join()===v),q=p.it[n];h.d=[h.r-q[1],h.k-q[2]];p.it.splice(n,1);p.it.push(q);h.i=p.it.length-1;cfg.P=p;cfg.cl=null;if(cfg.sc==='photo'&&cfg.m==='cover'||cfg.sc==='lime')cfg.n=0;E.md=16},
+    move:(h,e)=>{if(h.cloth){const c=E.pb.cell(e,0);if(!c)return;cfg.cl=[clamp(c[0]-2,-1,20),clamp(c[1]-2,-1,20)];recalc();X.refresh();return}const c=E.pb.cell(e,h.b);if(!c)return;const q=cfg.P.it[h.i],y=clamp(c[0]-h.d[0],0,H-HI[q[0]]),x=clamp(c[1]-h.d[1],0,H-WI[q[0]]);if(y===q[1]&&x===q[2])return;const p=clone(cfg.P);p.it[h.i][1]=y;p.it[h.i][2]=x;cfg.P=p;recalc();X.refresh()},
+    end:h=>{E.md=7;if(h.cloth){X.refresh(true);return}again()}});
+  let d=null;el.addEventListener('pointerdown',e=>{d=e.button>0?null:{x:e.clientX,y:e.clientY,t:NV.clock()}});el.addEventListener('pointerup',e=>{if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>6||NV.clock()-d.t>.6)return;
+    const s=cfg.sc;if(s==='tree'){const i=E.tk.pick(e);if(i>=0){halt();cfg.who=Q.S.J[i];launch('walk',.05)}return}if(s==='share')return;if(s==='net'){const k=stampHit(e);if(k>=0){put(()=>cfg.s=cfg.s===k?-1:k);return}}if(s==='snow'||X.is('fool'))return;const a=ansHit(e);if(a>=0&&a<4&&s!=='lime')askOf(a)});
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  const mv=anim&&!NV.RM&&!!X.S;E.run=null;E.md=7;E.c1=undefined;E.made=null;E.rt=9;E.lt=100;E.wk2=0;E.bt=[1,1,1];E.g0=null;E.at=null;E.tw=[];E.sq=-1;if(E.tb)E.tb.end(0);if(E.cl)E.cl.position.copy(HIDE);Object.assign(cfg,DEF,s.cfg);recalc();E.snap=!anim;E.go=mv&&s.run?[s.run,intro?1.5:1.1]:null;if(s.run&&!mv){if(s.run==='rise')E.c1=cfg.c;ENDS[s.run]();recalc()}
+}
+const X=PG.lesson({n:'b6',dwell:18,steps:STEPS,exps:EXPS,base:['photo','tree','share'],delay:g=>({net:.3,lime:.3,bill:.4})[g]||0,groups:['photo','cloth','bill','net','lime','tree','share'],build,enter,draw,ui,code,two,own,inset,after:()=>{const g=E.go;E.go=null;if(!g)draw();if(g)launch(...g);E.snap=false},stop:()=>{E.run=null;E.wk2=0;if(E.tb)E.tb.end(0)}});
+X.start();
+
+/* ---------- 控件 ---------- */
+const halt=()=>{const r=E.run&&E.run.name;X.clear();if(r==='rise'){cfg.up=4;cfg.c=E.c1}if(r==='feed'){cfg.lay=4;cfg.face='top'}E.md=7;E.rt=9;E.lt=100;E.bt=[1,1,1];E.wk2=0;if(cfg.sc==='photo'&&(cfg.m==='slope'||cfg.m==='cam'))cfg.up=1},put=f=>{halt();f();recalc();X.refresh(true)},go2=(n,w=.1,d)=>{halt();launch(n,w,d)};
+const again=()=>{const s=cfg.sc;if(s==='photo'&&cfg.m==='cover')launch('scan',.05,2.2);else if(s==='lime')launch('fit',.05,2.4);else{recalc();X.refresh(true)}},askOf=k=>{halt();cfg.c=k;cfg.cl=null;if(cfg.sc==='four')cfg.up=4;again()},fly=()=>{if(X.S)X.S.fly(X.sc().cam())};
+const DO={rise:()=>go2('rise'),pic:()=>{halt();cfg.ph++;cfg.P=null;cfg.cl=null;cfg.s=-1;recalc();if(!X.is('fool')&&cfg.sc!=='snow'){const h=there(Q.p);if(!h[cfg.c])cfg.c=I4.find(k=>h[k])}if(cfg.sc==='four')cfg.up=4;if(X.is('fool'))launch('paint',.1);else again()},walk:()=>go2('walk'),bird:()=>{halt();const J=school().J,g=J.filter(i=>best(school().q.get(i))===SPX[i]);cfg.who=g[(g.indexOf(cfg.who)+41)%g.length];launch('walk',.05)},teach:()=>go2('teach'),feed:()=>go2('feed'),scan:()=>go2('scan'),slope:()=>go2('slope'),fit:()=>go2('fit'),seed:()=>{halt();cfg.seed++;launch('fit',.05,2.4)},sum:()=>go2('sum'),swap:()=>go2('swap'),paint:()=>go2('paint'),enter:()=>go2('enter'),all:()=>go2('all'),order:()=>put(()=>{cfg.ord=(cfg.ord+7)%24;cfg.st=4;cfg.all=24})};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.do)DO[d.do]();else if(d.ask)askOf(+d.ask);else if(d.by){put(()=>cfg.by=d.by)}else if(d.face)put(()=>{cfg.face=d.face;cfg.lay=4});else if(d.nt)put(()=>cfg.nt=d.nt);else if(d.tk)put(()=>cfg.tk=+d.tk);else if(d.fl)put(()=>{const p=clone(photo());p.fl=+d.fl;cfg.P=p});else if(d.put)put(()=>{const p=clone(photo()),k=+d.put,i=p.it.findIndex(q=>q[0]===k);if(i>=0)p.it.splice(i,1);else p.it.push([k,...room(p,k),false]);cfg.P=p});else if(d.md){halt();cfg.md=d.md;launch('paint',.05)}else if(d.big){halt();cfg.big=+d.big;launch('enter',.05)}});
+const room=(p,k)=>{let b=null;for(let y=0;y+HI[k]<=H;y+=2)for(let x=0;x+WI[k]<=H;x+=2){let s=0;p.it.forEach(([t,a,c])=>{const h=Math.min(y+HI[k],a+HI[t])-Math.max(y,a),w=Math.min(x+WI[k],c+WI[t])-Math.max(x,c);if(h>0&&w>0)s+=h*w*(t<4?3:1)});s+=(Math.abs(y+HI[k]/2-12)+Math.abs(x+WI[k]/2-12))*.05;if(!b||s<b[0])b=[s,y,x]}return [b[1],b[2]]};      // 新放一样：找最空的地方
+$('#sT').addEventListener('input',e=>{halt();const v=+e.target.value,s=cfg.sc;if(s==='tree')cfg.cut=v;else if(s==='share'){cfg.ord=v;cfg.st=4;cfg.all=24}else if(s==='net'){cfg.lay=v}else if(s==='lime'){if(half(X)||Q.J.lim.y.length>=v*10)cfg.n=v*10;else{Q.J.lim.more(v*10);cfg.n=v*10}}else if(X.is('fool')){if(cfg.md==='dot')cfg.k=v;else cfg.eps=v/100}else if(s==='four')cfg.up=v;else if(cfg.m==='cover'){Q.J.cov.more(Math.max(1,v));cfg.n=v;cfg.cl=v?SPOT[v-1]:null}recalc();X.refresh()});
+window.MLb6={cfg,NET,H,plan,paint,look,back,cover,blend,limer,cam,grow,slope,bright,topc,fool,nudge,veil,SPOT,LIKE,SEES,stampOf,windowOf,loud,parts,peaks,school,treeOf,pathOf,hopsOf,leafOf,voteOf,small,share,shareOf,halves,forest,fake,ORD,VV,SPX,ONE3,base,there,HIT,INS,SAME,SPOTS,EPS,CUTS,WORK,EXAM,PICS,FOXES,SNOWS,BIRDS,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X,PH,FR,LM,WA,SN,NT,TR,SR,seatOf,finish:()=>{halt();const r=X.sc().run;if(r){if(r==='rise')E.c1=cfg.c;ENDS[r]();recalc()}X.refresh(true)}};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
