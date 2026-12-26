@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 支线1 下山的几种走法</title>
+<meta name="description" content="雾里的山谷，只摸得着脚下的坡，怎么走到谷底？五只企鹅五种走法：梯度下降、动量、Nesterov、Adam、牛顿法。窄谷里来回撞，山口上走不动；换一把尺子，谷就圆了；一次只看几只，也走得到。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+<style>.inset{left:auto;right:10px}
+.ctrl .row{grid-template-columns:5.6em minmax(0,1fr) 76px}
+.lb.lake{font-size:13px;font-weight:600;color:#7DE9F7}
+@media(max-width:600px){.stage .lb.sm{font-size:10px}.stage .lb.lake{font-size:11.5px}}</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>支线1：下山的几种走法</h1>
+<p>第3层的碗底，一行代码就解出来了。可是大多数模型没有这么一行，谷长什么样看不见，只感觉得到脚下的坡，得一步一步走下去。这一页看看有哪几种走法，谁快，谁会卡住，为什么。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">五只企鹅，五种走法：<i style="background:#4CC3FF"></i>顺着坡走，梯度下降 <i style="background:#A78BFA"></i>趴下来滑，动量 <i style="background:#F472B6"></i>先探头再滑，Nesterov <i style="background:#F58A3C"></i>各走各的步子，Adam <i style="background:#EAF4FF"></i>一步跳到底，牛顿法。<i style="background:#FFD24A"></i>黄的一次只看几只。地势越高，猜得越错；湖就是谷底。点一下山坡，就从那儿出发；拖动转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="n1">走了</span><output id="r1">—</output></div><div><span id="n2">到湖边要</span><output id="r2">—</output></div><div><span id="n3">一般猜错</span><output id="r3">—</output></div><div><span id="n4">脚下的坡</span><output id="r4">—</output></div></div>
+    <div>
+      <label class="row" for="sT"><span id="lT">走到第几步</span><input type="range" id="sT" min="0" max="78" step="1" value="78" aria-label="走到第几步"><output id="vT">—</output></label>
+      <label class="row" for="sE"><span id="lE">步长 η</span><input type="range" id="sE" min="5" max="120" step="1" value="90" aria-label="步长，坡乘几倍"><output id="vE">—</output></label>
+    </div>
+    <div>
+      <label class="row" for="sB"><span id="lB">劲留几成</span><input type="range" id="sB" min="0" max="98" step="1" value="90" aria-label="惯性，上一步的劲留几成"><output id="vB">—</output></label>
+      <label class="row" for="sX"><span id="lX">谷窄几倍</span><input type="range" id="sX" min="10" max="100" step="1" value="20" aria-label="谷窄几倍，或者转几度"><output id="vX">—</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一页用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="梯度下降、动量、Adam 和牛顿法的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>谷再窄一点</b>把鳍长的尺子越换越小，谷越来越窄。一只要多走几倍，另一只只多走它的根号。</span><button type="button" data-try="narrow">设好这个场景</button></li>
+    <li><span><b>谷斜着长，Adam 就没辙</b>同一条谷，只转个方向。横着竖着各调各的，碰上斜的就不灵了。</span><button type="button" data-try="tilt">设好这个场景</button></li>
+    <li><span><b>三个坑</b>从天上撒 60 只，各走各的。落在哪儿，就掉进哪个坑。</span><button type="button" data-try="pits">设好这个场景</button></li>
+  </ol>
+  <p class="note">山谷是用 342 只真企鹅算出来的：拿嘴厚和鳍长猜体重。湖边，是一般只比谷底多错 10 克的那一圈。每次抓哪几只用的是固定的随机数，刷新以后还是一样。八层网络那 150 回，每层 16 个数，每回走 300 步，认错不超过 5 只算成；步子三种，初值五种，各换 10 串随机数。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>一次只看几只</b><span>支线“会看图的网络”一次看 20 张图，几百个数就是这么走出来的。</span></div>
+    <div><b>每层门口换尺子</b><span>也在那条支线里：几十层能叠起来，靠它，也靠一条近路。</span></div>
+    <div><b>坡从后往前传</b><span>网络一层叠一层，坡怎么一层一层算出来，《从 y = kx + b 到 Transformer》里讲。</span></div>
+    <div><b>步长挑多大</b><span>支线“让机器自己调”：同样多次机会，怎么挑才划算。</span></div>
+    <div><b>两边都在走</b><span>支线“会造样本的网络”里有两张网络对着干，一边走，谷自己也在动。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>坡最陡的方向，就是谷底的方向</b>只有圆的谷才是。窄谷里，最陡的方向正对着对面的山壁。</div>
+    <div><b>步子小一点，总归稳妥</b>步子 0.1，要走 706 步；0.9，只要 78 步。稳是稳，可也许等不到那一天。</div>
+    <div><b>坡是 0，就是到底了</b>山口上坡也是 0。牛顿那只就是这么上的当。</div>
+    <div><b>Adam 什么时候都最快</b>同一条窄谷，先探头那只 17 步，Adam 要 43 步；谷一斜，它要 89 步。它好在不挑步子，从 0.1 到 0.5 都是四五十步。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件；支线可以穿插着看，灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp,TALL=PG.tall();
+
+/* ---------- 算（和 ref/branch1.py 逐行对应） ---------- */
+const D=PG.data(),N=D.length,col=k=>D.map(p=>p.v[k]),mid=(a,s=1)=>{const m=PG.mean(a);return a.map(v=>(v-m)/s)},pair=(a,b)=>a.map((v,i)=>[v,b[i]]);
+const XX=pair(mid(col(1),10),mid(col(2),10)),YY=mid(col(3),1000),RULER=[PG.sd(col(1))/10,PG.sd(col(2))/10],ZZ=XX.map(r=>[r[0]/RULER[0],r[1]/RULER[1]]);      // 嘴厚、鳍长（厘米），体重（公斤），都减掉平均
+const START=[-3.2,1],FAR=[-1.1,-.4],LAKE=.01,add2=(a,b,k=1)=>[a[0]+k*b[0],a[1]+k*b[1]],mul=(h,d)=>[h[0][0]*d[0]+h[0][1]*d[1],h[1][0]*d[0]+h[1][1]*d[1]];
+function valley(A,b=YY){let p=0,q=0,r=0,u=0,v=0;A.forEach((a,i)=>{p+=a[0]*a[0];q+=a[0]*a[1];r+=a[1]*a[1];u+=a[0]*b[i];v+=a[1]*b[i]});const h=[[p/N,q/N],[q/N,r/N]],c=[u/N,v/N];return {h,c,m:PG.lin(h,c)}}      // 坡 = h w − c；m 是谷底
+const eig=({h})=>{const t=(h[0][0]+h[1][1])/2,d=Math.sqrt(((h[0][0]-h[1][1])/2)**2+h[0][1]**2);return [t-d,t+d]};      // 最平、最陡的方向，各弯得多厉害
+const RAW=valley(XX),RND=valley(ZZ),S0=XX.reduce((s,a,i)=>s+(YY[i]-a[0]*RAW.m[0]-a[1]*RAW.m[1])**2,0)/N,R0=Math.sqrt(S0);
+const off=(w,g)=>{const d=add2(w,g.m,-1),k=mul(g.h,d);return .5*(d[0]*k[0]+d[1]*k[1])},rms=(w,g)=>Math.sqrt(S0+2*off(w,g)),slope=g=>w=>add2(mul(g.h,w),g.c,-1);      // 比谷底高多少；一般猜错几公斤；脚下的坡
+function walk(kind,w,T,o={}){                                        // 走 T 步，记下每一步站在哪
+  const g=o.slope||slope(o.g||RAW),e=o.eta,b=o.beta,R=[w];let v=[0,0],m=[0,0],s=[0,0];
+  for(let t=1;t<=T;t++){
+    if(kind==='gd')w=add2(w,g(w),-e);                                // 顺着坡
+    else if(kind==='mom'){v=add2([b*v[0],b*v[1]],g(w),-e);w=add2(w,v)}      // 上一步的劲留几成，再加上脚下的坡
+    else if(kind==='nes'){v=add2([b*v[0],b*v[1]],g(add2(w,v,b)),-e);w=add2(w,v)}      // 先滑到前面，在那儿看坡
+    else{const q=g(w);m=m.map((x,k)=>.9*x+.1*q[k]);s=s.map((x,k)=>.999*x+.001*q[k]*q[k]);w=w.map((x,k)=>x-e*(m[k]/(1-.9**t))/(Math.sqrt(s[k]/(1-.999**t))+1e-8))}
+    R.push(w);
+  }
+  return R;
+}
+const lastBad=(R,f)=>{let k=-1;for(let i=0;i<R.length;i++)if(!(f(R[i])<=0))k=i;return k+1>=R.length?0:k+1},first=(R,g,tol=LAKE)=>lastBad(R,w=>rms(w,g)-R0-tol);      // 第几步到湖边，以后再没出去；没到就是 0
+const turn=deg=>{const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),U=[[c,-s],[s,c]],m=RAW.m,A=U.map(r=>[r[0]*RAW.h[0][0]+r[1]*RAW.h[1][0],r[0]*RAW.h[0][1]+r[1]*RAW.h[1][1]]),h=A.map(r=>U.map(q=>r[0]*q[0]+r[1]*q[1]));return {g:{h,c:mul(h,m),m},w:add2(m,mul(U,add2(START,m,-1)))}};      // 绕着谷底把谷转 deg 度，出发点跟着转
+const narrow=k=>({g:valley(XX.map(r=>[r[0],r[1]*k])),w:[START[0],START[1]/k]}),tuned=k=>{const {g,w}=narrow(k),[l,L]=eig(g),q=L/l;return {g,w,q,eg:.9/k**2,em:.5/k**2,b:(1-Math.sqrt(.5/k**2*l))**2}};      // 鳍长那把尺子缩小 k 倍；步子和惯性怎么挑
+const race2=k=>{const {g,w,q,eg,em,b}=tuned(k);return [q,first(walk('gd',w,Math.trunc(q*3)+60,{eta:eg,g}),g),first(walk('mom',w,Math.trunc(Math.sqrt(q)*8)+60,{eta:em,beta:b,g}),g)]};
+function crew(w,n,eta,T,seed,slow=0){const r=NV.rng(seed),R=[w],I=[];for(let t=0;t<T;t++){const i=PG.pick(r,N,n);I.push(i);let a=0,b=0;i.forEach(j=>{const z=ZZ[j],e=z[0]*w[0]+z[1]*w[1]-YY[j];a+=z[0]*e;b+=z[1]*e});w=add2(w,[a/n,b/n],-eta/(1+slow*t));R.push(w)}return {R,I}}      // 一次只看 n 只
+// 两层的小网络：先乘 a，再乘 b，猜体重 = a × b × 鳍长（都用标准差当单位）
+const RHO=(()=>{const a=mid(col(2),PG.sd(col(2))),b=mid(col(3),PG.sd(col(3)));return a.reduce((s,v,i)=>s+v*b[i],0)/N})(),PASS=[-1.3,1.31],LOW=(1-RHO*RHO)/2,passL=([a,b])=>.5*(1-2*a*b*RHO+(a*b)**2),dpass=([a,b])=>{const k=a*b-RHO;return [k*b,k*a]},bend=([a,b])=>[[b*b,2*a*b-RHO],[2*a*b-RHO,a*a]],down=(R,tol=.01)=>lastBad(R,w=>passL(w)-LOW-tol);
+const jump=(w,T,g=dpass,h=bend)=>{const R=[w];for(let t=0;t<T;t++){w=add2(w,PG.lin(h(w),g(w))||[0,0],-1);R.push(w)}return R};      // 牛顿：照着坡和弯度画一只碗，跳到碗底
+// 三个坑：站在 w 这儿（嘴长、嘴厚），离 342 只企鹅有多远
+const BB=pair(mid(col(0),PG.sd(col(0))),mid(col(1),PG.sd(col(1)))),WIDE=.4,d2=(p,w)=>(p[0]-w[0])**2+(p[1]-w[1])**2,pitL=w=>{let s=0;for(const p of BB)s+=Math.exp(-d2(p,w)/2/WIDE**2);return -Math.log(s/N)},dpit=w=>{const d=BB.map(p=>d2(p,w)),m=Math.min(...d);let s=0,a=0,b=0;d.forEach((v,i)=>{const k=Math.exp(-(v-m)/2/WIDE**2);s+=k;a+=k*BB[i][0];b+=k*BB[i][1]});return [(w[0]-a/s)/WIDE**2,(w[1]-b/s)/WIDE**2]};
+const drops=(n=60,seed=6,push)=>{const r=NV.rng(seed),W=[...Array(n)].map(()=>{const a=-2.1+4.6*r();return [a,-2+4*r()]});return W.map(w=>push?walk('mom',w,90,{eta:.05,beta:.9,slope:dpit}):walk('gd',w,60,{eta:.12,slope:dpit}))};      // 天上撒 n 只，各走各的；push 是带上惯性
+const TRY=[[[3,8,4],[9,10,1],[10,10,2],[10,0,0],[0,0,0]],[...Array(5)].map(()=>[10,10,10])],TRYN=TRY.map(t=>t.flat().reduce((a,v)=>a+v,0));      // 八层网络，每格 10 回成了几回：不换尺子，每层都换（在 ref 里算）
+
+/* ---------- 现在的场景 ---------- */
+const KD={gd:['顺着坡走',0x4CC3FF],mom:['趴下来滑',0xA78BFA],nes:['先探头再滑',0xF472B6],adam:['各走各的步子',0xF58A3C],newton:['一步跳到底',0xEAF4FF],crew:['一次看几只',0xFFD24A]},hex=c=>'#'+c.toString(16).padStart(6,'0'),tint=(k,s)=>`<b style="color:${hex(KD[k][1])}">${s}</b>`;
+const NU='嘴每厚 1 厘米，重几公斤',NW2='鳍每长 1 厘米，重几公斤',QUAD=(g,m)=>({L:w=>off(w,g),lake:w=>rms(w,g)-R0<LAKE,m:g.m,g,...m});
+// 一块地：u 是横着的那个数，v 是往里的那个数；k 一个数画几单位；s 高低放大几倍；cap 山最高画多高；flip 窄屏上把长的那边竖过来
+const SITE={
+  valley:()=>QUAD(RAW,{u:TALL?[-3.75,1.05]:[-4,2],v:[-.6,TALL?1.45:1.75],k:1.7,s:1.2,cap:2.9,flip:TALL,nu:NU,nv:NW2,du:1,dv:.5,w0:START}),
+  round:()=>QUAD(RND,{u:[-1.4,1.4],v:[-.75,1.95],k:2.3,s:1,cap:2.3,nu:'嘴厚那个数（换过尺子）',nv:'鳍长那个数，（换过尺子）',du:.5,dv:.5,w0:X.is(7)?FAR:[START[0]*RULER[0],START[1]*RULER[1]]}),
+  tilt:()=>{const q=turn(cfg.deg),m=RAW.m;return QUAD(q.g,{u:[m[0]-3.7,m[0]+3.7],v:[m[1]-3.7,m[1]+3.7],k:.92,s:1.2,cap:.85,dir:DT,nu:'第一个数',nv:'第二个数',du:2,dv:2,w0:q.w})},
+  narrow:()=>{const q=narrow(cfg.k),m=q.g.m;return QUAD(q.g,{u:TALL?[-3.75,1.05]:[-4,2],v:[m[1]-.95,m[1]+.95],k:1.7,s:1.2,cap:clamp(1.8/cfg.k,.22,2.3),dir:TALL?null:DT,flip:TALL,nu:NU,nv:'鳍长那个数',du:1,dv:.5,w0:q.w})},
+  pass:()=>({L:w=>passL(w)-LOW,lake:w=>passL(w)-LOW<.01,m:null,u:[-1.4,1.4],v:[-1.35,1.35],k:2.35,s:1.75,cap:2.4,nu:'a',nv:'b',du:1,dv:1,w0:cfg.ridge?[-.8,.8]:PASS}),
+  pits:()=>({L:w=>pitL(w)-1.852,lake:w=>PITS.some(p=>d2(p.at,w)<.06),m:null,u:[-2.35,2.95],v:[-2.3,2.3],k:1.32,s:.72,cap:2.4,nu:'嘴长，比平均多几个标准差',nv:'嘴厚',du:1,dv:1})
+};
+const PITS=[{at:[-.88,.54],n:'阿德利',c:0},{at:[1.19,.89],n:'帽带',c:1},{at:[.55,-1.23],n:'金图',c:2}],near=w=>PITS.reduce((b,p,i)=>d2(p.at,w)<d2(PITS[b].at,w)?i:b,0);
+const DEF={sc:'valley',run:['gd'],me:'gd',t:0,eta:.9,beta:.9,n:8,seed:4,slow:0,fog:0,deg:45,k:2,ridge:0,w0:null,cap:0,go:0},cfg={...DEF};let Q=null;
+const ETA=k=>k===cfg.me||X.is(2)||X.is(3)||X.is(6)||X.is(7)||X.is(8)?cfg.eta:k==='adam'?.2:k==='gd'?.9:.5,MEMO=new Map(),keep=(k,f)=>{let v=MEMO.get(k);if(!v){if(MEMO.size>60)MEMO.clear();MEMO.set(k,v=f())}return v},OUT=1500;
+function route(k,site){                                              // 一只企鹅走的路：一直走到湖边，或者走出去、走不到为止
+  const w0=cfg.w0||site.w0,T0=300,key=[cfg.sc,k,w0,ETA(k),cfg.beta,cfg.n,cfg.seed,cfg.slow,cfg.deg,cfg.k].join();
+  return keep(key,()=>{
+    if(cfg.sc==='pass'){const R=k==='newton'?jump(w0,8):walk(k,w0,240,{eta:cfg.eta,beta:cfg.beta,slope:dpass}),n=down(R),out=R.findIndex(w=>!(Math.hypot(...w)<4.5));if(out>0)return {R:R.slice(0,out),n:0,gone:1};return {R:R.slice(0,n?n+1:k==='newton'?9:141),n}}
+    const g=site.g;if(k==='newton'){const R=[w0,g.m];return {R,n:1}}
+    if(k==='crew'){const c=crew(w0,cfg.n,cfg.eta,80,cfg.seed,cfg.slow?.1:0),hit=c.R.findIndex(w=>rms(w,g)-R0<LAKE);return {R:c.R,n:Math.max(0,hit),I:c.I}}
+    if(cfg.sc==='narrow'){const q=tuned(cfg.k),T=k==='gd'?Math.trunc(q.q*3)+60:Math.trunc(Math.sqrt(q.q)*8)+60,R=walk(k,w0,T,{eta:k==='gd'?q.eg:q.em,beta:q.b,g}),n=first(R,g);return {R:R.slice(0,n+1),n}}
+    let T=T0,R=walk(k,w0,T,{eta:ETA(k),beta:cfg.beta,g}),n=first(R,g);const gone=R.findIndex(w=>!(rms(w,g)<4));
+    while(!n&&gone<0&&T<OUT){T*=2;R=walk(k,w0,T,{eta:ETA(k),beta:cfg.beta,g});n=first(R,g)}
+    return gone>0?{R:R.slice(0,gone+1),n:0,gone:1}:{R:R.slice(0,n?n+1:Math.min(R.length,OUT+1)),n};
+  });
+}
+function recalc(){
+  const site=SITE[cfg.sc]();if(cfg.sc==='pits'){const P=keep('pits'+[cfg.seed,cfg.push],()=>{const R=drops(60,cfg.seed,cfg.push);return {R,to:R.map(q=>near(q[q.length-1]))}});Q={site,P,L:[],T:P.R[0].length-1,num:[0,1,2].map(i=>P.to.filter(v=>v===i).length)};cfg.t=clamp(cfg.t,0,Q.T);return}
+  const L=cfg.run.map(k=>({k,name:KD[k][0],col:KD[k][1],...route(k,site)}));L.forEach(r=>r.T=r.R.length-1);const me=L.find(r=>r.k===cfg.me)||L[L.length-1];
+  let T=Math.max(1,...L.map(r=>r.T));if(cfg.sc==='narrow')T=L.find(r=>r.k==='mom').T;if(X.is(7))T=60;Q={site,L,me,T};cfg.t=clamp(cfg.t,0,T);Q.w=me.R[Math.min(cfg.t,me.T)];
+  Q.g=cfg.sc==='pass'?dpass(Q.w):slope(site.g)(Q.w);Q.len=Math.hypot(...Q.g);Q.e=cfg.sc==='pass'?passL(Q.w):rms(Q.w,site.g);
+}
+const g1=v=>PG.gram(v*1000),F1=v=>fmt(v,1),F2=v=>fmt(v,2),F3=v=>fmt(v,3),pc=(v,d=0)=>fmt(v*100,d)+'%',th=PG.th,steps=r=>r.n?`${th(r.n)} 步`:'到不了',of=k=>Q.L.find(r=>r.k===k);
+
+/* ---------- 步骤 ---------- */
+const CAM=()=>()=>{const s=SITE[cfg.sc](),[w,d]=sizeOf(s),wall=X.is(1)||X.is(7),ins=!!(X.sc().inset&&X.sc().inset()),b=[PG.b3(-w/2-.15,w/2+.15,-.6,.1,d/2,d/2+.95),PG.b3(-w/2-(TALL?.15:.5),w/2+.15,-.2,s.cap+.3,-d/2-.1,d/2)];if(wall)b.push(PG.b3(-WL.w/2,WL.w/2,s.cap+.3,s.cap+WL.h+.35,-d/2-1.4,-d/2-.7));return PG.fit(X.S,b,s.dir||(s.flip?DF:DN),TALL?{t:ins?wall?.36:.3:.04,b:.02}:{t:cfg.sc==='pass'?.09:.04,b:.02,l:.03,r:ins&&w<9?wall?.34:.29:.03})};
+const STEPS=[
+{t:'全程总览',on:['land','walk'],cfg:{run:['gd','mom','adam','nes','newton'],me:'gd'},code:['rule','ans'],own:'race',cam:CAM(),
+ d:'第3层那只碗，一行代码就解出了碗底。可是大多数模型没有这么一行，谷长什么样也看不见，只感觉得到脚下的坡，得一步一步走下去。五只企鹅从同一个地方出发，走法各不相同：顺着坡走，趴下来滑，滑之前先探头，两个方向各走各的步子，还有一只看一眼坡弯得多厉害，一步就跳到底。看看谁先到湖边。',
+ f:()=>[{say:['newton','nes','adam','mom','gd'].map(k=>`${tint(k,KD[k][0])} <b>${steps(of(k))}</b>`).join('　')},{say:'湖边：比谷底只多错 10 克的那一圈'}],
+ fw:'支线“会看图的网络”里，几百个数就是这么一步一步走出来的。'},
+{t:'摸着坡往下走',on:['land','walk','wall'],cfg:{eta:.3,fog:1},stop:12,code:['go'],own:'one',cam:CAM(),
+ d:'谷里每个地方，是两个数：嘴每厚 1 厘米重几公斤，鳍每长 1 厘米重几公斤。拿这两个数去猜 342 只企鹅的体重，错得越多，地势越高。雾很大，只摸得着脚下。那就朝最陡的方向迈，坡多陡，步子就多大，再乘一个自己定的数，叫步长 η。越往下坡越缓，步子自己就小了。这叫梯度下降，梯度就是坡。',
+ f:()=>['w \\leftarrow w-\\eta\\cdot\\text{坡}',{say:`脚下的坡：嘴厚 <b>${F3(Q.g[0])}</b>，鳍长 <b>${F3(Q.g[1])}</b>`},{say:`乘 ${F2(cfg.eta)}，这一步：嘴厚 <b>${F3(-cfg.eta*Q.g[0])}</b>，鳍长 <b>${F3(-cfg.eta*Q.g[1])}</b>`},{say:`一般猜错 <b>${g1(Q.e)}</b>`}],
+ fw:'坡怎么算出来，网络一层叠一层的时候要从后往前传，《从 y = kx + b 到 Transformer》里有。'},
+{t:'步子多大才好',on:['land','walk'],cfg:{eta:.9},code:['go','ans'],own:'eta',inset:()=>'err',cam:CAM(),
+ d:'这条谷很窄。鳍长，一只和另一只差 1.4 厘米；嘴厚，才差 0.2 厘米。同样挪一点，鳍长那个方向动静大得多，弯得差 78 倍。所以两壁很陡，谷底却几乎是平的。步子小了，磨磨蹭蹭；大一点，在两壁之间来回撞；超过 1.008，越弹越高，飞出去了。最陡的方向定死了步子的上限，沿着谷底每步就只能走剩下的 2%。',
+ f:()=>{const e=eig(RAW);return [{say:`两壁弯 <b>${F2(e[1])}</b>，谷底弯 <b>${F3(e[0])}</b>，差 <b>${F1(e[1]/e[0])}</b> 倍`},{say:`步子最大 2 ÷ ${F2(e[1])} = <b>${F3(2/e[1])}</b>`},{say:`步子 ${F2(cfg.eta)}：两壁之间每步剩 <b>${pc(Math.abs(1-cfg.eta*e[1]))}</b>，沿着谷底每步剩 <b>${pc(1-cfg.eta*e[0],1)}</b>`},{say:`到湖边要 <b>${steps(Q.me)}</b>`}]},
+ fw:'步长是头一个要挑的数。支线“让机器自己调”里，专门讲怎么挑。'},
+{t:'趴下来滑',on:['land','walk'],cfg:{run:['gd','mom','nes'],me:'mom',eta:.5},code:['go','ans'],own:'mom',inset:()=>'err',cam:CAM(),
+ d:'企鹅赶路，趴下来滑更快。上一步的劲留九成，再加上脚下的坡：左一下右一下的劲互相抵消，一直朝前的劲越攒越大。这叫动量。步子一样大，光顺着坡要 141 步，滑着走 47 步，就是劲太足，冲过了湖又荡回来。粉色那只先探头：按惯性会滑到哪儿，就在哪儿看坡，早早刹住，17 步。这叫 Nesterov。',
+ f:()=>['v \\leftarrow \\beta v-\\eta\\cdot\\text{坡},\\quad w \\leftarrow w+v',{say:`劲留 <b>${pc(cfg.beta)}</b>：一直朝前的劲，最多攒到 <b>${F1(1/(1-cfg.beta))}</b> 倍`},{say:cfg.run.map(k=>`${tint(k,KD[k][0])} <b>${steps(of(k))}</b>`).join('　')}],
+ fw:'支线“有记性的网络”里有一道遗忘门，管的也是“上一步的留几成”。'},
+{t:'两个方向，各走各的步子',on:['land','walk'],cfg:{run:['gd','adam'],me:'adam',eta:.2},code:['go','ans'],own:'adam',inset:()=>'dirs',cam:CAM(),
+ d:'坡陡的方向步子该小，坡平的方向步子该大，一个 η 管不了两头。那就每个方向各记一笔账：最近一般有多陡，再拿它去除。陡的除下来，平的除上去，两边都变成一步 0.2 左右，企鹅就斜着朝湖边走了。再把惯性也带上，就是 Adam，现在练网络用得最多的走法。',
+ f:()=>['w \\leftarrow w-\\eta\\cdot\\frac{\\text{最近的坡，平均}}{\\sqrt{\\text{坡的平方，平均}}}',{say:`脚下的坡：嘴厚 <b>${F3(Math.abs(Q.g[0]))}</b>，鳍长 <b>${F3(Math.abs(Q.g[1]))}</b>`},{say:(()=>{const a=Q.me.R,t=Math.min(cfg.t,Q.me.T-1),d=add2(a[t+1]||a[t],a[t],-1);return `这一步：嘴厚走 <b>${F3(Math.abs(d[0]))}</b>，鳍长走 <b>${F3(Math.abs(d[1]))}</b>`})()},{say:`顺着坡 <b>${steps(of('gd'))}</b>，Adam <b>${steps(of('adam'))}</b>`}],
+ fw:'《从 y = kx + b 到 Transformer》里，练大网络用的就是它。'},
+{t:'一步跳到底',on:['land','walk'],cfg:{run:['newton'],me:'newton'},code:['go','ans'],own:'jump',cam:CAM(),
+ d:'前面几只只摸坡有多陡。这只还多摸一样：坡弯得多厉害，也就是往前挪一点，坡变了多少。知道这两样，就能把整只碗画出来，直接跳到碗底。写出来，正好是第一行代码。要是谷不是规规矩矩的碗，就跳一次，照着新脚下再画一只，再跳，第4层反复解的那几遍就是它。这叫牛顿法。',
+ f:()=>['w \\leftarrow w-\\text{弯}^{-1}\\cdot\\text{坡}',{say:`两个数的模型：弯是一张 <b>2 × 2</b> 的表，解两个方程`},{say:'一百万个数的网络：这张表有 <b>一万亿</b> 格，存都存不下'}],
+ fw:'第4层每解一遍，就是在这儿跳一次。'},
+{t:'把谷整圆',on:['land','walk'],cfg:{sc:'round',eta:.5},code:['load','go','ans'],own:'ruler',inset:()=>TALL?'':'bn',cam:CAM(),
+ d:'谷窄，多半怪单位。第8层统一过单位：每一列减掉平均，再除以一般差多少。换了尺子，谷就圆了，弯得只差 3.8 倍。最普通的走法，步子还是 0.5，原来要 141 步，现在 2 步。网络一层叠一层，前一层一动，后一层看到的数就变了大小，谷又窄了。那就在每一层门口，照着眼前这一批，当场再换一次尺子，这叫批归一化。',
+ f:()=>{const e=eig(Q.site.g);return ['z=\\frac{x-\\text{这一批的平均}}{\\text{这一批一般差多少}}',{say:`现在弯得差 <b>${F1(e[1]/e[0])}</b> 倍，到湖边 <b>${steps(Q.me)}</b>`},{say:`八层的网络认品种，150 回：不换尺子成了 <b>${TRYN[0]}</b> 回，每层都换成了 <b>${TRYN[1]}</b> 回`}]},
+ fw:'支线“会看图的网络”里，几十层能叠起来，也靠它帮忙。'},
+{t:'一次只看几只',on:['land','walk','wall'],cfg:{sc:'round',run:['gd','crew'],me:'crew',eta:.5},code:['go','ans'],own:'crew',inset:()=>'seen',cam:CAM(),
+ d:'每迈一步，都要把 342 只看一遍，太费。要是有一百万张图呢？干脆一次随便抓 8 只，照它们说的坡走。方向歪歪扭扭，大体还是朝下。蓝的看全部，11 步到湖边，看了 3,762 只次；黄的一次看 8 只，12 步也碰到了湖边，总共才看 96 只次。就是到了湖边停不住，一直晃。让步子越走越小，才站得稳。这叫随机梯度下降。',
+ f:()=>{const c=of('crew'),g=of('gd'),t=cfg.t;return [{say:`第 <b>${t}</b> 步，这一回抓了 <b>${cfg.n}</b> 只`},{say:`${tint('gd','看全部')}：<b>${g.n}</b> 步到湖边，看了 <b>${th(g.n*N)}</b> 只次`},{say:c.n?`${tint('crew','一次 '+cfg.n+' 只')}：<b>${c.n}</b> 步碰到湖边，看了 <b>${th(c.n*cfg.n)}</b> 只次`:`${tint('crew','一次 '+cfg.n+' 只')}：<b>60</b> 步还没碰到湖边`},{say:`现在离谷底还多错 <b>${g1(Q.e-R0)}</b>`}]},
+ fw:'支线“会看图的网络”一次看 20 张图，走的就是这一路。'},
+{t:'卡在山口',on:['land','walk'],cfg:{sc:'pass',run:['gd','mom','nes','newton'],me:'gd',eta:.1,beta:.8},code:['go','ans'],own:'pass',inset:()=>'flat',cam:CAM(),
+ d:'两层的网络，先乘 a，再乘 b，才得出体重。这下谷不再是一只碗：两条谷一样深，中间隔着一个山口。山口上前后是坡，左右是谷，正当中是平的，坡是 0。顺着坡走的，在这儿磨蹭半天；带惯性的，一冲就过去了。最惨的是一步跳到底的那只：它把平的地方当成了底，跳上山口，再也不走了。',
+ f:()=>['\\text{猜体重}=a\\times b\\times\\text{鳍长}',{say:`脚下的坡 <b>${F3(Q.len)}</b>`},{say:['gd','mom','nes'].map(k=>`${tint(k,KD[k][0])} <b>${of(k).n?of(k).n+' 步':'出不来'}</b>`).join('　')},{say:`${tint('newton',KD.newton[0])}：停在 a = b = 0`}],
+ fw:'网络越大，山口越多，四面都朝上的小坑反而少见。残差网络的那条近路，就是让坡别在半路上变平。'}
+];
+const EXPS={
+narrow:{t:'谷再窄一点',no:1,step:3,on:['land','walk'],cfg:{sc:'narrow',run:['gd','mom'],me:'mom',k:2},code:['load','go','ans'],own:'narrow',inset:()=>'law',cam:CAM(),
+ d:'把鳍长的尺子换小，谷就更窄。厘米换成半厘米，弯得差 78 倍变成 309 倍，多了四倍；顺着坡也要多走四倍，带惯性的只多走两倍。换成毫米，一只要 7,881 步，一只 298 步。画面停在带惯性的那只到湖边的时候，看看另一只才走到哪。',
+ f:()=>{const q=tuned(cfg.k);return [{say:`弯得差 <b>${th(q.q)}</b> 倍`},{say:`${tint('gd',KD.gd[0])} <b>${steps(of('gd'))}</b>　${tint('mom',KD.mom[0])} <b>${steps(of('mom'))}</b>`},{say:`窄度的根号是 <b>${F1(Math.sqrt(q.q))}</b>：惯性把窄度开了个根号`}]},
+ fw:'真的网络，弯得差几万倍很平常，所以练的时候多半都带着惯性。'},
+tilt:{t:'谷斜着长，Adam 就没辙',no:2,step:4,on:['land','walk'],cfg:{sc:'tilt',run:['gd','adam'],me:'adam',eta:.2,deg:45},code:['load','go','ans'],own:'tilt',inset:()=>'turn',cam:CAM(),
+ d:'同一条谷，一点没变窄，只是转个方向。顺着坡走的，怎么转都是 78 步。Adam 只会横着、竖着各调各的步子，谷斜着长的时候，横竖都一样陡，账记了也白记。转到 45 度，从 43 步变成 89 步，比顺着坡还慢。拖一拖角度看看。',
+ f:()=>[{say:`转 <b>${cfg.deg}</b> 度，弯得还是差 <b>78</b> 倍`},{say:`${tint('gd',KD.gd[0])} <b>${steps(of('gd'))}</b>　${tint('adam','Adam')} <b>${steps(of('adam'))}</b>`}],
+ fw:'谷斜着长，说明两个数互相牵连。第3层鳍长和嘴长那只碗，就是斜着的。'},
+pits:{t:'三个坑',no:3,step:8,on:['land','walk'],cfg:{sc:'pits',run:[],me:'gd',seed:6},code:['load','go','ans'],own:'pits',inset:()=>'pits',cam:CAM(),
+ d:'换一块地：站在哪儿，就是一只“嘴这么长、这么厚”的假想企鹅，离真企鹅越近，地势越低。342 只扎成三堆，地上就有三个坑，正好是三个品种，深浅还不一样。从天上撒 60 只，各走各的，从哪儿落地，就掉进哪个坑。只摸脚下的坡，谁也不知道隔壁还有更深的。带上惯性，浅的那个坑就留不住人了：掉进去的从 10 只变成 2 只。',
+ f:()=>[{say:PITS.map((p,i)=>`<b style="color:${hex(PG.COL[p.c])}">${p.n}</b> <b>${Q.num[i]}</b> 只`).join('　')},{say:'三个坑，最深的是阿德利，最浅的是帽带'}],
+ fw:'第12层的 EM、第8层的密度，碰上的都是这种地：从哪儿出发，会影响走到哪儿。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+const num=(v,d=4)=>String(+v.toFixed(d)).replace(/^(-?)0\./,'$1.'),f4=v=>fmt(v,4).replace('−','-'),vec=w=>`np.array([${w.map(v=>num(v)).join(', ')}])`;
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),gp=()=>add('sec',''),t=cfg.sc==='pits'?cfg.t:Math.min(cfg.t,Q.me.T),me=Q.me,k=me&&me.k,sc=cfg.sc,E=num(cfg.eta),B=num(cfg.beta);
+  add('imp','import numpy as np');add('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");add('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str); d = d[d[:, 5] != 'NA']",'# 342 只');
+  if(sc==='pass'){
+    add('load','x, y = d[:, 4].astype(float), d[:, 5].astype(float)','# 鳍长、体重');add('load','x = (x - x.mean()) / x.std(); y = (y - y.mean()) / y.std(); r = np.mean(x * y)');add('load','坡 = lambda a, b: (a * b - r) * np.array([b, a])','# 猜体重 = a × b × 鳍长');add('load','高 = lambda a, b: np.mean((y - a * b * x) ** 2) / 2');gp();
+    add('go',`w = ${vec(cfg.w0||Q.site.w0)}${k==='mom'||k==='nes'?'; v = np.zeros(2)':''}`,'# 从这儿出发');add('go',`for t in range(${t}):`);
+    if(k==='newton'){add('go','    a, b = w; 弯 = np.array([[b * b, 2 * a * b - r], [2 * a * b - r, a * a]])','# 坡怎么变');add('go','    w = w - np.linalg.solve(弯, 坡(a, b)) if a or b else w','# 跳到碗底')}
+    else if(k==='gd')add('go',`    w = w - ${E} * 坡(*w)`,'# 顺着坡');else{add('go',`    v = ${B} * v - ${E} * 坡(*(w${k==='nes'?` + ${B} * v`:''}))`,k==='nes'?'# 先滑到前面，在那儿看坡':'# 劲留几成，再加上坡');add('go','    w = w + v')}
+    gp();add('ans','print(*w, 高(*w))',`# 第 ${t} 步：a，b，地势 → ${me.R[t].map(f4).join(', ')}, ${f4(passL(me.R[t]))}`,1);add('ans','print(np.hypot(*坡(*w)))',`# 脚下的坡 → ${f4(Math.hypot(...dpass(me.R[t])))}`,1);add('ans','print(.5, (1 - r * r) / 2)',`# 山口多高，谷底多高 → 0.5, ${f4(LOW)}`,1);return O}
+  if(sc==='pits'){
+    const p=Q.P.R[0],n=60;add('load','B = d[:, 2:4].astype(float); B = (B - B.mean(0)) / B.std(0)','# 嘴长、嘴厚，统一单位');add('load','def 坡(w):');add('load','    k = np.exp(-((B - w) ** 2).sum(1) / .32)','# 离得近的，分量重');add('load','    return (w - k @ B / k.sum()) / .16');gp();
+    add('go',`w = ${vec(p[0].map(v=>+v.toFixed(4)))}${cfg.push?'; v = np.zeros(2)':''}`,'# 第一只落在这儿');add('go',`for t in range(${t}): ${cfg.push?'v = .9 * v - .05 * 坡(w); w = w + v':'w = w - .12 * 坡(w)'}`);gp();
+    const e=p[t];add('ans','print(*w)',`# 第 ${t} 步，走到哪 → ${e.map(v=>fmt(v,3).replace('−','-')).join(', ')}`,1);add('ans','print(-np.log(np.mean(np.exp(-((B - w) ** 2).sum(1) / .32))))',`# 地势多高 → ${fmt(pitL(e),3).replace('−','-')}`,1);return O}
+  add('load','X = d[:, 3:5].astype(float); X = (X - X.mean(0)) / 10','# 嘴厚、鳍长，按厘米，减掉平均');add('load','y = d[:, 5].astype(float); y = (y - y.mean()) / 1000','# 体重，按公斤，减掉平均');
+  if(sc==='round')add('load','X = X / X.std(0)','# 换尺子：除以一般差多少');if(sc==='narrow')add('load',`X = X * [1, ${num(cfg.k)}]`,'# 鳍长那把尺子，再缩小这么多倍');
+  const w0=vec(cfg.w0||Q.site.w0),q=sc==='narrow'?tuned(cfg.k):null,TIL=sc==='tilt';
+  if(TIL){add('load','底 = np.linalg.solve(X.T @ X, X.T @ y); 最少 = np.mean((X @ 底 - y) ** 2)');add('load',`转 = np.radians(${cfg.deg}); U = np.array([[np.cos(转), -np.sin(转)], [np.sin(转), np.cos(转)]])`);add('load','弯 = U @ (X.T @ X / len(y)) @ U.T','# 同一条谷，转个方向');add('load','坡 = lambda w: 弯 @ (w - 底)');add('load','错 = lambda w: (最少 + (w - 底) @ 弯 @ (w - 底)) ** .5');add('load',cfg.w0?`出发 = ${vec(cfg.w0)}`:'出发 = 底 + U @ (np.array([-3.2, 1]) - 底)')}
+  else{add('load','坡 = lambda w: X.T @ (X @ w - y) / len(y)','# 脚下的坡');add('load','错 = lambda w: np.mean((X @ w - y) ** 2) ** .5','# 一般猜错几公斤')}
+  gp();
+  const rule=(k,e,b,p='    ')=>{                                       // 每一步怎么走
+    if(k==='gd')add('go',`${p}w = w - ${e} * 坡(w)`,'# 顺着坡：坡多陡，步子就多大');
+    else if(k==='mom'||k==='nes'){add('go',`${p}v = ${b} * v - ${e} * 坡(w${k==='nes'?` + ${b} * v`:''})`,k==='nes'?'# 先滑到前面，在那儿看坡':'# 上一步的劲留几成，再加上坡');add('go',`${p}w = w + v`)}
+    else{add('go',`${p}g = 坡(w); m = .9 * m + .1 * g; s = .999 * s + .001 * g * g`,'# 每个方向各记一笔账');add('go',`${p}w = w - ${e} * (m / (1 - .9 ** t)) / (np.sqrt(s / (1 - .999 ** t)) + 1e-8)`)}},
+  zero=k=>k==='adam'?'; m = s = np.zeros(2)':k==='mom'||k==='nes'?'; v = np.zeros(2)':'';
+  const count=(k,e,b,T,n,say,st=TIL?'出发':w0)=>{                         // 数一数第几步到湖边
+    add('ans',`w = ${st}${zero(k)}; 远 = 0`);add('ans',`for t in range(1, ${T}):`);const i=O.length;rule(k,e,b);O.slice(i).forEach(l=>{l[3]='ans';l[1]=''});add('ans','    if 错(w) > 底错 + .01: 远 = t','# 还没到湖边');add('ans','print(远 + 1)',`# ${say} → ${n}`,1)};
+  const low=()=>add('ans',TIL?'底错 = 最少 ** .5':'底错 = 错(np.linalg.solve(X.T @ X, X.T @ y))','# 谷底，一般猜错几公斤'),here=w=>{add('go','print(*w)',`# 第 ${t} 步，站在哪 → ${w.map(f4).join(', ')}`,1);add('go','print(错(w))',`# 一般猜错几公斤 → ${f4(rms(w,Q.site.g))}`,1)};
+  if(X.is(0)){                                                         // 五种走法，一样一样数
+    add('rule','底 = np.linalg.solve(X.T @ X, X.T @ y)','# 第一行代码：一步就到');add('rule','def 几步(动, T=400):');add('rule',`    w, 记, 远 = ${w0}, dict(v=np.zeros(2), m=np.zeros(2), s=np.zeros(2)), 0`);add('rule','    for t in range(1, T):');add('rule','        w = 动(w, t, 记)');add('rule','        if 错(w) > 错(底) + .01: 远 = t','# 还没到湖边');add('rule','    return 远 + 1');gp();
+    add('rule','def 顺坡(w, t, 记): return w - .9 * 坡(w)');add('rule','def 惯性(w, t, 记): 记[\'v\'] = .9 * 记[\'v\'] - .5 * 坡(w); return w + 记[\'v\']');add('rule','def 探头(w, t, 记): 记[\'v\'] = .9 * 记[\'v\'] - .5 * 坡(w + .9 * 记[\'v\']); return w + 记[\'v\']');add('rule','def Adam(w, t, 记):');add('rule','    g = 坡(w); 记[\'m\'] = .9 * 记[\'m\'] + .1 * g; 记[\'s\'] = .999 * 记[\'s\'] + .001 * g * g');add('rule','    return w - .2 * 记[\'m\'] / (1 - .9 ** t) / (np.sqrt(记[\'s\'] / (1 - .999 ** t)) + 1e-8)');gp();
+    const n=k=>of(k).n||1;add('ans','print(几步(顺坡), 几步(惯性), 几步(探头), 几步(Adam))',`# 各要几步 → ${[n('gd'),n('mom'),n('nes'),n('adam')].join(', ')}`,1);return O}
+  if(k==='newton'){add('go',`w = ${w0}; 弯 = X.T @ X / len(y)`,'# 往前挪一点，坡变多少');add('go','w = w - np.linalg.solve(弯, 坡(w))','# 照着坡和弯度，跳到碗底');add('go','print(*w)',`# 跳到哪 → ${RAW.m.map(f4).join(', ')}`,1);gp();add('ans','print(*np.linalg.solve(X.T @ X, X.T @ y))',`# 第一行代码 → ${RAW.m.map(f4).join(', ')}`,1);add('ans','print(错(w))',`# 一般猜错几公斤 → ${f4(R0)}`,1);return O}
+  if(k==='crew'){
+    add('dice','def 骰子(s):','# 和页面上同一串随机数');add('dice','    while True:');add('dice','        s = s + 0x6D2B79F5 & 0xffffffff; t = (s ^ s >> 15) * (1 | s) & 0xffffffff');add('dice','        t = t + ((t ^ t >> 7) * (61 | t) & 0xffffffff) & 0xffffffff ^ t; yield (t ^ t >> 14) / 2 ** 32');add('dice','def 抓(r, n):','# 342 只里随便抓 n 只');add('dice','    a = list(range(342))');add('dice','    for i in range(n): j = i + int(next(r) * (342 - i)); a[i], a[j] = a[j], a[i]');add('dice','    return a[:n]');gp();
+    add('go',`r = 骰子(${cfg.seed}); w = ${w0}`);add('go',`for t in range(${t}):`);add('go',`    i = 抓(r, ${cfg.n})`,'# 这一步只看这几只');add('go',`    w = w - ${E}${cfg.slow?' / (1 + .1 * t)':''} * X[i].T @ (X[i] @ w - y[i]) / ${cfg.n}`,cfg.slow?'# 照它们说的坡走，步子越来越小':'# 照它们说的坡走');here(me.R[t]);gp();low();add('ans','print((错(w) - 底错) * 1000)',`# 比谷底还多错几克 → ${fmt((rms(me.R[t],Q.site.g)-R0)*1000,2)}`,1);return O}
+  const e=sc==='narrow'?String(+(k==='gd'?q.eg:q.em).toPrecision(6)):E,b=sc==='narrow'?String(+q.b.toPrecision(6)):B;
+  if(sc!=='narrow'){add('go',`w = ${TIL?'出发':w0}${zero(k)}`,'# 从这儿出发');add('go',k==='adam'?`for t in range(1, ${t+1}):`:`for t in range(${t}):`);rule(k,e,b);here(me.R[t]);if(X.is(1))return O;gp()}
+  const cv=()=>{const [l,L]=eig(Q.site.g);add('ans','平, 陡 = np.linalg.eigvalsh('+(TIL?'弯':'X.T @ X / len(y)')+')','# 谷底多弯，两壁多弯');add('ans','print(陡 / 平, 2 / 陡)',`# 差几倍，步子最大多少 → ${fmt(L/l,1)}, ${fmt(2/L,L>5?4:3)}`,1)};
+  if(X.is(2)||X.is(6)||TIL||sc==='narrow')cv();low();
+  if(sc==='narrow'){add('ans',`步 = .5 / ${num(cfg.k)} ** 2; 劲 = (1 - np.sqrt(步 * 平)) ** 2`,'# 劲留几成，挑到正好');count('gd',`.9 / ${num(cfg.k)} ** 2`,0,Math.trunc(q.q*3)+61,of('gd').n,'顺着坡，几步');count('mom','步','劲',Math.trunc(Math.sqrt(q.q)*8)+61,of('mom').n,'带惯性，几步');return O}
+  if(X.is(3)){const T=Math.max(400,...Q.L.map(r=>r.n+60));add('ans','def 几步(β, 探头):');add('ans',`    w, v, 远 = ${w0}, np.zeros(2), 0`);add('ans',`    for t in range(1, ${T}):`);add('ans',`        v = β * v - ${E} * 坡(w + β * v * 探头); w = w + v`);add('ans','        if 错(w) > 底错 + .01: 远 = t','# 还没到湖边');add('ans','    return 远 + 1');if(Q.L.every(r=>r.n))add('ans',`print(几步(0, 0), 几步(${B}, 0), 几步(${B}, 1))`,`# 顺着坡，带惯性，先探头 → ${Q.L.map(r=>r.n).join(', ')}`,1);return O}
+  if(me.n)count(k,e,b,Math.max(400,me.n+60),me.n,'第几步到湖边');return O;
+}
+const two=()=>cfg.sc==='pass'||cfg.sc==='pits'?{line:1,on:[],note1:'地不是一只碗，这一行就用不上了，只能一步一步走',note2:''}:X.is(5)?{line:1,on:['Φ','y'],note1:'牛顿法跳一次，写出来就是这一行',note2:''}:{line:1,on:['Φ','y'],note1:'它一步解到谷底；解不动、解不出的时候，就一步一步走',note2:''};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,k)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${k}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,btns=(...a)=>`<div class="btns">${a.join('')}</div>`;
+const back=()=>cfg.w0?btn('home','回原来的地方出发'):'';
+const own={
+  race:()=>btns(btn('again','再比一场',1),btn('spot','换个地方出发'))+(cfg.w0?btns(back()):''),
+  one:()=>btns(btn('one','迈一步',1),btn('again','从头走'),btn('lake','一直走到湖边'))+btns(btn('fog',cfg.fog?'掀开雾':'盖上雾'),back()),
+  eta:()=>seg('步子',[[.1,'0.1'],[.5,'0.5'],[.9,'0.9'],[1.1,'1.1']],cfg.eta,'eta')+btns(btn('again','从头走',1),back()),
+  mom:()=>seg('劲留',[[.5,'五成'],[.8,'八成'],[.9,'九成'],[.95,'九成五']],cfg.beta,'beta')+btns(btn('again','从头滑',1),back()),
+  adam:()=>seg('步子',[[.05,'0.05'],[.2,'0.2'],[.5,'0.5']],cfg.eta,'eta')+btns(btn('again','从头走',1),back()),
+  jump:()=>btns(btn('again','跳一次',1),btn('spot','换个地方跳'))+(cfg.w0?btns(back()):''),
+  ruler:()=>seg('尺子',[['valley','按厘米量'],['round','统一单位']],cfg.sc,'sc')+btns(btn('again','从头走',1),back()),
+  crew:()=>seg('一次看',[[1,'1 只'],[8,'8 只'],[32,'32 只']],cfg.n,'n')+btns(btn('seed','再抓一遍',1),btn('slow',cfg.slow?'步子一直这么大':'步子越走越小'))+(cfg.w0?btns(back()):''),
+  pass:()=>seg('看谁',[['gd','顺着坡'],['mom','滑'],['nes','探头'],['newton','跳']],cfg.me,'me')+btns(btn('again','从头走',1),btn('ridge',cfg.ridge?'挪开一点点':'正好放在山脊上')),
+  narrow:()=>seg('窄几倍',[[1,'原样'],[2,'2'],[4,'4'],[10,'换成毫米']],cfg.k,'k')+btns(btn('again','从头走',1)),
+  tilt:()=>seg('转',[[0,'0°'],[45,'45°'],[90,'90°']],cfg.deg,'deg')+btns(btn('again','从头走',1)),
+  pits:()=>btns(btn('rain','再撒一把',1),btn('again','从头走'))+btns(btn('push',cfg.push?'别带惯性':'带上惯性再走'))
+};
+function status(){
+  const t=cfg.t;if(cfg.sc==='pits')return `<b>${Q.num.join('、')} 只，掉进三个坑。</b> ${cfg.push?'带着惯性，浅坑一冲就过去了，可也不一定停在最深的。':'颜色是落进哪个坑：蓝阿德利，紫帽带，橙金图。'}`;
+  const m=Q.me,done=m.n&&t>=m.n;
+  if(X.is(0))return `<b>${t<1?'准备出发。':`第 ${t} 步，${Q.L.filter(r=>r.n&&t>=r.n).length} 只到了湖边。`}</b> 点山坡上任何一处，就从那儿出发。`;
+  if(X.is(1))return `<b>第 ${t} 步，一般猜错 ${g1(Q.e)}。</b> 后面那面墙，一格一只企鹅：橙的猜重了，蓝的猜轻了，越亮错得越多。`;
+  if(m.gone)return X.is(8)?'<b>飞出去了。</b> 步子太大，一步就跨过了山。':'<b>飞出去了。</b> 步子太大，每弹一次都比上一次高。';
+  if(X.is(2))return `<b>${done?`第 ${m.n} 步到湖边。`:`第 ${t} 步。`}</b> ${cfg.eta<.4?'步子小，稳是稳，就是慢。':cfg.eta<.6?'一步就下到谷底，后面沿着谷底慢慢挪。':'先在两壁之间来回撞，再沿着谷底往湖边挪。'}`;
+  if(X.is(3))return `<b>${done?`滑着走的，第 ${m.n} 步停在湖边。`:`第 ${t} 步。`}</b> 蓝的顺着坡，紫的带惯性，粉的先探头。`;
+  if(X.is(4)||X.is('tilt'))return `<b>${done?`Adam 第 ${m.n} 步到湖边。`:`第 ${t} 步。`}</b> ${X.is('tilt')?'橙的绕了弯：它看不出谷是斜着的。':'蓝的只会往最陡的方向走，橙的斜着朝湖边去。'}`;
+  if(X.is(5))return t?'<b>到底了。</b> 从哪儿跳都一样，一次就到。点山坡上别的地方试试。':'<b>先画碗，再跳。</b> 绿光扫过的地方，就是它照着脚下画出来的那只碗。';
+  if(X.is(6))return cfg.sc==='round'?`<b>谷圆了，${m.n} 步就到。</b> 坡最陡的方向，差不多正对着湖。`:`<b>按厘米量，谷又窄又长，要 ${steps(m)}。</b>`;
+  if(X.is(7))return `<b>${t?`第 ${t} 步，亮着的就是这次抓的 ${cfg.n} 只。`:'准备出发。'}</b> ${cfg.slow?'步子越走越小，慢慢站稳。':t>14?'到了湖边，还在晃。':''}`;
+  if(X.is(8))return `<b>${m.k==='newton'?(t>4?'停在山口，不走了。':`跳了 ${t} 次。`):cfg.ridge&&m.k==='gd'?'正好走在山脊上，走到山口就停了。':Q.len<.05&&Math.abs(Q.e-.5)<.06?`第 ${t} 步，在山口磨蹭。`:done?`第 ${m.n} 步走到谷里。`:`第 ${t} 步。`}</b> 两边的谷一样深，走进哪条都行。`;
+  if(X.is('narrow')){const g=of('gd');return `<b>${t>=Q.T?`带惯性的 ${Q.T} 步到了，顺着坡的才走完 ${pc(Q.T/g.n)}。`:`第 ${t} 步。`}</b>`}
+  return '';
+}
+function ui(){
+  const R=(k,n,t)=>{$('#n'+k).textContent=n;$('#r'+k).textContent=t};let L;const m=Q.me,t=cfg.t;
+  if(cfg.sc==='pits')L=[['阿德利坑',Q.num[0]+' 只'],['金图坑',Q.num[2]+' 只'],['帽带坑',Q.num[1]+' 只'],['走了',t+' 步']];
+  else if(X.is(0))L=[['走了',t+' 步'],['到湖边的',Q.L.filter(r=>r.n&&t>=r.n).length+' 只'],['最快',steps(Q.L.reduce((a,r)=>r.n&&(!a.n||r.n<a.n)?r:a))],['顺着坡',steps(of('gd'))]];
+  else if(X.is(7))L=[['一次看几只',cfg.n+' 只'],['看过',th(t*cfg.n)+' 只次'],['还多错',g1(Q.e-R0)],['看全部的',th(Math.min(t,of('gd').n)*N)+' 只次']];
+  else if(cfg.sc==='pass')L=[['走了',`${Math.min(t,m.T)} 步`],['脚下的坡',F3(Q.len)],['a × b',F2(Q.w[0]*Q.w[1])],['走到谷里',steps(m)]];
+  else if(cfg.sc==='narrow')L=[['弯得差',th(tuned(cfg.k).q)+' 倍'],['带惯性',steps(of('mom'))],['顺着坡',steps(of('gd'))],['走了',t+' 步']];
+  else L=[[X.is('tilt')?'Adam 要':'到湖边要',steps(m)],['走了',`${Math.min(t,m.T)} 步`],['一般猜错',Q.e<20?g1(Q.e):'—'],['脚下的坡',F3(Q.len)]];
+  L.forEach((q,i)=>R(i+1,...q));
+  const s=$('#sT');s.max=Q.T;s.value=t;$('#vT').textContent=t+' 步';
+  const e=$('#sE'),en=!X.is(0)&&!X.is(5)&&cfg.sc!=='narrow'&&cfg.sc!=='pits';e.disabled=!en;e.value=Math.round((en?cfg.eta:.5)*100);$('#vE').textContent=en?F2(cfg.eta):'—';
+  const b=$('#sB'),bn=X.is(3)||X.is(8);b.disabled=!bn;b.value=Math.round((bn?cfg.beta:0)*100);$('#vB').textContent=bn?pc(cfg.beta):'—';
+  const x=$('#sX'),na=X.is('narrow'),ti=X.is('tilt');x.disabled=!na&&!ti;x.min=ti?0:10;x.max=ti?90:100;x.value=ti?cfg.deg:cfg.k*10;$('#lX').textContent=ti?'转几度':'谷窄几倍';$('#vX').textContent=ti?cfg.deg+'°':na?F1(cfg.k):'—';
+  $('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const G='#00F2A9',GR='#94A3B8',W=sv.clientWidth||280,H=Math.round(118*clamp(W/280,.7,1)),put=h=>{sv.setAttribute('viewBox',`0 0 ${W} ${H}`);sv.innerHTML=h},tx=(x,y,s,c=GR,a='middle',b='')=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" fill="${c}" text-anchor="${a}"${b}>${s}</text>`,rc=(x,y,w,h,c,o=1,r=2)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(.5,w).toFixed(1)}" height="${h.toFixed(1)}" rx="${r}" fill="${c}" fill-opacity="${o}"/>`,bold=' font-weight="700"',t=cfg.t;
+  if(k==='err'){                                                    // 比谷底多错几克，一步一步
+    tt.innerHTML='比谷底多错几克';const T=Math.min(Q.T,160),hi=900;PG.chart(sv,{h:118,l:32,x:[0,T],y:[0,hi],xt:[0,[Math.round(T/2),String(Math.round(T/2))],[T,T+' 步']],yt:[0,300,600,900],grid:1,lines:Q.L.map(r=>({p:r.R.slice(0,Math.min(T,t)+1).map((w,i)=>[i,Math.min(hi,(rms(w,Q.site.g)-R0)*1000)]),c:hex(r.col),w:r===Q.me?2.2:1.6})),dots:Q.L.map(r=>{const i=Math.min(t,r.T,T);return {x:i,y:Math.min(hi,(rms(r.R[i],Q.site.g)-R0)*1000),c:hex(r.col),r:3.4}})});
+  }else if(k==='dirs'){                                             // 两个方向：坡多陡，这一步走多远
+    tt.innerHTML='Adam 一路走来，平均每步';const R=Q.me.R,n=clamp(t,1,Q.me.T),sl=slope(Q.site.g),s=[0,0],d=[0,0];for(let i=0;i<n;i++){const g=sl(R[i]);[0,1].forEach(j=>{s[j]+=Math.abs(g[j])/n;d[j]+=Math.abs(R[i+1][j]-R[i][j])/n})}const row=[['嘴厚，坡',s[0],.6,'#64748B'],['嘴厚，步子',d[0],.25,hex(KD.adam[1])],['鳍长，坡',s[1],.6,'#64748B'],['鳍长，步子',d[1],.25,hex(KD.adam[1])]];
+    put(row.map(([n,v,m,c],j)=>{const y=H*(.14+j*.24)+(j>1?H*.03:0),w=Math.min(1,v/m)*(W-124);return tx(66,y+4,n,'#CBD5E1','end')+rc(74,y-5,w,11,c,.95)+tx(80+w,y+4,F3(v),j%2?hex(KD.adam[1]):GR,'start',bold)}).join(''));
+  }else if(k==='bn'){                                               // 八层网络：每格 10 回成了几回
+    tt.innerHTML='八层网络，每格 10 回，成了几回';const c=(H-32)/5,w=(W-52)/6.5,x0=34;let h='';[0,1].forEach(b=>{const X0=x0+b*3.5*w;h+=tx(X0+1.5*w,9,b?'每层都换':'不换尺子',b?G:'#CBD5E1');TRY[b].forEach((r,i)=>r.forEach((v,j)=>h+=rc(X0+j*w,14+i*c,w-1.5,c-1.5,v?G:'#1E293B',v?.12+.75*v/10:.8,1.5)+tx(X0+(j+.5)*w-.7,14+(i+.5)*c+3,v,v>6?'#04120D':'#CBD5E1','middle',bold)));['0.1','0.3','1'].forEach((s,j)=>h+=tx(X0+(j+.5)*w,14+5*c+11,s))});[.7,1,1.4,2,3].forEach((s,i)=>h+=tx(x0-5,14+(i+.5)*c+3,s,GR,'end'));put(h+tx(2,14+5*c+11,'步子',GR,'start')+tx(2,9,'初值',GR,'start'));
+  }else if(k==='seen'){                                             // 横着是看过几只，取对数
+    tt.innerHTML='看过多少只次，还多错几克';const g=of('gd'),c=of('crew'),hi=700,P=(r,n)=>r.R.slice(1,Math.min(t,r.T)+1).map((w,i)=>[(i+1)*n,Math.min(hi,(rms(w,Q.site.g)-R0)*1000)]);PG.chart(sv,{h:118,l:32,log:1,x:[Math.min(cfg.n,8),8000],y:[0,hi],xt:[[Math.min(cfg.n,8),String(Math.min(cfg.n,8))],[100,'100'],[1000,'1,000'],[8000,'8,000']],yt:[0,300,600],grid:1,lines:[{p:P(g,N),c:hex(KD.gd[1]),w:2},{p:P(c,cfg.n),c:hex(KD.crew[1]),w:2}],dots:t?[g,c].map((r,j)=>{const q=P(r,j?cfg.n:N);return {x:q[q.length-1][0],y:q[q.length-1][1],c:hex(r.col),r:3.4}}):[]});
+  }else if(k==='flat'){                                             // 地势：在 .5 那儿平了一段
+    tt.innerHTML='地势，一步一步';const T=80,hi=1.2;PG.chart(sv,{h:118,l:36,x:[0,T],y:[0,hi],xt:[0,[40,'40'],[T,T+' 步']],yt:[[LOW,'谷底'],[.5,'山口'],[1,'1']],grid:1,lines:Q.L.map(r=>({p:[...r.R.slice(0,Math.min(T,t)+1).map((w,i)=>[i,Math.min(hi,passL(w))]),...(r.k==='newton'&&t>r.T?[[Math.min(t,T),passL(r.R[r.T])]]:[])],c:hex(r.col),w:r===Q.me?2.4:1.5})),dots:Q.L.map(r=>{const i=Math.min(t,r.k==='newton'?T:r.T,T);return {x:i,y:Math.min(hi,passL(r.R[Math.min(i,r.T)])),c:hex(r.col),r:3}})});
+  }else if(k==='law'){                                              // 两边都取对数：一条斜着上去，一条只有一半斜
+    tt.innerHTML=TALL?'谷越窄，要走几步':'谷越窄，要走几步（两边都取对数）';const lg=Math.log10;PG.chart(sv,{h:118,l:38,x:[lg(60),lg(10000)],y:[1,4.1],xt:[[lg(78),'差 78 倍'],[3,'1,000'],[lg(7694),'7,694']],yt:[[1,'10'],[2,'100'],[3,'1,000'],[4,'1 万']],grid:1,lines:[['gd',1],['mom',2]].map(([q,i])=>({p:LAW.map(v=>[lg(v[0]),lg(v[i])]),c:hex(KD[q][1]),w:2})),dots:['gd','mom'].map(q=>({x:lg(tuned(cfg.k).q),y:lg(of(q).n||1),c:hex(KD[q][1]),r:4}))});
+  }else if(k==='turn'){
+    tt.innerHTML='转几度，要走几步';PG.chart(sv,{h:118,l:28,x:[0,90],y:[0,110],xt:[[0,'0°'],[45,'45°'],[90,'90°']],yt:[0,50,100],grid:1,lines:[{p:[[0,78],[90,78]],c:hex(KD.gd[1]),w:2},{p:SPIN,c:hex(KD.adam[1]),w:2}],dots:cfg.w0?[]:[{x:cfg.deg,y:Math.min(110,of('adam').n),c:G,r:4}]});
+  }else{
+    tt.innerHTML='60 只，各掉进哪个坑';put(PITS.map((p,i)=>{const y=H*(.2+i*.29),w=Q.num[i]/40*(W-120);return tx(52,y+4,p.n,'#CBD5E1','end')+rc(60,y-6,w,13,hex(PG.COL[p.c]),.9)+tx(66+w,y+5,Q.num[i]+' 只','#CBD5E1','start',bold)}).join(''));
+  }
+}
+const LAW=[1,1.5,2,3,5,7,10].map(race2),SPIN=[...Array(19)].map((_,i)=>{const q=turn(i*5);return [i*5,first(walk('adam',q.w,600,{eta:.2,g:q.g}),q.g)]});      // 谷窄几倍、转几度，各要几步
+
+/* ---------- 3D ---------- */
+const E={},MINT=0x00F2A9,DN=PG.dir(.02,TALL?1.02:.95,1),DF=PG.dir(.02,.72,1),DT=PG.dir(.02,1.55,1),c0=new THREE.Color(),c1=new THREE.Color(),M4=new THREE.Matrix4(),lam=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}),flat=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o}),ease=k=>k<=0?0:k>=1?1:1-(1-k)**3,soft=k=>k<=0?0:k>=1?1:k*k*(3-2*k);
+const NX=TALL?56:84,NZ=TALL?70:60,NB=NX*NZ,YB=-.28,TER=.09,WL=TALL?{w:3.4,h:1.7,nc:19,nr:18}:{w:8.4,h:1.66,nc:38,nr:9};
+// 一块地在画面里多宽多深；(u, v) 落在画面里哪儿；画面里一点对应哪个 (u, v)；那儿多高
+const sizeOf=s=>{const a=(s.u[1]-s.u[0])*s.k,b=(s.v[1]-s.v[0])*s.k;return s.flip?[b,a]:[a,b]},um=s=>[(s.u[0]+s.u[1])/2,(s.v[0]+s.v[1])/2];
+const toX=(s,w)=>{const m=um(s);return s.flip?[(w[1]-m[1])*s.k,(w[0]-m[0])*s.k]:[(w[0]-m[0])*s.k,-(w[1]-m[1])*s.k]},toU=(s,x,z)=>{const m=um(s);return s.flip?[m[0]+z/s.k,m[1]+x/s.k]:[m[0]+x/s.k,m[1]-z/s.k]};
+const hgt=(s,w)=>Math.min(s.cap,s.s*Math.max(0,s.L(w))),P3=(s,w,dy=0)=>{const [x,z]=toX(s,w);return V3(x,hgt(s,w)+.05+dy,z)};
+const RAMP=[[0,0x2B4678],[.1,0x38588F],[.35,0x4F6AA0],[.72,0x7189B6],[1,0x93A6C8]].map(([t,c])=>[t,new THREE.Color(c)]),ramp=(t,out)=>{let i=0;while(i<RAMP.length-2&&t>RAMP[i+1][0])i++;const [a,p]=RAMP[i],[b,q]=RAMP[i+1];return out.copy(p).lerp(q,clamp((t-a)/(b-a),0,1))};
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-5:-2.6,maxParticles:60});X.S=S;MV.view(S,'raised',{fov:30});
+  land(S);walkers(S);wall(S);S.box('all',{x:0,y:1.4,w:14,h:9});MV.stars(S);S.hover(hover);clicks(S);S.onFrame(frame);return S;
+}
+function land(S){
+  const q=E.ld=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),lam(0xffffff),NB);q.frustumCulled=false;for(let i=0;i<NB;i++)q.setColorAt(i,c0.set(0x36415A));S.add('land',q);E.h0=new Float32Array(NB);E.h1=new Float32Array(NB);E.hc=new Float32Array(NB);E.k0=new Float32Array(NB*3);E.k1=new Float32Array(NB*3);E.kc=new Float32Array(NB*3);E.wd=[1,1];E.w0=[1,1];E.w1=[1,1];E.lm=1;
+  E.bs=[['top',.16,YB-.08,.32],['body',.4,YB-.36,-.3],['foot',.34,YB-.72,-1]].map(([m,h,y,g])=>{const b=MV.boxMesh(1,h,1,MV.mat(m),0,y,0);S.add('land',b);return {b,g}});
+  E.ax=[0,1].map(()=>[...Array(9)].map(()=>S.label('',[0,-9,0],{group:'land',cls:'sm',when:()=>false})));E.an=[0,1].map(()=>S.label('',[0,-9,0],{group:'land'}));
+  const pole=MV.boxMesh(.035,.62,.035,flat(0xEAF4FF),0,.31,0),cl=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,4),flat(MINT));cl.rotation.z=-Math.PI/2;cl.scale.z=.12;cl.position.set(.16,.52,0);E.fg=new THREE.Group();E.fg.add(pole,cl);S.add('land',E.fg);E.lk=S.label('湖',[0,-9,0],{group:'land',cls:'lake'});E.pl=[0,1,2].map(()=>S.label('',[0,-9,0],{group:'land',cls:'num'}));
+}
+// 换一块地：每根石头柱子多高、什么颜色
+function setLand(s,dur){
+  const [W,H]=sizeOf(s);E.h0.set(E.hc);E.k0.set(E.kc);E.w0=E.wd.slice();E.w1=[W,H];
+  for(let j=0,i=0;j<NZ;j++)for(let k=0;k<NX;k++,i++){
+    const w=toU(s,((k+.5)/NX-.5)*W,((j+.5)/NZ-.5)*H),h=hgt(s,w),l=Math.round(h/TER);E.h1[i]=l*TER;
+    if(s.lake(w))c0.set(0x36D6EA);else ramp(h/s.cap,c0).multiplyScalar(l%2?.94:1.04);E.k1[i*3]=c0.r;E.k1[i*3+1]=c0.g;E.k1[i*3+2]=c0.b;
+  }
+  E.site=s;E.lm=dur?0:1;E.ld2=dur||.7;if(!dur)putLand(1);axes(s);
+}
+function putLand(u){
+  const a=E.ld.instanceMatrix.array,W=E.w0[0]+(E.w1[0]-E.w0[0])*u,H=E.w0[1]+(E.w1[1]-E.w0[1])*u,dx=W/NX,dz=H/NZ;E.wd=[W,H];
+  for(let j=0,i=0;j<NZ;j++)for(let k=0;k<NX;k++,i++){const h=E.hc[i]=E.h0[i]+(E.h1[i]-E.h0[i])*u,o=i*16;a[o]=dx;a[o+5]=h-YB;a[o+10]=dz;a[o+12]=(k+.5)*dx-W/2;a[o+13]=YB;a[o+14]=(j+.5)*dz-H/2;a[o+15]=1}
+  for(let i=0;i<NB*3;i++)E.kc[i]=E.k0[i]+(E.k1[i]-E.k0[i])*u;E.ld.instanceMatrix.needsUpdate=true;E.bs.forEach(({b,g})=>{b.scale.x=W+g*(g<0?W*.12:1);b.scale.z=H+g*(g<0?H*.12:1)});paint();
+}
+// 上色：有雾的时候只照亮脚下一圈；牛顿画碗的时候，一圈绿光扫出去
+function paint(){
+  const c=E.ld.instanceColor.array,fg=E.fgv,p=E.at,pu=E.pu;if(fg<.01&&!pu){c.set(E.kc);E.ld.instanceColor.needsUpdate=true;return}
+  const [W,H]=E.wd,dx=W/NX,dz=H/NZ,q=pu?pu.p:p;for(let j=0,i=0;j<NZ;j++){const z=(j+.5)*dz-H/2;for(let k=0;k<NX;k++,i++){const x=(k+.5)*dx-W/2;let m=1,g=0;if(fg>=.01&&p){const d=(x-p.x)**2+(z-p.z)**2;m=1-fg*(1-(.1+.95*Math.exp(-d/1.5)))}
+    if(pu){const d=Math.hypot(x-q.x,z-q.z)-pu.r;g=d>0?0:Math.max(.42,1+d/1.4)*pu.a}const o=i*3;c[o]=E.kc[o]*m*(1-g);c[o+1]=E.kc[o+1]*m*(1-g)+.95*g*(.35+E.kc[o+1]*.6);c[o+2]=E.kc[o+2]*m*(1-g)+.66*g*(.35+E.kc[o+2]*.6)}}
+  E.ld.instanceColor.needsUpdate=true;
+}
+function axes(s){                                                    // 两条边上的刻度和名字
+  const [W,H]=sizeOf(s),put=(i,r,st,at)=>{const L=E.ax[i];let k=0;for(let v=Math.ceil(r[0]/st-1e-9)*st;v<=r[1]+1e-9&&k<9;v+=st){const l=L[k++];l.el.textContent=String(+v.toFixed(2)).replace('-','−');l.p.copy(at(v));l.when=null}for(;k<9;k++)L[k].when=()=>false};
+  const front=v=>V3(s.flip?toX(s,[0,v])[0]:toX(s,[v,0])[0],YB,H/2+.3),left=v=>V3(-W/2-.32,YB,s.flip?toX(s,[v,0])[1]:toX(s,[0,v])[1]);put(0,s.flip?s.v:s.u,s.flip?s.dv:s.du,front);put(1,s.flip?s.u:s.v,s.flip?s.du:s.dv,left);
+  const [a,b]=s.flip?[s.nv,s.nu]:[s.nu,s.nv],sm=TALL?q=>q.replace('每厚 1 厘米，重几公斤','厚').replace('每长 1 厘米，重几公斤','长').replace(/，比平均.*|，?（换过尺子）/,'').replace('那个数',''):q=>q;E.an[0].el.innerHTML=`<b>${sm(a)} →</b>`;E.an[0].p.set(0,YB-.1,H/2+(TALL?.72:.72));E.an[1].el.innerHTML=TALL?`<b>${sm(b)}</b>`:`<b>${sm(b).replace('，（','<br>（').replace('，','，<br>')}</b>`;E.an[1].p.set(-W/2-(TALL?.1:1.05),YB+(TALL?.1:0),TALL?H/2+.72:-H*.02);
+}
+const NW=64;
+function walkers(S){
+  E.pg=PG.flock(S,{group:'walk',data:[...Array(NW)].map((_,i)=>({i,sp:0,isl:0,sex:1,v:[46,18,200,4300]})),size:TALL?.5:.48,seed:21});for(let i=0;i<NW;i++){E.pg.put(i,V3(0,-20,0));E.pg.look(i,{k:0},true)}
+  E.tr=PG.bars(S,{group:'walk',n:7000,size:.045});E.ar=PG.arrow(S,{group:'walk',r:.04,color:MINT});E.nm=[...Array(5)].map(()=>S.label('',[0,-20,0],{group:'walk',cls:'num'}));E.tv=0;E.arr=[];E.fgv=0;E.at=V3(0,0,0);
+}
+function wall(S){                                                    // 342 只各猜错多少：按真的体重从轻到重排
+  const q=E.wl=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,.08),NV.litMat(),N),cw=WL.w/WL.nc,ch=WL.h/WL.nr;q.frustumCulled=false;E.od=[...Array(N).keys()].sort((a,b)=>YY[a]-YY[b]||a-b);E.wm=M4.clone();
+  for(let i=0;i<N;i++){q.setMatrixAt(i,M4.makeScale(cw*.86,ch*.86,1).setPosition((Math.floor(i/WL.nr)+.5)*cw-WL.w/2,WL.h/2-((i%WL.nr)+.5)*ch,0));q.setColorAt(i,c0.set(0x0E1729))}q.rotation.x=-.5;S.add('wall',q);E.wt=S.label('',[0,-20,0],{group:'wall'});E.wz=[0,1].map(i=>S.label(i?'重的':'轻的',[0,-20,0],{group:'wall',cls:'sm'}));
+}
+function drawWall(){
+  const s=Q.site,z=-sizeOf(s)[1]/2-1,y=s.cap+.3+WL.h/2;E.wl.position.set(0,y,z);E.wt.p.set(0,y+WL.h/2+.2,z-.4);E.wz.forEach((l,i)=>l.p.set((i?1:-1)*(WL.w/2+(TALL?-.2:.35)),TALL?y-WL.h/2-.14:y,z));const A=cfg.sc==='round'?ZZ:XX,on=X.is(7)&&cfg.t?new Set(Q.me.I[cfg.t-1]):null,w=Q.w;
+  E.wt.el.innerHTML=on?`<b>这一步只看这 ${cfg.n} 只</b>`:X.is(7)?'<b>342 只</b>':TALL?'<b>342 只，各猜错多少</b>':'<b>342 只各猜错多少</b>，橙的猜重了，蓝的猜轻了';
+  E.od.forEach((j,i)=>{const e=A[j][0]*w[0]+A[j][1]*w[1]-YY[j];NV.signColor(-e,1.6,c0);if(on)on.has(j)?c0.set(0xFFD24A):c0.multiplyScalar(.45);E.wl.setColorAt(i,c0)});E.wl.instanceColor.needsUpdate=true;
+}
+/* 走 */
+const slot=(s,j)=>{const m=s.g.m;return s.flip?[m[0]+.32,m[1]+(j-2)*.36]:[m[0]+(j-2)*.45,m[1]-.26]},ORDER=()=>[...Q.L].sort((a,b)=>(a.n||1e9)-(b.n||1e9)).map(r=>r.k),spread=(i,t)=>X.is(0)?(i-2)*.34*Math.exp(-t/2.5):Q.L.length>1&&!cfg.w0?(i-(Q.L.length-1)/2)*.2*Math.exp(-t/2):0;
+// 第 i 只在第 t 步（可以是小数）站在哪：两步之间，跳着走的画一道弧，滑着走的贴着地
+function where(r,i,t){
+  const s=Q.site,T=r.T,a=Math.min(T,Math.floor(t)),b=Math.min(T,a+1),u=a===b?0:t-a,e=soft(u),A=P3(s,r.R[a]),B=P3(s,r.R[b]),sl=r.k==='mom'||r.k==='nes',d=A.distanceTo(B),p=A.clone().lerp(B,e);if(cfg.sc==='pass'||cfg.sc==='pits')p.y=P3(s,add2(r.R[a],add2(r.R[b],r.R[a],-1),e)).y;
+  const f=E.sp>7?0:1,o=spread(i,t);if(!sl)p.y+=Math.sin(Math.PI*u)*Math.min(.7,d*.32)*f;if(o){if(s.flip)p.z+=o*.6;else p.x+=o}return {p,d,yaw:d>.004&&t<T?Math.atan2(B.x-A.x,B.z-A.z):null,slide:sl&&d>.05&&t>0&&t<T-.02?clamp(d*3,0,1):0};
+}
+function place(now){
+  const F=E.pg,s=Q.site,tv=E.tv,pit=cfg.sc==='pits';
+  if(pit){const cn=[0,0,0];Q.P.R.forEach((R,i)=>{const q=where({R,T:R.length-1,k:cfg.push?'mom':'gd'},9,tv),g=F.s[i],n=cn[Q.P.to[i]]++,e=clamp((tv/Q.T-.45)*2.2,0,1)**2,r=.2*Math.sqrt(n+.3)*e,a=n*2.39996;q.p.x+=r*Math.cos(a);q.p.z+=r*Math.sin(a);q.p.y=Math.max(q.p.y,hgt(s,toU(s,q.p.x,q.p.z))+.05);g.p.copy(q.p);if(q.yaw!==null)g.yaw=g.rest=q.yaw;g.pitch=q.slide*1.1;g.bob=0;g.dirty=true;g.k=g.kT=.68});return}
+  const od=X.is(0)?ORDER():null;
+  Q.L.forEach((r,i)=>{
+    const g=F.s[i],q=where(r,i,tv);let p=q.p,yaw=q.yaw,sl=q.slide;const inn=od&&r.n&&tv>=r.n;
+    if(inn){if(E.arr[i]===undefined)E.arr[i]=E.run&&!NV.RM?now:now-9;const e=soft((now-E.arr[i])/.7),j=od.indexOf(r.k),z=P3(s,slot(s,j));p=q.p.clone().lerp(z,e);p.y+=Math.sin(Math.PI*e)*.22;yaw=e<1?Math.atan2(z.x-q.p.x,z.z-q.p.z):.05;sl=0}else E.arr[i]=undefined;
+    g.pitch=(g.pitch||0)+(sl*1.2-(g.pitch||0))*(NV.RM||E.snap?1:.25);g.p.copy(p);g.p.y+=.3*E.pg.H*Math.sin(g.pitch);if(yaw!==null){let d=yaw-g.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));g.yaw+=d*(NV.RM||E.snap?1:.3)}g.rest=g.yaw;g.bob=0;g.k=g.kT=1;g.dirty=true;
+    const L=E.nm[i];if(inn&&now-E.arr[i]>.5){L.el.innerHTML=TALL?`<span style="color:${hex(r.col)}">${r.n}</span>`:`<span style="color:${hex(r.col)}">${r.n} 步</span>`;L.p.set(p.x,p.y+.75*(TALL?1.05:1),p.z)}else L.p.y=-20;if(r===Q.me)E.at.copy(p);
+  });
+}
+function trail(){                                                    // 走过的路
+  const s=Q.site,B=E.tr,tv=E.tv;let k=0;const L=cfg.sc==='pits'?Q.P.R.map((R,i)=>({R,T:R.length-1,col:PG.COL[PITS[Q.P.to[i]].c]})):Q.L,sz=TALL?.05:.042,pits=cfg.sc==='pits',hug=pits||cfg.sc==='pass';
+  L.forEach((r,i)=>{const n=Math.min(r.T,Math.floor(tv)),o=pits?0:i,sh=t=>pits?0:spread(o,t);const mvd=(p,o)=>{if(s.flip)p.z+=o*.6;else p.x+=o;return p};let a=mvd(P3(s,r.R[0],.02),sh(0));const go=(w,t)=>{const b=mvd(P3(s,w,.02),sh(t));if(k<7000)B.set(k++,a,b,r.col,pits?.028:r===Q.me?sz*1.15:sz);a=b};
+    for(let t=1;t<=n;t++){if(hug&&!pits){const p=r.R[t-1],q=r.R[t],m=Math.min(8,Math.ceil(Math.hypot(...add2(q,p,-1))*s.k/.22));for(let j=1;j<=m;j++)go(add2(p,add2(q,p,-1),j/m),t)}else go(r.R[t],t)}
+    if(tv>n&&n<r.T){const b=(pits?P3(s,add2(r.R[n],add2(r.R[n+1],r.R[n],-1),soft(tv-n)),.02):where(r,o,tv).p);if(!pits)b.y-=0;if(k<7000)B.set(k++,a,b,r.col,pits?.028:sz)}});
+  B.end(k);
+}
+function frame(now,dt){
+  if(!Q||!E.site)return;let ink=false;
+  if(E.lm<1){E.lm=Math.min(1,E.lm+dt/E.ld2);putLand(soft(E.lm))}
+  if(E.run){const r=E.run;if(now>=r.s){const u=Math.min(1,(now-r.s)/r.d),v=r.a>.001?(Math.exp(r.a*u)-1)/(Math.exp(r.a)-1):u,pv=E.tv;E.tv=r.t0+(r.T-r.t0)*v;E.sp=(E.tv-pv)/Math.max(dt,1e-3);if(u>=1){E.tv=r.T;E.run=null;E.sp=0}const t=Math.floor(E.tv+1e-9);if(t!==cfg.t||!E.run){cfg.t=t;recalc();X.refresh();if(!E.run)X.refresh(true)}}}
+  const f=NV.RM?1:Math.min(1,dt*4),ft=cfg.fog?1:0;if(E.fgv!==ft){E.fgv=Math.abs(ft-E.fgv)<.01?ft:E.fgv+(ft-E.fgv)*f;ink=true}
+  if(E.pu){const p=E.pu;p.r=(now-p.s)*8;p.a=clamp(1.6-(now-p.s)*.62,0,1)*.8;if(p.a<=0)E.pu=null;ink=true}
+  place(now);if(ink||E.fgv>.01&&(E.run||E.mv))paint();E.mv=!!E.run;if(E.run||E.dt){trail();E.dt=false}arrow();
+}
+function arrow(){                                                    // 绿箭头：下一步往哪儿迈
+  const on=(X.is(1)||X.is(2))&&Q.me&&Math.floor(E.tv+1e-6)<Q.me.T&&(!E.run||E.sp<3);if(!on){E.ar.set(V3(0,-30,0),V3(0,-30.01,0));return}const s=Q.site,t=Math.floor(E.tv+1e-6),a=P3(s,Q.me.R[t],.1),b=P3(s,Q.me.R[t+1],.1);if(a.distanceTo(b)<.06){E.ar.set(V3(0,-30,0),V3(0,-30.01,0));return}E.ar.set(a,b);
+}
+function draw(){
+  const S=X.S;if(!S)return;const s=Q.site,key=[cfg.sc,cfg.sc==='tilt'?cfg.deg:0,cfg.sc==='narrow'?cfg.k:0].join();if(E.key!==key){const same=E.key&&E.key.split(',')[0]===cfg.sc;setLand(s,E.snap||NV.RM||!E.key?0:same?.22:.75);E.key=key}else E.site=s;
+  if(!E.run)E.tv=cfg.t;E.dt=true;const pit=cfg.sc==='pits',n=pit?60:Q.L.length;for(let i=0;i<NW;i++){const g=E.pg.s[i];if(i>=n&&g.k)E.pg.look(i,{k:0},true);if(i<n){const c=pit?PG.COL[PITS[Q.P.to[i]].c]:Q.L[i].col;if(g.col!==c){g.col=c;E.pg.color(i,c)}}}for(let i=pit?0:n;i<5;i++)E.nm[i].p.y=-20;
+  const w0=pit?null:Q.L[0].R[0];if(w0){const p=P3(s,w0);E.fg.position.set(p.x-(X.is(0)?1.05:.3),p.y-.05,p.z-.12);if(X.is(0))E.fg.position.y=P3(s,toU(s,p.x-1.05,p.z-.12)).y-.05}else E.fg.position.y=-30;
+  if(s.g){const p=P3(s,s.g.m);E.lk.p.set(p.x+(s.flip?.1:.95),p.y+.06,p.z+(s.flip?.95:.02))}else E.lk.p.y=-20;E.lk.when=X.is(0)&&!E.run&&cfg.t>0?()=>false:null;E.pl.forEach((l,i)=>{if(pit){const q=P3(s,PITS[i].at);l.el.innerHTML=`<b style="color:${hex(PG.COL[PITS[i].c])}">${PITS[i].n}${TALL?'':'坑'}${cfg.t>=Q.T?' '+Q.num[i]:''}</b>`;l.p.set(q.x,q.y+.85,q.z)}else if(cfg.sc==='pass'&&i<1){const q=P3(s,[0,0]);l.el.innerHTML='<b>山口</b>';l.p.set(q.x+(TALL?.1:.15),q.y+(cfg.t>3?.95:.35),q.z)}else l.p.y=-20});
+  if(X.vis('wall'))drawWall();
+}
+function launch(wait=.9,o={}){                                       // 从 t0 走到 T：一开始一步一步看得清，后面越走越快
+  const t0=o.t0||0,T=o.T===undefined?(X.sc().stop&&!cfg.w0?X.sc().stop:Q.T):o.T;E.run=null;E.arr=[];if(NV.RM||!X.S){cfg.t=T;recalc();X.refresh(true);return}
+  cfg.t=t0;recalc();E.tv=t0;const n=Math.max(1,T-t0),jm=Q.me&&Q.me.k==='newton'&&X.is(5),d=o.d||(jm?1.1:clamp(1.4+n*.13,1.6,8)),v0=Math.min(1,1.15*d/n);let a=0;if(v0<.98){let lo=0,hi=40;for(let i=0;i<50;i++){a=(lo+hi)/2;a/(Math.exp(a)-1)>v0?lo=a:hi=a}}
+  if(jm){E.pu={p:P3(Q.site,Q.L[0].R[0]),s:NV.clock()+wait,r:0,a:0};wait+=1.15}E.run={t0,T,s:NV.clock()+wait,d,a};E.sp=0;X.refresh(true);
+}
+/* 指一指、点一点 */
+function landAt(e){                                                  // 鼠标指着地上哪儿：沿着视线一点一点往前走，碰到地就停
+  const S=X.S,s=E.site;if(!s)return null;const p=PG.hit(S,e,s.cap+.3);if(!p)return null;const o=S.camera.position,d=p.clone().sub(o).normalize(),[W,H]=sizeOf(s),q=o.clone();let t=Math.max(0,p.distanceTo(o)-1);
+  for(let i=0;i<260;i++,t+=.05){q.copy(o).addScaledVector(d,t);if(q.y<YB)return null;if(Math.abs(q.x)>W/2||Math.abs(q.z)>H/2)continue;const w=toU(s,q.x,q.z);if(q.y<=hgt(s,w)+.03)return w}return null;
+}
+function hover(e){
+  const S=X.S;if(!Q)return null;if(S.visible('wall')){const h=S.pick(e,[E.wl]);if(h){const j=E.od[h.instanceId],A=cfg.sc==='round'?ZZ:XX,g=A[j][0]*Q.w[0]+A[j][1]*Q.w[1],b=PG.mean(col(3));return {html:`${PG.SP[D[j].sp]}，真的 ${th(YY[j]*1000+b)} 克<br>猜 <b>${th(g*1000+b)}</b> 克`}}}
+  const w=landAt(e);if(!w)return null;if(cfg.sc==='pass')return {html:`a = ${F2(w[0])}，b = ${F2(w[1])}<br>a × b = <b>${F2(w[0]*w[1])}</b>`};if(cfg.sc==='pits')return {html:`嘴长 ${F1(w[0])}，嘴厚 ${F1(w[1])}<br>地势 <b>${F2(pitL(w))}</b>`};
+  return {html:`${cfg.sc==='valley'?`嘴每厚 1 厘米 ${F2(w[0])} 公斤<br>鳍每长 1 厘米 ${F2(w[1])} 公斤`:`${F2(w[0])}，${F2(w[1])}`}<br>一般猜错 <b>${g1(rms(w,Q.site.g))}</b>`};
+}
+function clicks(S){                                                  // 点一下：从那儿出发。拖动还是转镜头
+  const el=S.renderer.domElement;let d=null;el.addEventListener('pointerdown',e=>{d=e.button>0?null:{x:e.clientX,y:e.clientY,t:NV.clock()}});el.addEventListener('pointerup',e=>{if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>6||NV.clock()-d.t>.6||cfg.sc==='pits')return;const w=landAt(e);if(!w)return;cfg.w0=w.map(v=>+v.toFixed(2));restart(.35)});
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  const mv=anim&&!NV.RM&&!!X.S,was=cfg.sc;Object.assign(cfg,DEF,{push:0},s.cfg);E.run=null;E.pu=null;recalc();cfg.t=s.stop||Q.T;if(X.is(7))cfg.t=30;recalc();E.snap=!anim;E.arr=[];E.go=mv?(intro?1.5:was===cfg.sc?.8:1.25):0;if(X.S)E.tv=cfg.t;
+}
+const X=PG.lesson({n:'b1',steps:STEPS,exps:EXPS,base:['land'],delay:g=>({walk:.1,wall:.25})[g]||0,groups:['land','walk','wall'],build,enter,draw,ui,code,two,own,inset,after:()=>{E.snap=false;if(E.go){const w=E.go;E.go=0;launch(w,X.is(7)?{T:60}:{})}},stop:()=>{E.run=null;E.pu=null}});
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+const halt=()=>{X.clear();E.run=null;E.pu=null;E.arr=[]},restart=(wait=.35)=>{halt();recalc();launch(wait)},again=f=>{halt();f();recalc();restart(.45)},fly=()=>{if(X.S)X.S.fly(X.sc().cam())};
+const SPOTS=[[-3.4,-.15],[1.4,1.3],[-1.2,1.35],[1.7,.05]];let spot=0;
+const DO={again:()=>restart(),lake:()=>{const t=cfg.t>=Q.T?0:cfg.t;halt();launch(.1,{t0:t,T:Q.T})},one:()=>{const t=cfg.t>=Q.T?0:cfg.t;halt();launch(.05,{t0:t,T:t+1,d:.8})},fog:()=>{halt();cfg.fog=1-cfg.fog;X.refresh(true);if(NV.RM&&X.S){E.fgv=cfg.fog;paint()}},home:()=>{cfg.w0=null;restart()},spot:()=>{cfg.w0=SPOTS[spot++%SPOTS.length];restart()},
+  seed:()=>{cfg.seed++;restart()},slow:()=>{cfg.slow=1-cfg.slow;restart()},ridge:()=>{cfg.ridge=1-cfg.ridge;cfg.w0=null;restart()},rain:()=>{cfg.seed++;restart()},push:()=>{cfg.push=1-cfg.push;restart()}};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.do)DO[d.do]();else if(d.eta)again(()=>cfg.eta=+d.eta);else if(d.beta)again(()=>cfg.beta=+d.beta);else if(d.n)again(()=>cfg.n=+d.n);else if(d.k)again(()=>cfg.k=+d.k);else if(d.deg)again(()=>cfg.deg=+d.deg);else if(d.sc){halt();cfg.sc=d.sc;cfg.w0=null;recalc();fly();restart(.9)}else if(d.me){halt();cfg.me=d.me;recalc();cfg.t=Q.T;recalc();X.refresh(true)}});
+let tm=0;const slide=(id,f,go)=>$(id).addEventListener('input',e=>{halt();f(+e.target.value);recalc();if(go){cfg.t=0;recalc();clearTimeout(tm);tm=setTimeout(()=>restart(.05),NV.RM||!X.S?0:260)}X.refresh()});
+slide('#sT',v=>cfg.t=v);slide('#sE',v=>cfg.eta=v/100,1);slide('#sB',v=>cfg.beta=v/100,1);slide('#sX',v=>{if(X.is('tilt'))cfg.deg=v;else cfg.k=v/10;cfg.w0=null},1);
+window.MLb1={cfg,RAW,RND,S0,XX,ZZ,YY,RULER,START,FAR,PASS,RHO,LOW,walk,first,turn,narrow,tuned,race2,crew,jump,down,drops,pitL,dpit,rms,off,eig,passL,dpass,TRY,SPIN,LAW,near,PITS,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X,P3,landAt,finish:()=>{halt();cfg.t=X.is(7)?30:X.sc().stop&&!cfg.w0?X.sc().stop:Q.T;recalc();X.refresh(true)}};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

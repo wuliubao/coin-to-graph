@@ -1,4 +1,4 @@
-/* pgviz.js v0.2 — 「从一枚硬币到概率图」这套课的公共零件
+/* pgviz.js v0.3 — 「从一枚硬币到概率图」这套课的公共零件
  * 企鹅、石板坐标台、光带和棍子、能弯的光带、小球、山脊地形、量杯、信念柱、成绩架、一片石柱、硬币、两行代码条、小图表、一页课的骨架、路线。
  * 依赖：three.js r128、nnviz.js（舞台、标签、粒子、方块墙）、mvworld.js（石头造型）。企鹅数据在 data/penguins.js。
  * 部件都画在 NV.stage 上，用 S.show(分组) 控制出场，写法和另外两个库一样。
@@ -11,7 +11,7 @@
  */
 (function(root){
 'use strict';
-const PG={version:'0.2.0'};
+const PG={version:'0.3.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 const ease=k=>k<=0?0:k>=1?1:1-(1-k)**3;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -124,7 +124,7 @@ PG.flock=(S,o)=>{
   const hit=new THREE.InstancedMesh(new THREE.BoxGeometry(.75,1.45,.7).translate(0,.72,0),new THREE.MeshBasicMaterial({visible:false}),n);hit.frustumCulled=false;hit.userData.flock=1;S.add(id,hit);
   // 四个尺寸的平均和标准差：长在身上时按“比平均大几个标准差”
   const st=o.st||[0,1,2,3].map(k=>{const m=D.reduce((s,p)=>s+p.v[k],0)/n;return [m,Math.sqrt(D.reduce((s,p)=>s+(p.v[k]-m)**2,0)/n)||1]});
-  const F={n,D,H,st,ms,hit,meshes:[hit],s:[],grow:1},o3=new THREE.Object3D(),M=new THREE.Matrix4(),R=new THREE.Matrix4(),tc=new THREE.Color();
+  const F={n,D,H,st,ms,hit,meshes:[hit],s:[],grow:1},o3=new THREE.Object3D(),M=new THREE.Matrix4(),R=new THREE.Matrix4(),tc=new THREE.Color();o3.rotation.order='YXZ';
   const loc=K.map(()=>[...Array(n)].map(()=>new THREE.Matrix4()));
   const base=K.map(()=>[...Array(n)].map(()=>new THREE.Color()));
   // 按四个尺寸定身材
@@ -156,7 +156,7 @@ PG.flock=(S,o)=>{
   F.top=i=>{const s=F.s[i];return V3(s.p.x,s.p.y+s.lift+1.35*H*s.k,s.p.z)};
   F.pick=e=>{const h=S.pick(e,[hit]);return h?h.instanceId:-1};
   function mat(i){
-    const s=F.s[i],q=H*s.k;o3.position.set(s.p.x,s.p.y+s.lift+s.bob,s.p.z);o3.rotation.set(0,s.yaw,s.roll);o3.scale.setScalar(q);o3.updateMatrix();R.copy(o3.matrix);
+    const s=F.s[i],q=H*s.k;o3.position.set(s.p.x,s.p.y+s.lift+s.bob,s.p.z);o3.rotation.set(s.pitch||0,s.yaw,s.roll);o3.scale.setScalar(q);o3.updateMatrix();R.copy(o3.matrix);
     for(let k=0;k<K.length;k++){M.multiplyMatrices(R,loc[k][i]);ms[K[k]].setMatrixAt(i,M)}
     hit.setMatrixAt(i,R);
   }
@@ -500,12 +500,12 @@ PG.lesson=o=>{
   return X;
 };
 
-/* ---------- 路线：18 层加汇总层和支线，做好的能点。内容在 pgviz/route.js，每页和首页共用 ---------- */
+/* ---------- 路线：18 层加汇总层和支线，做好的能点。内容在 pgviz/route.js，每页和首页共用。here 是这一页的编号：层写数字，支线写 id ---------- */
 PG.route=(el,here)=>{
-  const e=NV.esc;
-  el.innerHTML=(root.ROUTE||[]).map(g=>`<h3>${e(g.h)}</h3>`+g.items.map(i=>{
-    const n=typeof i.n==='number'?`第${i.n}层`:i.n,b=`<b>${n}</b><span><i>${e(i.t)}</i>：${e(i.q)}<em>${e(i.d)}${i.n===here?'（这一页）':''}</em><em>${root.ROUTE.lec(i)}</em></span>`;
-    return i.n===here?`<p class="here">${b}</p>`:i.href?`<a href="${i.href}">${b}</a>`:`<p class="soon">${b}</p>`}).join('')).join('');
+  const e=NV.esc,all=[...(root.ROUTE||[]),...(root.BRANCH?[{h:'支线：可以穿插着做',items:root.BRANCH}]:[])];
+  el.innerHTML=all.map(g=>`<h3>${e(g.h)}</h3>`+g.items.map(i=>{
+    const at=i.n===here||i.id!==undefined&&i.id===here,n=typeof i.n==='number'?`第${i.n}层`:i.n,b=`<b>${n}</b><span><i>${e(i.t)}</i>：${e(i.q)}<em>${e(i.d)}${at?'（这一页）':''}</em><em>${root.ROUTE.lec(i)}</em></span>`;
+    return at?`<p class="here">${b}</p>`:i.href?`<a href="${i.href}">${b}</a>`:`<p class="soon">${b}</p>`}).join('')).join('');
 };
 
 root.PG=PG;

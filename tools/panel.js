@@ -151,13 +151,20 @@ const PAGES={
     await dial('num','step','sq','same','no');await p.evaluate(()=>ML18.change(()=>ML18.cfg.yo={[ML18.TW[3]]:6000,[ML18.TW[8]]:2600}));await g('第3步 拖过企鹅');
     for(const q of ['sq','abs','round','square','ce']){await step(4);await own('p',q);await g('第4步 '+q);if(q==='round'||q==='square')for(const v of [-12,9]){await slide('#sL',v);await g(`第4步 ${q} ${v}`)}}
     await step(5);for(let m=0;m<12;m++){await own('m',m);await done();await g('第5步 做法 '+m)}await slide('#sS',7);await done();await g('第5步 第 7 种分法');await step(7);for(const q of await p.evaluate(()=>ML18.IDS)){await p.evaluate(q=>{const U={};for(const k in ML18.QU)ML18.QU[k].o.forEach(o=>U[o[1]]=k);const L=[q];while(U[L[0]])L.unshift(U[L[0]]);ML18.change(()=>ML18.cfg.path=L)},q);await g('第7步 '+q)}
-    await go('names');for(const k of await p.$$eval('#own [data-odd]',a=>a.map(b=>b.dataset.odd))){await own('odd',k);await done();await g('实验 names '+k)}await go('hard');await go('other');for(const q of ['chin','dream','coin'])for(const m of [0,2,5,7,8,11]){await own('q',q);await p.evaluate(m=>ML18.change(()=>ML18.cfg.m=m),m);await done();await g(`实验 other ${q} ${m}`)}}]
+    await go('names');for(const k of await p.$$eval('#own [data-odd]',a=>a.map(b=>b.dataset.odd))){await own('odd',k);await done();await g('实验 names '+k)}await go('hard');await go('other');for(const q of ['chin','dream','coin'])for(const m of [0,2,5,7,8,11]){await own('q',q);await p.evaluate(m=>ML18.change(()=>ML18.cfg.m=m),m);await done();await g(`实验 other ${q} ${m}`)}}],
+  b1:['branch1-descent.html',async({p,step,g,w,slide})=>{
+    const own=(k,v)=>p.click(`#own [data-${k}="${v}"]`),done=()=>p.evaluate(()=>MLb1.finish()),go=async k=>{await p.click(`[data-try=${k}]`);await g('实验 '+k)};for(let i=0;i<9;i++){await step(i);await g('第'+i+'步')}
+    await step(0);await own('do','spot');await g('第0步 换个地方');await step(1);for(const t of [0,1,5,100])await slide('#sT',t),await g('第1步 走到 '+t);await own('do','lake');await g('第1步 到湖边');await slide('#sE',60);await g('第1步 步长 0.6');await step(2);for(const e of ['0.1','0.5','1.1']){await own('eta',e);await g('第2步 '+e)}
+    await step(3);for(const b of ['0.5','0.8','0.95']){await own('beta',b);await g('第3步 '+b)}await slide('#sB',0);await g('第3步 不留劲');await slide('#sE',80);await g('第3步 步长 0.8');await slide('#sT',9);await g('第3步 走到 9');await step(4);for(const e of ['0.05','0.5']){await own('eta',e);await g('第4步 '+e)}await slide('#sT',6);await g('第4步 走到 6');await step(5);for(let i=0;i<2;i++){await own('do','spot');await g('第5步 换个地方 '+i)}
+    await step(6);await own('sc','valley');await g('第6步 按厘米');await own('sc','round');await slide('#sE',110);await g('第6步 步长 1.1');await step(7);for(const n of [1,32]){await own('n',n);await g('第7步 '+n+' 只')}await own('n',8);await own('do','slow');await g('第7步 越走越小');await own('do','seed');await slide('#sT',7);await g('第7步 再抓一遍');
+    await step(8);for(const m of ['mom','nes','newton']){await own('me',m);await g('第8步 '+m)}await own('do','ridge');for(const m of ['gd','newton','mom']){await own('me',m);await g('第8步 山脊上 '+m)}await step(8);await slide('#sE',20);await g('第8步 步长 0.2');
+    await go('narrow');for(const k of [1,4,10]){await own('k',k);await g('实验 narrow '+k)}await slide('#sX',35);await g('实验 narrow 3.5');await go('tilt');for(const d of [0,90]){await own('deg',d);await g('实验 tilt '+d)}await slide('#sX',30);await g('实验 tilt 30');await slide('#sE',40);await g('实验 tilt 步长 0.4');await go('pits');await slide('#sT',12);await g('实验 pits 走到 12');await own('do','push');await g('实验 pits 带惯性');await own('do','rain');await g('实验 pits 再撒')}]
 };
 (async()=>{
   const out=[],E=[];
   for(const k in PAGES){
     if(process.argv[2]&&process.argv[2]!==k)continue;const [page,run]=PAGES[k],{b,p,errs,step,w}=await open(page,{rm:1}),ML='ML'+k;
-    const g=async n=>{await w(200);out.push({n:`${k==='18'?'汇总层':`第${k}层`} ${n}`,c:await p.evaluate(m=>window[m].code,ML)})};
+    const g=async n=>{await w(200);out.push({n:`${k==='18'?'汇总层':k[0]==='b'?'支线'+k.slice(1):`第${k}层`} ${n}`,c:await p.evaluate(m=>window[m].code,ML)})};
     const slide=(s,v)=>p.evaluate(([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))},[s,v]);
     const drag=async(a,c)=>{await p.mouse.move(...a);await p.mouse.down();await p.mouse.move(...c,{steps:10});await p.mouse.up()};
     const see=async()=>{await p.evaluate(()=>document.querySelector('#stage').scrollIntoView({block:'center'}));await w(1600)};

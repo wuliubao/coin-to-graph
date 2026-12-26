@@ -238,4 +238,16 @@ def layer18():
     o['leaf'] = [M.choose(False, 'groups'), M.choose(False, 'squeeze'), M.choose(link='time'), M.choose(link='neighbour'), M.choose(link='cause'), M.choose(number=True, hand='straight'), M.choose(number=True, hand='few'), M.choose(number=True, hand='many'), M.choose(reason='numbers'), M.choose(reason='questions'), M.choose(hand='few'), M.choose(hand='wide'), M.choose(hand='many')]
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18}[sys.argv[1]]()))
+def branch1():
+    import branch1 as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); g = lambda h, c: [*L(np.ravel(h)), *L(c), *L(np.linalg.solve(h, c)), *L(np.linalg.eigvalsh(h))]; o = dict(g=[g(M.H, M.C), g(M.HZ, M.CZ)], s0=float(M.S0)); q0 = M.START * M.RULER
+    o['walk'] = [[L(M.walk(k, w, 60, e, b)) for w in ((-3.2, 1), (1.4, 1.3))] for k, e, b in (('gd', .1, 0), ('gd', .9, 0), ('gd', 1.1, 0), ('mom', .5, .9), ('mom', .5, .8), ('nes', .5, .9), ('adam', .2, 0), ('adam', .05, 0))]
+    o['first'] = [M.first(M.walk('gd', M.START, 1500, e)) for e in (.05, .1, .3, .5, .7, .9, 1, 1.02)]; o['firsts'] = [M.first(M.walk(k, M.START, 2000, e, b)) for k, e, b in (('mom', .5, .5), ('mom', .5, .7), ('mom', .5, .8), ('mom', .5, .9), ('mom', .5, .95), ('nes', .5, .5), ('nes', .5, .8), ('nes', .5, .9), ('nes', .5, .95), ('adam', .02, 0), ('adam', .05, 0), ('adam', .1, 0), ('adam', .2, 0), ('adam', .3, 0), ('adam', .5, 0))]
+    o['round'] = [M.first(M.walk('gd', q0, 400, e, h=M.HZ, c=M.CZ), M.HZ, M.WZ) for e in (.1, .3, .5, .8, 1, 1.2)]
+    o['turn'] = [[*L(np.ravel(h)), *L(c), *L(w), M.first(M.walk('adam', w, 1500, .2, h=h, c=c), h), M.first(M.walk('gd', w, 1500, .9, h=h, c=c), h)] for d in (0, 15, 30, 45, 60, 75, 90) for h, c, w in [M.turn(d)]]; o['narrow'] = [[float(v) for v in M.race2(k)[:3]] for k in (1, 1.5, 2, 3, 5, 7, 10)]
+    o['crew'] = [[L(R), [[int(j) for j in i] for i in I[:5]]] for n, s, d in ((1, 4, 0), (8, 4, 0), (8, 5, 0), (8, 4, .1), (32, 9, 0)) for R, I in [M.crew(M.FAR, n, .5, 60, s, d)]]
+    o['pass'] = [M.RHO, M.LOW, *[L(M.walk(k, M.PASS, 120, .1, b, slope=M.dpass)) for k, b in (('gd', 0), ('mom', .8), ('nes', .8))]]; o['jump'] = L(M.jump(M.PASS, 5)); o['down'] = [M.down(M.walk(k, M.PASS, 400, .1, b, slope=M.dpass)) for k, b in (('gd', 0), ('mom', .8), ('nes', .8))]
+    o['pit'] = [[*L(p), float(M.pit(p)), *L(M.dpit(p))] for p in M.PITS]; o['drops'] = [L(M.drops(60, 6, q)[:, -1]) for q in (False, True)]; o['into'] = [[M.into(M.drops(60, s, q)) for q in (False, True)] for s in (1, 2, 3, 6)]; o['try'] = M.TRY
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1}[sys.argv[1]]()))
