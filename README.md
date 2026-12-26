@@ -101,4 +101,4 @@ python branch4.py  # 支线4：五个数和那本账各对几成，两头各读�
 
 ## 数据
 
-[帕尔默企鹅](https://allisonhorst.github.io/palmerpenguins/)，CC0。第11层的手写数字来自 [UCI](https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits)，CC BY 4.0。出处和引用见 [data/README.md](data/README.md)。
+[帕尔默企鹅](https://allisonhorst.github.io/palmerpenguins/)，CC0。第11层、支线2、支线3的手写数字来自 [UCI](https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits)，CC BY 4.0。出处和引用见 [data/README.md](data/README.md)。
