@@ -275,4 +275,25 @@ def branch3():
     H = M.duel(300, at=(0, 100, 300)); o['duel~'] = [f(H, t) for t in (0, 100, 300)]; H = M.duel(150, 1, 5, at=(50, 100, 150)); o['mono≈'] = [f(H, t) for t in (50, 100, 150)]
     W = M.wipe(M.Dice(80).g(300, 2)); o['wipe'] = [L(W[i]) for i in (0, 10, 25, 40)]; o['clean'] = L(M.tally(W[40])); a, s = M.blur(23); o['blur'] = L(a * M.Z + s * M.Dice(81).g(342, 2)); return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3}[sys.argv[1]]()))
+def branch4():
+    import branch4 as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); N = M.load(); w = N['watch']; o = {}; s, q = M.deal16(M.NC, M.DEAL); S, O = np.array(s)[:, None], np.array(q)[:, None]; x = 2. * O[:, :, None] - 1; B = M.exact(O); e = M.both(N['ends'], O); h = np.array([k[0] for k in M.run(w, x)[1:]])[:, 0, 0]
+    o['deal'] = [L(s), L(q)]; o['mem'] = L(h); o['guess'] = L(M.guess(w, O)[:, 0]); o['book'] = L(B[:, 0]); o['back'] = L(M.again(B)[:, 0]); o['ends'] = [L(e[0][:, 0]), L(e[1][:, 0]), L(e[2][:, 0])]; hit = lambda g: int(((g > .5) == (S > .5)).sum()); o['hit'] = [hit(O), hit(M.guess(w, O)), hit(B), hit(e[2]), hit(M.again(B))]
+    d, k = [], 1.
+    for v in h[::-1]: d.append(k); k *= (1 - v * v) * w['U'][0, 0]
+    o['slope'] = L(d[::-1]); K = (0, 1, 20, 50, 100, 200, 400, 800, 1200, 2000); H = M.watch(at=K); o['five~'] = [[float(H[k][q].ravel()[0]) for q in 'WUbVc'] for k in K]
+    S, O = M.dealer(1000, 200, M.Dice(900)); B = M.exact(O); acc = lambda g: round(float(((g > .5) == (S > .5)).mean()), 3); fine = lambda g: round(float(-(S * np.log2(g) + (1 - S) * np.log2(1 - g)).mean()), 3); o['avg'] = [acc(O), acc(M.guess(w, O)), acc(B), acc(M.both(N['ends'], O)[2]), acc(M.again(B))]; o['fine'] = [fine(M.guess(H[k], O)) for k in (0, 50, 100, 200, 400, 800, 1200, 2000)]; o['table'] = [[t, M.TABLE['rnn'][t], M.TABLE['lstm'][t]] for t in M.TABLE['rnn']]
+    f = np.r_[1., M.Dice(12).u(39) < .5]; o['first'] = L(f); x = (2. * f - 1)[:, None, None]; y = x.copy(); y[0] *= -1; T = []
+    for j, p in enumerate(N['first']): a, b = M.run(p, x), M.run(p, y); T.append([L([k[j][0] for k in a[1:]]), L([k[j][0] for k in b[1:]]), float((a[-1][0] @ p['V'] + p['c'])[0, 0]), float((b[-1][0] @ p['V'] + p['c'])[0, 0])])
+    o['twice'] = T; o['spread'] = [M.flip(M.fresh('rnn', 1, 8, 1, M.Dice(1), .9), 40), M.flip(M.fresh('lstm', 1, 8, 1, M.Dice(1), 1., 5.), 40)]; x, C = M.night(1, 40, M.Dice(2)); G, R = N['guard']; o['night'] = L(C[:, 0]); o['listen'] = [[float(k[i][0, 0]) for i in (0, 1, 2, 3, 4, 5)] for k in M.run(G, x)[1:]]; o['plain'] = [L(k[0][0]) for k in M.run(R, x)[1:]]; o['inout'] = [[M.inout(G, n), M.inout(R, n)] for n in (5, 9, 10, 12, 15, 20, 30, 40, 80)]
+    def go(P, a, most):                                             # 读一串，写一串，每一步的记忆和十一个字各几成
+        E, W = P; z = np.zeros((1, 16)); K = M.run(E, np.eye(13)[a][:, None], (z, z)); s, q, w, p = K[-1][:2], 10, [], []
+        for _ in range(most):
+            s = M.run(W, np.eye(11)[[q]][None], s)[-1][:2]; v = (s[0] @ W['V'] + W['c'])[0]; v = np.exp(v - v.max()); p.append(L(v / v.sum())); q = int(v.argmax())
+            if q == 10: break
+            w.append(q)
+        return [a, [[L(k[0][0]), L(k[1][0])] for k in K[1:]], p, w]
+    o['relay'] = [go(N['numbers'], [M.CH.index(c) for c in M.say(n)], 6) for n in (325, 2026, 14, 4004, 9999, 600, 10)]; o['copy'] = [go(N['copies'], [int(c) for c in v], len(v) + 2) for v in ('2718', '31415926535')]; P = M.pairs(range(1, 10000)); o['bad'] = [n + 1 for n, (a, (_, b)) in enumerate(zip(M.write(*N['numbers'], P, 6), P)) if a != b]
+    o['exact'] = [round(float(np.mean([a == b for a, (_, b) in zip(M.write(*N['copies'], Q, n + 2), Q)])), 3) for n in range(1, 13) for Q in [M.digits(M.Dice(500 + n), 1000, n, n)]]; o['cliff'] = [L(M.cliff(*q)) for q in ((.6, 1.8), (1.5, -2), (2.2, 1.2), (3.3, -.12), (3, .5), (2.6, -1))]; o['hike~'] = [L(M.hike(c)) for c in (0, .5)]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3, 'b4': branch4}[sys.argv[1]]()))
