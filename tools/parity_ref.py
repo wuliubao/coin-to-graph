@@ -296,4 +296,26 @@ def branch4():
     o['relay'] = [go(N['numbers'], [M.CH.index(c) for c in M.say(n)], 6) for n in (325, 2026, 14, 4004, 9999, 600, 10)]; o['copy'] = [go(N['copies'], [int(c) for c in v], len(v) + 2) for v in ('2718', '31415926535')]; P = M.pairs(range(1, 10000)); o['bad'] = [n + 1 for n, (a, (_, b)) in enumerate(zip(M.write(*N['numbers'], P, 6), P)) if a != b]
     o['exact'] = [round(float(np.mean([a == b for a, (_, b) in zip(M.write(*N['copies'], Q, n + 2), Q)])), 3) for n in range(1, 13) for Q in [M.digits(M.Dice(500 + n), 1000, n, n)]]; o['cliff'] = [L(M.cliff(*q)) for q in ((.6, 1.8), (1.5, -2), (2.2, 1.2), (3.3, -.12), (3, .5), (2.6, -1))]; o['hike~'] = [L(M.hike(c)) for c in (0, .5)]; return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3, 'b4': branch4}[sys.argv[1]]()))
+def branch5():
+    import branch5 as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); X = M.letters(); S, G, M0, M1 = M.load(); F = M.rulers(X[:100], S, G); W = tuple(M.TURNS); R = ('px', 'num', 'cls', 'quiz'); o = {}; five = np.arange(5)
+    def deal(t): c, w = M.table(t); return c, w, np.array([X[a, i] for a, b in zip(c, w) for i in b])
+    c, w, D = deal(1379); V = {r: np.array([F[r][a, i] for a, b in zip(c, w) for i in b]) for r in R}; hit = lambda A, q: M.near(A, q).argmin(1); ref = M.spread(V['quiz']); y = np.repeat(five, 20); o['map'] = [L(ref if r == 'quiz' else M.turned(M.spread(V[r]), ref)) for r in R]; o['right'] = [int((hit(V[r][::20], V[r]) == y)[np.arange(100) % 20 > 0].sum()) for r in R]
+    for r in R: o['see_' + r] = L(V[r])
+    flat = lambda D: D.reshape(5, 20, 225); mean = lambda D, k: flat(D)[:, :k].mean(1); o['ask'] = L(M.near(mean(D, 1), D[[87]].reshape(1, -1))[0]); o['avg'] = [L(M.near(mean(D, k), D[[77]].reshape(1, -1))[0]) for k in range(1, 11)]; o['fifty'] = [[int((hit(flat(E)[:, :k].sum(1), flat(E)[:, 10:].reshape(50, -1) * k) == np.repeat(five, 10)).sum()) for k in range(1, 11)] for t in (1379, 2298, 1052, 5910, 2977, 4133, 2592) for E in [deal(t)[2]]]
+    def lesson(D, m, k, seed): P, v = M.lesson(m, S, flat(D)[:, :k].reshape(-1, 15, 15), np.repeat(five, k), seed); return P, v, (M.look(P, D)[0] @ v[0] + v[1]).argmax(1)
+    for m in W: P, v, p = lesson(D, m, 1, 1); o['net_' + m + '~'] = [L(np.ravel(a)) for a in P + v]; o['say_' + m] = [int((p == y)[np.arange(100) % 20 > 0].sum()), *p.tolist()]
+    o['some'] = [[[int((lesson(E, m, k, s)[2] == y)[np.arange(100) % 20 >= 10].sum()) for k in (1, 2)] for m in W] for s, t in enumerate((9000, 9001, 9002)) for E in [deal(t)[2]]]
+    H = M.drill(X[100:], 600, at=(0, 50, 100, 200, 300, 400, 500, 600)); o['drill~'] = [[L(np.ravel(a)) for a in H[n]] for n in (100, 600)]; o['live'] = [M.grade(M.look(P, X[:100].reshape(-1, 15, 15))[0].reshape(100, 20, -1)) for P in H.values()]; o['rule'] = [[M.grade(F[r], k) for k in (1, 2, 3, 5, 10)] for r in R]
+    r = M.rng(5); Z = np.concatenate([np.rot90(X[100 + i % 100][M.pick(r, 20, 4)], i // 100, (1, 2)) for i in M.pick(r, 400, 5)]); f = M.look(G, Z)[0].reshape(5, 4, -1); h = np.zeros((5, 4), int); h[:, 1:] = M.near(f[:, 0], f[:, 1:].reshape(15, -1)).argmin(1).reshape(5, 3) == five[:, None]; o['quiz'] = [L(Z.reshape(20, -1)), h.ravel().tolist()]
+    x, y, A, f = M.waves(M.Dice(77), 1000, 5); o['walk'] = [[round(float(M.miss(Q[s], A, f).mean()), 3) for s in (0, 1, 2, 3, 5, 10, 20)] for p in (M0, M1) for Q in [M.walk(p, x, y, 20)]]; Y = ('own', 'copy', 'mix', 'tie')
+    o['bor'] = [[[b[k] for k in Y] for n in (3, 5, 10) for b in [M.borrow(c, n)]] for c in M.CASE]; o['lams'] = [[M.borrow(c, 3, lam=l)['tie'] for l in (.03, .1, .3, 1, 3, 10, 30, 100)] for c in M.CASE]; o['kaps'] = [[M.borrow(c, 3, κ=k)['mix'] for k in (.003, .01, .03, .1, .3, 1)] for c in M.CASE]; o['line'] = []
+    for c in M.CASE:
+        (x, y), _ = M.birds(c); T = []
+        for h, n, k, l in ((19, 3, .1, 3), (46, 3, .03, 10), (52, 5, 1, .1), (33, 10, .3, 30)): i = M.pick(M.rng(h), 68, 68)[:n]; e = np.setdiff1d(np.arange(68), i); T.append([list(map(int, i)), *[[*L(q[m]), M.off(q[m], x[e], y[e]) * M.CASE[c][4]] for q in [M.ways(c, i, k, l)] for m in Y]])
+        o['line'].append(T)
+    o['wave'] = []
+    for s in (17, 25, 27): x, y, A, f = M.waves(M.Dice(s), 1, 5); o['wave'].append([float(A[0]), float(f[0]), L(x.ravel()), L(y.ravel()), *[[[float(M.miss(q, A, f)[0]) for q in Q], L(M.bend(Q[7], np.array([[[-3.], [0.], [2.5]]]))[2].ravel())] for p in (M0, M1) for Q in [M.walk(p, x, y, 20)]]])
+    d = M.near(M.look(G, np.r_[D[::20], X[17, :1]])[0], M.look(G, X[17, 2:3])[0])[0]; e = np.exp(d.min() - d); o['pad'] = [L(d), L(e / e.sum())]; return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2, 'b3': branch3, 'b4': branch4, 'b5': branch5}[sys.argv[1]]()))

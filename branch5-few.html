@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 支线5 样本少怎么办</title>
+<meta name="description" content="每类只给一两个，还学得会吗？五个谁也没见过的字，每个给一张样子，另外 95 张要认出来：数格子，取平均，从头练，一张变好几张，搬学过的图章，微调，最后天天小考，学会怎么比；再回到企鹅的那条线，看借样子和拴绳子。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+<style>.inset{left:auto;right:10px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:10px}.cards button{display:grid;justify-items:center;gap:2px;min-width:0;padding:5px 0 6px;border-radius:10px;border:1px solid #334155;background:#0E1730;color:#94A3B8;font-size:13px;cursor:pointer}.cards button svg{width:min(46px,84%);height:auto}.cards button:hover{border-color:#00F2A9}.cards button:focus-visible{outline:2px solid #00F2A9;outline-offset:2px}.cards .yes{border-color:#00F2A9;background:#0C2A2C;color:#00F2A9}.cards .no{border-color:#F43F5E;color:#FB7185}
+.mt{width:100%;border-spacing:3px;margin:0 0 10px;font-size:13px;font-variant-numeric:tabular-nums}.mt caption{text-align:left;color:#94A3B8;padding-bottom:4px}.mt th{font-weight:500;color:#94A3B8;text-align:center}.mt tr th:first-child{text-align:left;white-space:nowrap}.mt td{text-align:center;font-weight:700;padding:5px 0;border-radius:6px;color:#F0F9FF;background:rgba(56,189,248,calc(.08 + var(--v)*.42))}.mt td.g{background:rgba(0,190,132,calc(.12 + var(--v)*.55));outline:1px solid #00F2A9}
+.ctrl .row{grid-template-columns:6.4em minmax(0,1fr) 76px}.tip svg{display:block;margin-bottom:4px}
+@media(max-width:600px){.stage .lb.sm{font-size:10px}}</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>支线5：样本少怎么办</h1>
+<p>手里常常只有一两个例子。人看一眼就会，网络却要看上千张。这一页拿五个没见过的字来试，每个只给一张，看看怎么补：自己造、从别处搬、学会怎么比。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i style="background:#F5B94A"></i>金的是给它看的样子 <i style="background:#00F2A9"></i>绿的是认对的，还有现在这条线 <i style="background:#F43F5E"></i>红的是认错的 <i style="background:#38BDF8"></i>蓝的是样子上的笔画，橙的是考题上的，叠在一起是白的。图上一种颜色一个字，站得近就是量出来像。拖动转镜头，滚轮缩放；卡片能点，企鹅能点，金球能拖，大板子能写。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="n1">95 张认对</span><output id="r1">—</output></div><div><span id="n2">一张卡片换成</span><output id="r2">—</output></div><div><span id="n3">1,000 场平均</span><output id="r3">—</output></div><div><span id="n4">二十个挑一个</span><output id="r4">—</output></div></div>
+    <div>
+      <label class="row" for="sT"><span id="lT">拿什么量</span><input type="range" id="sT" min="0" max="40" step="1" value="3" aria-label="考到第几张，给几张，拿什么量，练了几步，绳子多紧，走了几步"><output id="vT">—</output></label>
+      <label class="row" for="sR"><span id="lR">借来的说话</span><input type="range" id="sR" min="0" max="30" step="1" value="20" aria-label="借来的每只说话有多响"><output id="vR">—</output></label>
+    </div>
+    <div>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一页用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="数格子、取平均、练网络、小考和借样子的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>搬错了，反而更糟</b>从阿德利和金图那儿借一条线来猜帽带，越借越歪。</span><button type="button" data-try="bill">设好这个场景</button></li>
+    <li><span><b>好的开头，走几步就到</b>同样给 5 个点，一个开头走一步就贴上去，另一个走五步还差得远。</span><button type="button" data-try="start">设好这个场景</button></li>
+    <li><span><b>自己写一个字</b>写一张当样子，再写一张当考题，看它认不认得。</span><button type="button" data-try="draw">设好这个场景</button></li>
+  </ol>
+  <p class="note">字来自 Omniglot：世界各地的字母表，每个字 20 个人写，这里缩成 15 × 15 的黑白格子（© 2015 Brenden Lake，MIT 许可）。考的 100 个字，练的时候一个也没用过。从头练、微调和 600 回小考，是你的浏览器当场在练，练出来的和电脑上一样；另外几套图章是先练好的；考过 6,000 回的那套，用的是 964 个字，一回抽 20 个，各考四张。“100 桌”是随手抽 100 次五个字，各练一遍再平均。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>先练好，再微调</b><span>大语言模型也分两步：先读遍天下的字，再拿不多的例子教它干活。</span></div>
+    <div><b>给两三个例子就会</b><span>写在提示词里的例子，一个数也没改，它就照着做了。</span></div>
+    <div><b>绳子拴在学过的地方</b><span>《从多臂老虎机到 RLHF》里，新模型也拴着旧模型，别跑太远。</span></div>
+    <div><b>一把尺子到处用</b><span>把一句话、一张图换成一串数，再找最近的，搜索和推荐都这么干。</span></div>
+    <div><b>大的教小的</b><span>支线“打开黑箱”：大网络学会的，也能搬给小网络。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>搬过来总比没有强</b>两边不像，越搬越糟；先拿自己手里那几个试一试。</div>
+    <div><b>微调就是全都放开接着练</b>只有一张的时候，全放开比只练最上面还差。</div>
+    <div><b>一张就够，是因为机器聪明</b>它先见过九百多个别的字，考过六千场试，才学会只看一张。</div>
+    <div><b>样本少，就从头练个小一点的网络</b>再小也背得下五张卡片；不如搬一个练好的，少动几个数。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件；支线可以穿插着看，灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="data/letters.js"></script>
+<script src="data/strokes.js"></script>
+<script src="data/few.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp,TALL=PG.tall(),SITE='https://wuliubao.github.io/coin-to-graph/data/';
+
+/* ---------- 算（和 ref/branch5.py 逐行对应） ---------- */
+const best=a=>{let k=0;for(let i=1;i<a.length;i++)if(a[i]>a[k])k=i;return k},least=a=>{let k=0;for(let i=1;i<a.length;i++)if(a[i]<a[k])k=i;return k},soft=z=>{const m=Math.max(...z),e=z.map(v=>Math.exp(v-m)),s=e.reduce((a,v)=>a+v,0);return e.map(v=>v/s)},gap=(a,b)=>{let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=d*d}return s},mean=L=>{const o=new Float64Array(L[0].length);L.forEach(v=>{for(let i=0;i<o.length;i++)o[i]+=v[i]});return o.map(v=>v/L.length)},zeros=n=>new Float64Array(n);
+// 字：前 100 个是考的，后 100 个是平时练的，每个 20 个人写，15 × 15 格，涂了的是 1
+const INK=(()=>{const s=atob(window.LETTERS||''),o=new Uint8Array(900000);for(let i=0;i<o.length;i++)o[i]=s.charCodeAt(i>>3)>>(7-(i&7))&1;return o})(),card=(c,w)=>INK.subarray((c*20+w)*225,(c*20+w+1)*225);
+const slide=(x,a,b)=>{const o=zeros(225);for(let r=0;r<15;r++)for(let k=0;k<15;k++){const i=r-a,j=k-b;if(i>=0&&i<15&&j>=0&&j<15)o[r*15+k]=x[i*15+j]}return o},turn=(x,q)=>{let y=x;for(let n=0;n<q;n++){const o=zeros(225);for(let r=0;r<15;r++)for(let k=0;k<15;k++)o[r*15+k]=y[k*15+14-r];y=o}return y};      // 往下挪 a 格、往右挪 b 格；转 q 个直角
+// 看字的网络：三层，每层 16 枚 3 × 3 的图章，头两层盖完，2 × 2 格里留最大的
+const IN=[1,16,16],SZ=[15,7,3],F=16,bell=(r,n,s)=>Float64Array.from({length:n},()=>NV.gauss(r)*s),fresh=r=>IN.flatMap(c=>[bell(r,c*9*F,Math.sqrt(2/(c*9))),zeros(F)]),copy=P=>P.map(v=>Float64Array.from(v));
+// 练好的数只留三位小数，会碰上正好是 0、正好一样大的，差 1e-12 以内都算一样，免得换台机器走岔
+function look(P,x,keep){                                             // 一个字，得 144 个数；keep：回去的路上要用的也留着
+  const T=[];for(let l=0;l<3;l++){
+    const C=IN[l],h=SZ[l],W=P[2*l],B=P[2*l+1],y=zeros(F*h*h),z=zeros(F);for(let r=0;r<h;r++)for(let k=0;k<h;k++){
+      z.set(B);for(let a=0;a<3;a++){const i=r+a-1;if(i<0||i>=h)continue;for(let b=0;b<3;b++){const j=k+b-1;if(j<0||j>=h)continue;for(let c=0;c<C;c++){const v=x[(c*h+i)*h+j];if(v){const q=(c*9+a*3+b)*F;for(let f=0;f<F;f++)z[f]+=v*W[q+f]}}}}
+      for(let f=0;f<F;f++)if(z[f]>1e-12)y[(f*h+r)*h+k]=z[f]}
+    let o=y,at=null;if(l<2){const m=h>>1;o=zeros(F*m*m);at=new Int32Array(F*m*m);for(let f=0,n=0;f<F;f++)for(let r=0;r<m;r++)for(let k=0;k<m;k++,n++){const i=(f*h+2*r)*h+2*k,m4=Math.max(y[i],y[i+1],y[i+h],y[i+h+1])-1e-12,q=y[i]>m4?i:y[i+1]>m4?i+1:y[i+h]>m4?i+h:i+h+1;o[n]=y[q];at[n]=q}}
+    if(keep)T.push({x,y,at});x=o}
+  return keep?{f:x,T}:x;
+}
+function back(P,T,g,G){                                              // 坡从上往下传，加到 G 里
+  for(let l=2;l>=0;l--){const {x,y,at}=T[l],C=IN[l],h=SZ[l],W=P[2*l],gW=G[2*l],gB=G[2*l+1];let d=g;if(at){d=zeros(F*h*h);for(let n=0;n<at.length;n++)d[at[n]]=g[n]}const e=l?zeros(C*h*h):null,z=zeros(F);
+    for(let r=0;r<h;r++)for(let k=0;k<h;k++){let on=0;for(let f=0;f<F;f++){const i=(f*h+r)*h+k;z[f]=y[i]>0?d[i]:0;if(z[f]){on=1;gB[f]+=z[f]}}if(!on)continue;
+      for(let a=0;a<3;a++){const i=r+a-1;if(i<0||i>=h)continue;for(let b=0;b<3;b++){const j=k+b-1;if(j<0||j>=h)continue;for(let c=0;c<C;c++){const n=(c*h+i)*h+j,v=x[n],q=(c*9+a*3+b)*F;if(v)for(let f=0;f<F;f++)gW[q+f]+=v*z[f];if(e){let s=0;for(let f=0;f<F;f++)s+=W[q+f]*z[f];e[n]+=s}}}}}
+    g=e}
+}
+const blank=P=>P.map(v=>zeros(v.length)),adam=P=>({t:0,m:blank(P),v:blank(P)}),stepBy=(A,P,G,lr)=>{A.t++;const e=lr*Math.sqrt(1-.999**A.t)/(1-.9**A.t);G.forEach((g,i)=>{const m=A.m[i],v=A.v[i],p=P[i];for(let k=0;k<g.length;k++){m[k]=.9*m[k]+.1*g[k];v[k]=.999*v[k]+.001*g[k]*g[k];p[k]-=e*m[k]/(Math.sqrt(v[k])+1e-8)}})};
+// 最上面加一层，way 个答案。lr：图章的步子，0 就是不动；r 给了，就每一步都随手挪一挪。S.step() 走一步
+function learner(P,X,Y,lr,top=.01,r=null,far=2,way=5){
+  const S={P:copy(P),V:[zeros(144*way),zeros(way)],t:0,mv:null},A=adam(S.P),B=adam(S.V),n=X.length,C=!lr&&!r?X.map(x=>look(S.P,x)):null;
+  S.say=(x,f=look(S.P,x))=>{const z=[];for(let k=0;k<way;k++){let s=S.V[1][k];for(let u=0;u<144;u++)s+=f[u]*S.V[0][u*way+k];z.push(s)}return z};
+  S.step=()=>{let mv=null;if(r){const u=[...Array(2*n)].map(()=>Math.floor(r()*(2*far+1))-far);mv=X.map((_,i)=>[u[i],u[n+i]])}S.mv=mv;const G=blank(S.P),H=blank(S.V);X.forEach((x,i)=>{const q=C?{f:C[i]}:look(S.P,mv?slide(x,...mv[i]):x,1),z=[];for(let k=0;k<way;k++){let s=S.V[1][k];for(let u=0;u<144;u++)s+=q.f[u]*S.V[0][u*way+k];z.push(s)}const e=soft(z);e[Y[i]]-=1;const g=zeros(144);for(let u=0;u<144;u++)for(let k=0;k<way;k++){H[0][u*way+k]+=q.f[u]*e[k]/n;g[u]+=S.V[0][u*way+k]*e[k]/n}for(let k=0;k<way;k++)H[1][k]+=e[k]/n;if(lr)back(S.P,q.T,g,G)});stepBy(B,S.V,H,top);if(lr)stepBy(A,S.P,G,lr);S.t++;return S};return S}
+// 天天小考：随手抽 way 个字，各给一张样子，再考 q 张；罚多少，每个数该往哪动
+function exam(L,way,q){const n=way*q,M=[...Array(way)].map((_,a)=>L[a*(1+q)]),g=L.map(()=>zeros(144));let fine=0,ok=0;const hit=[];for(let a=0;a<way;a++)for(let j=1;j<=q;j++){const i=a*(1+q)+j,Q=L[i],p=soft(M.map(m=>-gap(Q,m)));if(hit[i]=best(p)===a)ok++;fine-=Math.log(p[a]);for(let k=0;k<way;k++){const e=(p[k]-(k===a))/n,gm=g[k*(1+q)],gi=g[i],m=M[k];for(let u=0;u<144;u++){const d=2*e*(Q[u]-m[u]);gm[u]+=d;gi[u]-=d}}}return {fine:fine/n,ok:ok/n,g,hit}}
+function drill(turns,seed=1,way=5,q=3,lr=3e-3){const r=NV.rng(seed),P=fresh(NV.rng(seed+100)),A=adam(P),S={P,t:0,ok:0,x:null,hit:null};S.step=()=>{const c=PG.pick(r,400,way),x=c.flatMap(i=>PG.pick(r,20,1+q).map(w=>turn(card(100+i%100,w),Math.floor(i/100)))),L=x.map(v=>look(P,v,1)),E=exam(L.map(v=>v.f),way,q),G=blank(P);L.forEach((v,i)=>back(P,v.T,E.g[i],G));stepBy(A,P,G,lr*(1-.8*S.t/turns));S.t++;S.ok=E.ok;S.x=x;S.hit=E.hit;return S};return S}
+// 四把尺子：数格子；支线2 从数字里学的 24 枚图章；拿别的字分类练的；天天小考练出来的
+const NET=(()=>{const L=window.FEW||[],o={};let i=0;const cut=sh=>sh.map(n=>{const v=Float64Array.from(L.slice(i,i+n));i+=n;return v}),A=IN.flatMap(c=>[c*9*F,F]),B=[20,20,400,20,20,1];o.cls=cut(A);o.quiz=cut(A);o.mix=cut(B);o.meta=cut(B);return o})(),STAMP={w:Float64Array.from((window.STROKES||[]).slice(0,600)),b:Float64Array.from((window.STROKES||[]).slice(600,624))};
+const press=x=>{const o=zeros(24),z=zeros(24);for(let r=0;r<15;r++)for(let k=0;k<15;k++){z.set(STAMP.b);for(let a=0;a<5;a++){const i=r+a-2;if(i<0||i>=15)continue;for(let b=0;b<5;b++){const j=k+b-2,v=j<0||j>=15?0:x[i*15+j];if(v)for(let f=0;f<24;f++)z[f]+=v*STAMP.w[(a*5+b)*24+f]}}for(let f=0;f<24;f++)if(z[f]>o[f])o[f]=z[f]}return o},rule=(ru,x)=>ru==='px'?Float64Array.from(x):ru==='num'?press(x):look(NET[ru],x);
+const table=t=>{const r=NV.rng(t),c=PG.pick(r,100,5);return {t,c,w:c.map(()=>PG.pick(r,20,20))}},near=(M,q)=>M.map(m=>gap(q,m)),deal=T=>T.c.flatMap((c,i)=>T.w[i].map(w=>card(c,w)));      // 桌上的五个字，20 个人的先后；deal：一百张，每个字头一张是样子
+// 摊到两个方向上：第11层的主成分。一百张卡片两两相乘，转到只剩对角线（雅可比法）
+function eig(A,n){const V=zeros(n*n);for(let i=0;i<n;i++)V[i*n+i]=1;for(let s=0;s<30;s++){let o=0;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)o+=A[p*n+q]**2;let d=0;for(let i=0;i<n;i++)d+=A[i*n+i]**2;if(o<1e-26*d)break;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){const a=A[p*n+q];if(!a)continue;const h=(A[q*n+q]-A[p*n+p])/(2*a),t=(h>=0?1:-1)/(Math.abs(h)+Math.sqrt(h*h+1)),c=1/Math.sqrt(t*t+1),e=t*c;for(let k=0;k<n;k++){const x=A[k*n+p],y=A[k*n+q];A[k*n+p]=c*x-e*y;A[k*n+q]=e*x+c*y}for(let k=0;k<n;k++){const x=A[p*n+k],y=A[q*n+k];A[p*n+k]=c*x-e*y;A[q*n+k]=e*x+c*y}for(let k=0;k<n;k++){const x=V[k*n+p],y=V[k*n+q];V[k*n+p]=c*x-e*y;V[k*n+q]=e*x+c*y}}}return V}
+function spread(L){const n=L.length,m=mean(L),C=L.map(v=>v.map((x,i)=>x-m[i])),A=zeros(n*n);for(let i=0;i<n;i++)for(let j=i;j<n;j++){let s=0;for(let k=0;k<m.length;k++)s+=C[i][k]*C[j][k];A[i*n+j]=A[j*n+i]=s}const V=eig(A,n),w=[...Array(n)].map((_,i)=>[A[i*n+i],i]).sort((a,b)=>b[0]-a[0]).slice(0,2),P=w.map(([v,i])=>{const c=[...Array(n)].map((_,k)=>V[k*n+i]*Math.sqrt(v)),b=best(c.map(Math.abs));return c[b]<0?c.map(x=>-x):c}),z=Math.max(...P.flat().map(Math.abs));return P[0].map((x,i)=>[x/z,P[1][i]/z])}
+const turned=(P,R)=>[1,-1].map(f=>{let a=0,b=0;P.forEach(([x,y],i)=>{a+=x*R[i][1]-y*f*R[i][0];b+=x*R[i][0]+y*f*R[i][1]});const t=Math.atan2(a,b),c=Math.cos(t),s=Math.sin(t),Z=P.map(([x,y])=>[c*x-s*y*f,s*x+c*y*f]);return {v:Z.reduce((q,[x,y],i)=>q+x*R[i][0]+y*R[i][1],0),Z}}).reduce((a,b)=>b.v>a.v?b:a).Z;
+// 三种搬法：只抓到几只帽带，画一条线。k：每只说话多响；lam：拴多紧；w0：拴在哪儿
+const heap=(D,k)=>[0,1,2,3,4].map(i=>D.slice(i*20,i*20+k).reduce((a,v)=>a.map((u,j)=>u+v[j]),zeros(225))),pile=(D,k,q)=>least(near(heap(D,k),q.map?Float64Array.from(q,v=>v*k):q));
+const line=(x,y,k,lam=0,w0=[0,0])=>{let a=lam,b=0,d=lam,p=lam*w0[0],q=lam*w0[1];x.forEach((v,i)=>{const u=k?k[i]:1;a+=u;b+=u*v;d+=u*v*v;p+=u*y[i];q+=u*v*y[i]});const e=a*d-b*b,t=a+d;return e>1e-9*t*t?[(d*p-b*q)/e,(a*q-b*p)/e]:[(a*p+b*q)/t/t,(b*p+d*q)/t/t]},off=(w,x,y)=>Math.sqrt(x.reduce((s,v,i)=>s+(w[0]+w[1]*v-y[i])**2,0)/x.length);
+const CASE={fin:[2,3,200,10,1000,[0]],bill:[0,1,44,5,1,[0,2]]},BIRD=PG.data(),flockOf=(cs,k)=>{const [a,b,c,s,u]=CASE[cs],B=BIRD.filter(p=>k.includes(p.sp));return {i:B.map(p=>p.i),x:B.map(p=>(p.v[a]-c)/s),y:B.map(p=>p.v[b]/u)}},GR={fin:[flockOf('fin',[1]),flockOf('fin',[0])],bill:[flockOf('bill',[1]),flockOf('bill',[0,2])]};
+const ways=(cs,I,kap=.1,lam=3)=>{const [A,B]=GR[cs],x=I.map(i=>A.x[i]),y=I.map(i=>A.y[i]),w0=line(B.x,B.y);return {own:line(x,y),copy:w0,mix:line([...x,...B.x],[...y,...B.y],[...x.map(()=>1),...B.x.map(()=>kap)]),tie:line(x,y,null,lam,w0)}},rest=(cs,I)=>GR[cs][0].x.map((_,i)=>i).filter(i=>!I.includes(i)),miss1=(cs,I,w)=>{const o=rest(cs,I),A=GR[cs][0];return off(w,o.map(i=>A.x[i]),o.map(i=>A.y[i]))*CASE[cs][4]};
+// 好的开头：一条起伏的曲线，只给 5 个点；网络两层，每层 20 个
+const bend=(p,x)=>{const a=zeros(20),b=zeros(20);let z=p[5][0];for(let u=0;u<20;u++)a[u]=Math.tanh(x*p[0][u]+p[1][u]);for(let v=0;v<20;v++){let s=p[3][v];for(let u=0;u<20;u++)s+=a[u]*p[2][u*20+v];b[v]=Math.tanh(s);z+=b[v]*p[4][v]}return {a,b,z}},tilt=(p,X,Y)=>{const G=blank(p),n=X.length;X.forEach((x,i)=>{const {a,b,z}=bend(p,x),e=2*(z-Y[i])/n,c=zeros(20);G[5][0]+=e;for(let v=0;v<20;v++){G[4][v]+=b[v]*e;const d=e*p[4][v]*(1-b[v]*b[v]);G[3][v]+=d;for(let u=0;u<20;u++){G[2][u*20+v]+=a[u]*d;c[u]+=d*p[2][u*20+v]}}for(let u=0;u<20;u++){const q=c[u]*(1-a[u]*a[u]);G[1][u]+=q;G[0][u]+=x*q}});return G};
+const walk=(p,X,Y,n,al=.05)=>{const L=[p];let q=p;for(let i=0;i<n;i++){const g=tilt(q,X,Y);q=q.map((v,k)=>v.map((a,j)=>a-al*g[k][j]));L.push(q)}return L},wave=s=>{const r=NV.rng(s),u=[...Array(7)].map(()=>r()),A=.5+2.5*u[0],f=Math.PI*u[1],x=u.slice(2).map(v=>8*v-4);return {A,f,x,y:x.map(v=>A*Math.sin(v+f))}},DOT=[...Array(81)].map((_,i)=>-4+i*.1),miss=(p,W)=>Math.sqrt(DOT.reduce((s,x)=>s+(bend(p,x).z-W.A*Math.sin(x+W.f))**2,0)/81);
+/* ---------- 现在的场景 ---------- */
+// 都在 ref 里算：每个字给 1、2、3、5、10 张样子，1,000 场五选一对几成；1、2、5、10 张，100 桌平均；当场考到第几回；1,000 条曲线走几步还差多少；随手抓几只帽带 2,000 回平均差多少，绳子松紧、说话多响各是多少
+const KK=[1,2,3,5,10],RULE={px:[.427,.537,.59,.658,.724],num:[.573,.677,.725,.763,.811],cls:[.752,.856,.898,.914,.938],quiz:[.905,.95,.967,.971,.979]},KS=[1,2,5,10],WAYS={raw:[.568,.678,.8,.87],shift:[.758,.862,.934,.957],top:[.7,.796,.901,.943],all:[.595,.749,.883,.933],both:[.805,.9,.951,.965]},LIVE=[[0,.516],[50,.523],[100,.572],[200,.625],[300,.671],[400,.687],[500,.696],[600,.715]],WALK={mix:[[0,.966],[1,.933],[2,.896],[3,.889],[5,.859],[10,.805],[20,.753]],meta:[[0,.965],[1,.412],[2,.315],[3,.268],[5,.241],[10,.226],[20,.219]]};
+const BOR={fin:{3:[497,334,323,319],5:[381,334,320,315],10:[333,334,315,312]},bill:{3:[1.65,3.33,2.67,1.5],5:[1.11,3.33,2.38,1.23],10:[.97,3.33,1.91,1.02]}},LAMS={fin:[[.03,436],[.1,399],[.3,364],[1,333],[3,319],[10,320],[30,327],[100,331]],bill:[[.03,1.25],[.1,1.15],[.3,1.1],[1,1.17],[3,1.5],[10,2.21],[30,2.8],[100,3.15]]},KAPS={fin:[[.003,368],[.01,341],[.03,326],[.1,323],[.3,328],[1,332]],bill:[[.003,1.15],[.01,1.39],[.03,1.96],[.1,2.67],[.3,3.07],[1,3.25]]};
+const RS={px:'数格子',num:'数字图章',cls:'别的字图章',quiz:'小考图章'},RN={px:'数格子',num:'数字的图章',cls:'别的字的图章',quiz:'小考练的图章'},WN={raw:'从头练',shift:'从头练，边练边挪',top:'只练最上面',all:'全都放开练',both:'放开练，边练边挪'},BY=['own','copy','mix','tie'],BN={own:'只靠自己',copy:'整条照搬',mix:'借样子',tie:'拴在旁边'},TURN={raw:100,shift:200,top:100,all:100,both:200},TABS=[1379,2298,1052,5910,2977,4133,2592],HENS=[19,46,52,33,7,12],WAVES=[17,25,27,7,12],LONG=620;
+const MEMO=new Map(),keep=(k,f)=>{let v=MEMO.get(k);if(v===undefined){if(MEMO.size>70)MEMO.clear();MEMO.set(k,v=f())}return v},F1=v=>fmt(v,1),F2=v=>fmt(v,2),F3=v=>fmt(v,3),th=PG.th,pc=(v,d=0)=>fmt(v*100,d)+'%';
+const DEF={sc:'map',T:1379,qn:0,k:1,me:-1,show:0,ru:'quiz',way:'raw',n:0,seed:1,cs:'fin',by:'tie',kap:.1,lam:3,I:null,hen:0,wv:0,W:null,s:0,pen:1,A:null,B:null,dA:1,dB:1},cfg={...DEF};let Q=null;const SCO={n:0,me:0,px:0};
+const desk=t=>keep('T'+t,()=>{const T=table(t),D=deal(T),S=T.c.map((_,i)=>D[i*20]),O=[];T.c.forEach((_,i)=>{for(let j=1;j<20;j++){const d=near(S,D[i*20+j]);O.push([i,j,d[i]-Math.min(...d)])}});const top=t===1379?82:best(O.map(q=>q[2])),o=PG.pick(NV.rng(t+1),95,95).filter(i=>i!==top);return {T,D,O:[top,...o].map(i=>O[i])}});      // 考题的先后：头一张挑最冤的，明明是同一个字，数格子却数错了
+const means=(D,k)=>[0,1,2,3,4].map(i=>mean(D.slice(i*20,i*20+k))),fifty=(D,k)=>{let n=0;for(let i=0;i<5;i++)for(let j=10;j<20;j++)if(pile(D,k,D[i*20+j])===i)n++;return n},wrong1=(t,D)=>keep('w1'+t,()=>{const L=[];for(let i=0;i<5;i++)for(let j=10;j<20;j++){const q=D[i*20+j];if(pile(D,1,q)!==i&&[3,5,8,10].every(k=>pile(D,k,q)===i)){const d=near(means(D,10),q);L.push([i,j,Math.min(...d.filter((_,k)=>k!==i))-d[i]])}}return L.sort((a,b)=>b[2]-a[2])});
+/* 当场练：练到第几步，一百张各认成谁，图章挪了多少，都记一份 */
+const RUNS=new Map();
+function trainer(t,way,k,seed){
+  const key=[t,way,k,seed].join();let R=RUNS.get(key);if(R)return R;if(RUNS.size>14)RUNS.clear();const {T,D}=desk(t),X=[],Y=[];T.c.forEach((_,i)=>{for(let j=0;j<k;j++){X.push(D[i*20+j]);Y.push(i)}});
+  const own=way==='raw'||way==='shift',P0=own?fresh(NV.rng(seed)):NET.cls,S=learner(P0,X,Y,way==='top'?0:3e-3,.01,way==='shift'||way==='both'?NV.rng(seed+1):null),F0=way==='top'?D.map(x=>look(P0,x)):null,L=new Map(),end=TURN[way];
+  const shot=()=>{const g=[],p=D.map((x,i)=>{const q=soft(S.say(x,F0?F0[i]:undefined)),b=best(q);g.push(q);return b});let a=0,b=0;const row=[0,0,0,0,0];p.forEach((v,i)=>{const y=Math.floor(i/20);if(v!==y)return;if(i%20<k)a++;else{b++;row[y]++}});const mv=[];for(let l=0;l<3;l++)for(let f=0;f<F;f++){let s=0,n=IN[l]*9;for(let q=0;q<n;q++)s+=(S.P[2*l][q*F+f]-P0[2*l][q*F+f])**2;mv.push(Math.sqrt(s/n))}for(let c=0;c<5;c++){let s=0;for(let u=0;u<144;u++)s+=S.V[0][u*5+c]**2;mv.push(Math.sqrt(s/144))}L.set(S.t,{n:S.t,p,g,a,b,row,mv,at:S.mv})};shot();
+  R={k,way,end,S,L,most:()=>S.t,step(){if(S.t<end){S.step();if(S.t%5===0)shot()}return S.t},at(n){n=clamp(Math.floor(n/5)*5,0,end);while(S.t<n)R.step();return L.get(n)}};RUNS.set(key,R);return R;
+}
+/* 天天小考：每 20 回留一份图章 */
+let DRI=null;const quizStep=()=>{const {S,L}=DRI;S.step();if(S.t%20===0)L.set(S.t,{P:copy(S.P),x:S.x,hit:S.hit})},quizAt=n=>{if(!DRI){const S=drill(600);DRI={S,L:new Map([[0,{P:copy(S.P),x:null,hit:null}]])}}n=clamp(Math.floor(n/20)*20,0,600);while(DRI.S.t<n)quizStep();return DRI.L.get(n)};
+const refMap=(t,D)=>keep('ref'+t,()=>spread(D.map(x=>rule('quiz',x))));
+function recalc(){
+  const s=cfg.sc;
+  if(s==='desk'){const {T,D,O}=desk(cfg.T),W=X.is(2)?wrong1(cfg.T,D):null,o=W?W.length?W[cfg.qn%W.length]:[0,10]:O[cfg.qn%95],[i,j]=o,M=means(D,cfg.k),q=D[i*20+j],d=near(M,q);Q={T,D,M,q,i,j,d,p:pile(D,cfg.k,q),show:X.is(2)||cfg.show,n50:X.is(2)?keep('n'+cfg.T+','+cfg.k,()=>fifty(D,cfg.k)):0}}
+  else if(s==='map'){const {T,D}=desk(cfg.T),live=X.is(7)&&cfg.n<LONG,G=live?quizAt(cfg.n):null,L=keep('L'+cfg.T+(live?'n'+cfg.n:cfg.ru),()=>D.map(x=>live?look(G.P,x):rule(cfg.ru,x))),S=[0,1,2,3,4].map(i=>L[i*20]),p=keep('p'+cfg.T+(live?'n'+cfg.n:cfg.ru),()=>L.map(q=>least(near(S,q)))),R=refMap(cfg.T,D),P=keep('P'+cfg.T+(live?'n'+cfg.n:cfg.ru),()=>cfg.ru==='quiz'&&!live?R:turned(spread(L),R));Q={T,D,L,S,p,P,live,G,ok:p.filter((v,i)=>i%20&&v===Math.floor(i/20)).length}}
+  else if(s==='wall'){const {T,D}=desk(cfg.T),R=trainer(cfg.T,cfg.way,cfg.k,cfg.seed),r=R.at(cfg.n);Q={T,D,R,r,k:cfg.k,left:100-5*cfg.k}}
+  else if(s==='knob'){const I=cfg.I||hens(cfg.hen,3),W=ways(cfg.cs,I,cfg.kap,cfg.lam),e={};for(const k in W)e[k]=miss1(cfg.cs,I,W[k]);Q={I,W,e,w:W[cfg.by],n:I.length,avg:cfg.lam===3&&cfg.kap===.1?BOR[cfg.cs][I.length]:null}}
+  else if(s==='wave'){const W=cfg.W||wave(WAVES[cfg.wv%WAVES.length]),L=keep('W'+W.x.join()+W.y.join(),()=>({mix:walk(NET.mix,W.x,W.y,20),meta:walk(NET.meta,W.x,W.y,20)}));Q={W,L,e:{mix:L.mix.map(p=>miss(p,W)),meta:L.meta.map(p=>miss(p,W))}}}
+  else{const {T,D}=desk(cfg.T),C=[...T.c.map((_,i)=>D[i*20]),cfg.A||PADA],L=C.map(x=>rule('quiz',x)),q=rule('quiz',cfg.B||PADB),d=near(L,q),empty=!(cfg.B||PADB).some(v=>v);Q={T,D,C,q:cfg.B||PADB,d,b:empty?d.map(()=>0):soft(d.map(v=>-v)),p:empty?-1:least(d),empty}}
+}
+const hens=(h,n)=>PG.pick(NV.rng(HENS[h%HENS.length]),68,68).slice(0,n),PADA=Float64Array.from(card(17,0)),PADB=Float64Array.from(card(17,2));
+
+/* ---------- 步骤 ---------- */
+const CAM=()=>()=>{const ins=!!(X.sc().inset&&X.sc().inset());return PG.fit(X.S,BOX[cfg.sc](),DIR[cfg.sc],TALL?{t:ins?.27:.05,b:.03}:{t:ins?.3:.06,b:.03,l:.03,r:.03})};
+const unitOf=()=>cfg.cs==='fin'?' 克':' 毫米',gm=v=>cfg.cs==='fin'?String(Math.round(v)):F2(v);
+const STEPS=[
+{t:'全程总览',on:['map'],cfg:{sc:'map',ru:'quiz'},run:'sort',code:['net','dist'],own:'tour',cam:CAM(),
+ d:'支线2里，每个数字看了一百张才认得准。可手里常常只有一张：一个从没见过的字，人看一眼，换个人写也认得出来。这一页就学这个本事。桌上五个字，谁也没教过它，每个给一张样子，剩下 95 张要认。每只企鹅背着一张卡片，两只站得近，就是量出来像。一开始只会数格子，挤成一团；最后换上天天小考练出来的图章，各站各的堆。',
+ f:()=>[{say:`现在量像不像，用的是<b>${RN[cfg.ru]}</b>：95 张认对 <b>${Q.ok}</b> 张`},{say:'脚下红的，是离别的字的样子更近，认错了'}],
+ fw:'给大语言模型看两三个例子，它就照着做，也是先见过很多很多别的事，才学得这么快。'},
+{t:'看一眼，就考你',on:['desk'],cfg:{sc:'desk',show:1},run:'ask',code:['load','px'],own:'quiz',cam:CAM(),
+ d:'五个字，各给一张样子，再来一张别人写的，是哪一个？人看一眼就会，论文里二十个挑一个，人也只错 4.5%。最笨的办法是数格子：两张叠在一起，几格不一样，差得最少的就算它。头一张就认错了：明明是同一个字，只写高了一格，两条杠全错开，差 37 格，离不相干的那个 6，反倒只差 26 格。考 1,000 场，五个挑一个，它只对 42.7%，瞎猜也有 20%。',
+ f:()=>Q.show?[{say:`考的这张，离五个样子各差 ${Q.d.map((v,i)=>i===Q.p?`<b>${v}</b>`:v).join('、')} 格`},{say:Q.p===Q.i?`数格子说是第 <b>${Q.p+1}</b> 个，<b>对了</b>`:`数格子说是第 <b>${Q.p+1}</b> 个，其实是第 <b>${Q.i+1}</b> 个`}]:[{say:'先自己挑一张，再看数格子怎么说'}],
+ fw:'后面每一步，都是在换一把更好的尺子。'},
+{t:'每个字，取个平均',on:['desk','mini'],cfg:{sc:'desk',k:10},run:'pile',code:['load','avg'],own:'avg',inset:()=>'avg',cam:CAM(),
+ d:'样子多给几张，也不用一张一张去比：把同一个字的几张叠起来取平均，看考的这张离哪团影子最近。写高写低，影子里都留了一点。第5层的山头、第12层的 k 均值，用的都是这一招。它一步也不用练，却是一层现成的网络：平均的两倍当权重，再减掉平均自己的平方当偏移，填进去就能用。五个挑一个，每个字给 10 张，对 72.4%。',
+ f:()=>['-|q-m|^2=2m\\cdot q-|m|^2-|q|^2',{say:'2m 是权重，−|m|² 是偏移；最后的 |q|² 五个字都一样，不用管'},{say:`每个字 <b>${cfg.k}</b> 张：这张离自己人的平均 <b>${F1(Q.d[Q.i])}</b>，离最近的别人 <b>${F1(Math.min(...Q.d.filter((_,i)=>i!==Q.i)))}</b>`},{say:`后 10 个人写的 50 张，对 <b>${Q.n50}</b> 张`}],
+ fw:'每个字一个平均，再找最近的，这就是原型网络的最后一步，第 7 步接着用。'},
+{t:'从头练一张网络',on:['wall','net'],cfg:{sc:'wall',way:'raw',n:100},run:'train',code:['fwd','back','learn'],own:'train',inset:()=>'fit',cam:CAM(),
+ d:'换网络来认，从头练：三层图章，最上面一层对着五个答案，一共 5,525 个数，能看的只有五张卡片。练了一百步，五张全背下来了，没见过的 95 张还是只对一半，比数格子强得有限。五张卡片管不住五千多个数，怎么填都说得通，第2层管这叫弯过头。你的浏览器当场在练，绿框是认对的，红框是认错的。',
+ f:()=>[{say:`练了 <b>${Q.r.n}</b> 步：金框的 ${5*Q.k} 张样子对 <b>${Q.r.a}</b> 张，没见过的 ${Q.left} 张对 <b>${Q.r.b}</b> 张`},{say:`换 100 桌字，平均对 <b>${pc(WAYS.raw[0],1)}</b>`}],
+ fw:'往下三步，一步补一样：多造几张样子，搬学好的图章，少动几个数。'},
+{t:'一张变好几张',on:['wall','net'],cfg:{sc:'wall',way:'shift',n:200},run:'train',code:['fwd','back','learn'],own:'train',inset:()=>'fit',cam:CAM(),
+ d:'样子不够，就自己造。每走一步，都把五张卡片随手挪一挪，上下左右最多两格，一张能变 25 张，字还是那个字。这下背不下来了，只好去找字里不变的东西。换 100 桌字，平均从 56.8% 升到 75.8%。不过什么能变、什么不能变，得人来说：挪两格不要紧，把 6 转半圈，就成了 9。',
+ f:()=>[{say:Q.r.at?`这一步，五张各挪了：${Q.r.at.slice(0,5).map(([a,b])=>`${a?(a>0?'下 ':'上 ')+Math.abs(a):''}${a&&b?' ':''}${b?(b>0?'右 ':'左 ')+Math.abs(b):''}${a||b?'':'没动'}`).join('、')}`:'还没开始练'},{say:`练了 <b>${Q.r.n}</b> 步：样子对 <b>${Q.r.a}</b> 张，没见过的 ${Q.left} 张对 <b>${Q.r.b}</b> 张`}],
+ fw:'支线2说过，这是头一招。照片左右翻一翻、调亮一点、剪掉一块，都是它。'},
+{t:'学过的图章，搬过来',on:['map'],cfg:{sc:'map',ru:'cls'},run:'swap',code:['net','dist'],own:'ruler',inset:()=>'rul',cam:CAM(),
+ d:'卡片只有五张，看东西的本事却可以是早就学好的。把支线2从数字里学的 24 枚图章原样搬来，每张卡片先换成 24 个数，再比谁像谁：对 57.3%。换成拿 964 个别的字练过的三层图章，75.2%；一样的三层，随手填的，51.6%。越像眼前的活，搬来越管用。搬的是底下的图章，最上面那层“这是几”用不上，扔掉。这就叫迁移学习。',
+ f:()=>[{say:`用<b>${RN[cfg.ru]}</b>来量，每张卡片换成 <b>${Q.L[0].length}</b> 个数`},{say:`这一桌 95 张认对 <b>${Q.ok}</b> 张；1,000 场平均 <b>${pc(RULE[cfg.ru][0],1)}</b>`}],
+ fw:'看图的网络大多这么用：先在上百万张照片上练好，再搬去认病叶、认零件。'},
+{t:'动最上面，还是全动',on:['wall','net'],cfg:{sc:'wall',way:'all',n:100},run:'duel',code:['fwd','back','learn'],own:'tune',inset:()=>'ways',cam:CAM(),
+ d:'搬过来还能接着练，叫微调。每个字只有一张的时候，图章别动，只练最上面那 725 个数，平均对 70.0%；连图章一起放开，反倒掉到 59.5%，几步就把学好的本事带歪了。每个字有 10 张，放不放开都过了九成。放开练，再配上前一步的挪一挪，一张也能到 80.5%。样子越少，越要少动。',
+ f:()=>[{say:`<b>${WN[cfg.way]}</b>，每个字 ${Q.k} 张，练了 <b>${Q.r.n}</b> 步：没见过的 ${Q.left} 张对 <b>${Q.r.b}</b> 张`},{say:duo()}],
+ fw:'大模型的 LoRA 也是这个意思：原来的数不动，旁边只加一点点能练的。'},
+{t:'天天小考，学会怎么比',on:['map','strip'],cfg:{sc:'map',ru:'quiz',n:LONG},run:'exam',code:['net','dist','drill'],own:'exam',inset:()=>'live',cam:CAM(),
+ d:'前面的图章，是认字顺带学来的，没人教过它只看一张就得认。那就天天这么考：从平时练的字里随手抽五个，每个给一张，马上考三张；考砸了就动图章，让同一个字站近，不同的字站远。考完换五个字，再考。留下来的不是哪几个字，是怎么比。这叫元学习，学的是怎么学。你的浏览器当场考 600 回，平均能到 71.5%；先在电脑上考过 6,000 回的，90.5%。',
+ f:()=>['b_k=\\dfrac{e^{-d_k}}{e^{-d_1}+\\cdots+e^{-d_5}}',{say:'d 是离第 k 个字的样子多远。五个字先验一样，越近，似然越大，再除以总和'},{say:`${Q.live?`考了 <b>${cfg.n}</b> 回`:'考过 <b>6,000</b> 回的'}：桌上这五个没学过的字，95 张认对 <b>${Q.ok}</b> 张`}],
+ fw:'2017 年的原型网络就是这么练的。论文里五个挑一个对 98.8%，网络更大，图也更细。'},
+{t:'三种搬法，三个旋钮',on:['knob'],cfg:{sc:'knob',cs:'fin',by:'tie'},run:'borrow',code:['load','own','mix','tie'],own:'knob',inset:()=>'knob',cam:CAM(),
+ d:'回到画线那行代码。只抓到 3 只帽带，要从鳍长猜体重，光靠这 3 只，线歪得厉害，平均差 497 克。隔壁 151 只阿德利早就量过了，怎么借？借本事，是换 Φ，前面几步都是。借样子，是把它们也放进来，说话轻一点，那是 K。借答案，是拿阿德利的线当起点，用绳子拴住，那是 λ，只不过从拴在 0，改成拴在那条线上。整条照搬，差 334 克；后两样又听自己的，又听别人的，都能到 320 上下。',
+ f:()=>['w=w_0+(\\Phi^\\top K\\Phi+\\lambda I)^{-1}\\Phi^\\top K(y-\\Phi w_0)',{say:`<b>${BN[cfg.by]}</b>${cfg.by==='mix'?`，借来的每只算 <b>${sig2(cfg.kap)}</b> 只`:cfg.by==='tie'?`，λ 是 <b>${sig2(cfg.lam)}</b>`:''}：别的 ${68-Q.n} 只帽带，平均差 <b>${gm(Q.e[cfg.by])}</b>${unitOf()}`},{say:often()}],
+ fw:'借来的样子里，老是说错的，让它越说越轻，这叫 TrAdaBoost，走的是第10层投票的路子。'}
+];
+const often=()=>Q.avg?`随手抓 ${Q.n} 只，2,000 回平均：${BY.map((k,i)=>`${BN[k]} ${gm(Q.avg[i])}`).join('，')}`:'',sig2=v=>v>=10?String(Math.round(v)):v>=1?F1(v).replace(/\.0$/,''):v>=.1?F2(v).replace(/0$/,''):F3(v),duo=()=>{const a=RUNS.get([cfg.T,'top',cfg.k,cfg.seed].join()),b=RUNS.get([cfg.T,'all',cfg.k,cfg.seed].join()),z=R=>R&&R.most()>=R.end?R.L.get(R.end).b:null,p=a&&z(a),q=b&&z(b);return p!==null&&q!==null&&p!==undefined&&q!==undefined?`这一桌：只练最上面对 <b>${p}</b> 张，全都放开对 <b>${q}</b> 张`:'换个练法，再练一遍，对着看'};
+const EXPS={
+bill:{t:'搬错了，反而更糟',no:1,step:8,on:['knob'],cfg:{sc:'knob',cs:'bill',by:'copy'},run:'borrow2',code:['load','own','mix','tie'],own:'knob',inset:()=>'knob',cam:CAM(),
+ d:'换一题：从嘴长猜嘴厚，把阿德利和金图混在一起借。第1层见过，几种企鹅混着看，嘴越长越薄；帽带自己却是嘴越长越厚。整条照搬，平均差 3.33 毫米，是只靠自己那 1.65 的两倍；借样子，2.67。绳子拴紧了一样糟，松松地拴着才不吃亏。这叫负迁移。借之前，先拿自己那几只试一试，没更准，就别借。',
+ f:()=>[{say:`<b>${BN[cfg.by]}</b>${cfg.by==='mix'?`，借来的每只算 <b>${sig2(cfg.kap)}</b> 只`:cfg.by==='tie'?`，λ 是 <b>${sig2(cfg.lam)}</b>`:''}：别的 ${68-Q.n} 只帽带，平均差 <b>${gm(Q.e[cfg.by])}</b>${unitOf()}`},{say:`嘴长 5 毫米，这条线说嘴厚 <b>${Q.w[1]>0?'+':''}${F2(Q.w[1])}</b> 毫米；帽带自己是 <b>+1.11</b>`},{say:often()}],
+ fw:'两边像，才借得来。像不像，得拿自己的数据说话。'},
+start:{t:'好的开头，走几步就到',no:2,step:7,on:['wave'],cfg:{sc:'wave',s:1},run:'steps',code:['load','curve','walk'],own:'wave',inset:()=>'steps',cam:CAM(),
+ d:'搬过来的，也可以是一个开头。这里的活儿是一条条起伏不一样的曲线，每条只给 5 个点。橙的开头，是把二十万条曲线混在一起练的，学成了一条谁也不像的平均曲线；照着 5 个点走 5 步，1,000 条平均还差 0.86。绿的开头，练的时候问的就是：照着 5 个点走完一步，还差多少？它现在也一样不准，可只走一步，平均就从 0.96 降到 0.41。点可以拖。',
+ f:()=>[{say:`走了 <b>${cfg.s}</b> 步：橙的整条平均差 <b>${F2(Q.e.mix[cfg.s])}</b>，绿的 <b>${F2(Q.e.meta[cfg.s])}</b>`}],
+ fw:'这一招叫 MAML。挑的不是答案，是离哪个答案都不远的地方。'},
+draw:{t:'自己写一个字',no:3,step:7,on:['pad'],cfg:{sc:'pad',pen:1},run:'judge',code:['net','mine'],own:'pad',cam:CAM(),
+ d:'该你出题了。在大板子上写一个字，随便什么，当第六个样子；再换成考题，把它重写一遍，看认不认得。它没见过你的字，也没学过旁边那五个，学过的只有怎么比。写歪一点，写小一点，或者干脆写个别的，看它认成谁。先放了一个锚，擦掉就能写。',
+ f:()=>Q.empty?[{say:'考题还空着，在大板子上写一个'}]:[{say:`它说是第 <b>${Q.p+1}</b> 个${Q.p===5?'，你写的那个':''}，把握 <b>${pc(Q.b[Q.p],1)}</b>`}],
+ fw:'只存一张，就能多认一个新的，一个数也不用重新练。刷脸开门，用的也是这个办法。'}
+};
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+const f4=v=>fmt(v,4).replace('−','-'),f3=v=>fmt(v,3).replace('−','-'),f1=v=>fmt(v,1).replace('−','-'),sav=T=>T.w.map(w=>w[0]),hex=v=>[...Array(15)].map((_,r)=>parseInt([...v.slice(r*15,r*15+15)].map(q=>q?1:0).join(''),2).toString(16).padStart(4,'0')).join(' ');
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),gp=()=>add('sec',''),T=Q.T,imp=(b,w)=>{add('imp',(b?'import base64, ':'import ')+'numpy as np');if(w)add('imp','from numpy.lib.stride_tricks import sliding_window_view as 窗');add('imp',`url = '${SITE}'`)};
+  const words=()=>{add('load',"s = base64.b64decode(str(np.loadtxt(url + 'letters.txt', str)))",'# 200 个字，每个 20 个人写');add('load','字 = np.unpackbits(np.frombuffer(s, np.uint8))[:900000].reshape(200, 20, 15, 15) * 1.')},seat=()=>add('load',`谁, 人 = [${T.c.join(', ')}], [${sav(T).join(', ')}]`,'# 桌上五个字，各拿谁写的当样子');
+  const folk=k=>{const L=T.w.map(w=>`[${w.slice(0,k).join(', ')}]`),m=`# 每个字给 ${k} 张`;if(k<4)add('load',`人 = [${L.join(', ')}]`,m);else L.forEach((l,i)=>add('load',(i?'      ':'人 = [')+l+(i<4?',':']'),i?'':m))};
+  const dice=()=>{add('dice','def 骰子(s, i, n):','# 和页面上同一串随机数，从第 i 个起要 n 个');add('dice','    t = (s + np.arange(i + 1, i + n + 1, dtype=np.uint64) * 0x6D2B79F5) & 0xffffffff');add('dice','    t = (t ^ t >> 15) * (t | 1) & 0xffffffff');add('dice','    t = t + ((t ^ t >> 7) * (t | 61) & 0xffffffff) & 0xffffffff ^ t');add('dice','    return (t ^ t >> 14) / 2 ** 32')};
+  const start=s=>{add('own2','P, i = [], 0');add('own2','for c in (1, 16, 16):','# 三层图章，随手填');add('own2',`    r = 骰子(${s}, i, c * 288); i += c * 288`);add('own2','    g = np.sqrt(-2 * np.log(r[::2])) * np.cos(2 * np.pi * r[1::2])');add('own2','    P += [g.reshape(c * 9, 16) * np.sqrt(2 / (c * 9)), np.zeros(16)]')},ready=(at,m)=>{add('net',`a = np.loadtxt(url + 'few.txt')${at?`[${at}:]`:''}; P = []`,m);add('net','for c in (1, 16, 16):');add('net','    P += [a[:c * 144].reshape(c * 9, 16), a[c * 144:c * 144 + 16]]; a = a[c * 144 + 16:]')};
+  const see=back=>{add('fwd','def 看(P, x):',back?'# 一批字，每个得 144 个数；回来要用的留着':'# 一批字，每个得 144 个数');if(back)add('fwd','    T = []');add('fwd','    for l in range(3):');add('fwd','        n, c, h = x.shape[:3]; q = np.pad(x, ((0, 0), (0, 0), (1, 1), (1, 1)))');add('fwd','        块 = 窗(q, (3, 3), (2, 3)).transpose(0, 2, 3, 1, 4, 5).reshape(n, h, h, -1)','# 3 × 3 一块块剪下来');add('fwd','        z = np.maximum(块 @ P[2 * l] + P[2 * l + 1], 0).transpose(0, 3, 1, 2)','# 盖章，负的不要');
+    if(back){add('fwd','        m = h // 2; v = z[..., :2 * m, :2 * m].reshape(n, 16, m, 2, m, 2).swapaxes(3, 4)');add('fwd','        v = v.reshape(n, 16, m, m, 4); T.append((块, z, v.argmax(4)))');add('fwd','        x = z if l > 1 else v.max(4)','# 2 × 2 里留最大');add('fwd','    return x.reshape(len(x), -1), T')}else{add('fwd','        m = h // 2; v = z[..., :2 * m, :2 * m].reshape(n, 16, m, 2, m, 2)');add('fwd','        x = z if l > 1 else v.max((3, 5))','# 2 × 2 里留最大');add('fwd','    return x.reshape(len(x), -1)')}},
+  down=()=>{add('back','def 回(P, T, g):','# 坡从上往下传');add('back','    G = [0] * 6');add('back','    for l in (2, 1, 0):');add('back','        块, z, 哪 = T[l]; n, f, h = z.shape[:3]; m = h // 2; d = 0 * z');add('back','        if l > 1: d = g.reshape(z.shape)');add('back','        else:','# 只还给留下的那一格');add('back','            v = (np.eye(4)[哪] * g[..., None]).reshape(n, f, m, m, 2, 2).swapaxes(3, 4)');add('back','            d[..., :2 * m, :2 * m] = v.reshape(n, f, 2 * m, 2 * m)');add('back','        d = (d * (z > 0)).transpose(0, 2, 3, 1); G[2 * l] = np.tensordot(块, d, ((0, 1, 2), (0, 1, 2)))');add('back','        G[2 * l + 1] = d.sum((0, 1, 2)); e = (d @ P[2 * l].T).reshape(n, h, h, -1, 3, 3)');add('back','        g = np.zeros((n, e.shape[3], h + 2, h + 2))');add('back','        for i in range(9):');add('back','            a, b = divmod(i, 3); g[:, :, a:a + h, b:b + h] += e[..., a, b].transpose(0, 3, 1, 2)');add('back','        g = g[:, :, 1:-1, 1:-1]');add('back','    return G')},
+  adam=()=>{add('adam','def 走(P, G, M, t, 步):','# 支线1 的 Adam');add('adam','    e = 步 * np.sqrt(1 - .999 ** t) / (1 - .9 ** t)');add('adam','    for i, g in enumerate(G):');add('adam','        M[i] = .9 * M[i][0] + .1 * g, .999 * M[i][1] + .001 * g * g');add('adam','        P[i] = P[i] - e * M[i][0] / (np.sqrt(M[i][1]) + 1e-8)')};
+  if(cfg.sc==='desk'){imp(1);words();gp();
+    if(!X.is(2)){seat();add('load','样 = 字[谁, 人]');gp();add('px',`q = 字[${T.c[Q.i]}, ${T.w[Q.i][Q.j]}]`,'# 考的这张');add('px','差 = ((样 - q) ** 2).sum((1, 2))','# 几格不一样');add('px','print(*差, 差.argmin() + 1)',`# 离五个样子各差几格，算第几个 → ${Q.d.join(' ')} ${Q.p+1}`,1);add('px','对 = lambda k, c, i: ((样 - 字[c, i]) ** 2).sum((1, 2)).argmin() == k');add('px','print(sum(对(k, c, i) for k, c in enumerate(谁) for i in range(20) if i != 人[k]))',`# 剩下 95 张对几张 → ${keep('p95'+T.t,()=>{const S=means(Q.D,1);return Q.D.filter((q,i)=>i%20&&least(near(S,q))===Math.floor(i/20)).length})}`,1);return O}
+    add('load',`谁 = [${T.c.join(', ')}]`,'# 桌上的五个字');folk(cfg.k);gp();add('avg','M = np.array([字[c, p].mean(0).ravel() for c, p in zip(谁, 人)])','# 叠起来取平均');add('avg','W, b = 2 * M.T, -(M ** 2).sum(1)','# 平均的两倍当权重，自己的平方当偏移');add('avg',`q = 字[${T.c[Q.i]}, ${T.w[Q.i][Q.j]}].ravel(); z = q @ W + b - q @ q`,'# 一乘一加');add('avg','print(*-z.round(2), z.argmax() + 1)',`# 各差多少，算第几个 → ${Q.d.map(v=>fmt(v,2)).join(' ')} ${Q.p+1}`,1);return O}
+  if(cfg.sc==='wall'){
+    const w=cfg.way,k=cfg.k,own=w==='raw'||w==='shift',mv=w==='shift'||w==='both',top=w==='top',n=Q.r.n;imp(1,1);words();add('load',`谁 = [${T.c.join(', ')}]`,'# 桌上的五个字');folk(k);add('load','样 = np.array([字[c, i] for c, p in zip(谁, 人) for i in p])[:, None]; n = len(样)');add('load','题 = np.array([字[c, i] for c, p in zip(谁, 人) for i in range(20) if i not in p])[:, None]');gp();if(own||mv){dice();gp()}
+    if(own)start(cfg.seed);else ready(0,'# 拿 964 个别的字练好的图章');gp();see(1);if(!top)down();adam();if(mv)add('learn','挪 = lambda x, a, b: np.roll(np.pad(x, ((0, 0), (2, 2), (2, 2))), (a, b), (1, 2))[:, 2:17, 2:17]');gp();
+    add('learn','V = [np.zeros((144, 5)), np.zeros(5)]; A, B = [(0, 0)] * 6, [(0, 0)] * 2','# 最上面一层，从 0 开始');if(top)add('learn','f, T = 看(P, 样)','# 图章不动，量一遍就够');add('learn',`for t in range(1, ${n+1}):`,'# 走几步');if(mv){add('learn',`    a, b = (骰子(${cfg.seed+1}, 2 * n * (t - 1), 2 * n) * 5).astype(int).reshape(2, n) - 2`,'# 往下、往右各挪几格');add('learn','    f, T = 看(P, np.stack([挪(x, i, j) for x, i, j in zip(样, a, b)]))')}else if(!top)add('learn','    f, T = 看(P, 样)');
+    add('learn','    p = f @ V[0] + V[1]; p = np.exp(p - p.max(1, keepdims=True))');add('learn',`    e = (p / p.sum(1, keepdims=True) - np.eye(5).repeat(${k}, 0)) / n`,'# 猜的减对的');if(!top)add('learn','    G = 回(P, T, e @ V[0].T)');add('learn','    走(V, [f.T @ e, e.sum(0)], B, t, .01)'+(top?'':'; 走(P, G, A, t, .003)'));gp();add('learn','认 = (看(P, 题)[0] @ V[0] + V[1]).argmax(1)');add('learn',`print((认 == np.arange(5).repeat(${20-k})).sum())`,`# 没见过的 ${Q.left} 张对几张 → ${Q.r.b}`,1);return O}
+  if(cfg.sc==='map'){
+    const live=Q.live,num=!live&&cfg.ru==='num',px=!live&&cfg.ru==='px';imp(1,!px);words();seat();gp();
+    if(live){dice();gp();start(101);see(1);down();adam();gp();add('drill','def 抓(u, n):','# n 个里随便抓 len(u) 个');add('drill','    a = list(range(n))');add('drill','    for i, v in enumerate(u): j = i + int(v * (n - i)); a[i], a[j] = a[j], a[i]');add('drill','    return a[:len(u)]');add('drill','M = [(0, 0)] * 6');add('drill',`for t in range(${cfg.n}):`,'# 考几回');add('drill','    u = 骰子(1, 25 * t, 25); 五 = 抓(u[:5], 400)','# 平时练的 100 个字，转四个方向当 400 个');add('drill','    x = [字[100 + c % 100, 抓(u[4 * k + 5:4 * k + 9], 20)] for k, c in enumerate(五)]','# 各抽四个人写的');add('drill','    x = np.concatenate([np.rot90(v, c // 100, (1, 2)) for v, c in zip(x, 五)])[:, None]');add('drill','    f, T = 看(P, x); f = f.reshape(5, 4, 144); 样, q = f[:, 0], f[:, 1:].reshape(15, 144)','# 头一张当样子');add('drill','    d = ((q[:, None] - 样) ** 2).sum(2); p = np.exp(d.min(1, keepdims=True) - d)','# 近的似然大');add('drill','    e = (p / p.sum(1, keepdims=True) - np.eye(5).repeat(3, 0)) / 15','# 猜的减对的');add('drill','    g = 2 * (e @ 样 - e.sum(1, keepdims=True) * q); s = 2 * (e.T @ q - e.sum(0)[:, None] * 样)');add('drill','    g = np.concatenate([s[:, None], g.reshape(5, 3, 144)], 1)','# 每个数该往哪动');add('drill','    走(P, 回(P, T, g.reshape(20, 144)), M, t + 1, .003 * (1 - .8 * t / 600))');add('drill','量 = lambda x: 看(P, x[:, None])[0]')}
+    else if(px)add('net','量 = lambda x: x.reshape(len(x), -1)','# 就数格子，225 个');
+    else if(num){add('net',"a = np.loadtxt(url + 'strokes.txt'); w, b = a[:600].reshape(25, 24), a[600:624]",'# 支线2 的 24 枚图章');add('net','块 = lambda x: 窗(np.pad(x, ((0, 0), (2, 2), (2, 2))), (5, 5), (1, 2)).reshape(len(x), 225, 25)');add('net','量 = lambda x: np.maximum(块(x) @ w + b, 0).max(1)','# 每枚只留最响的一处，24 个数')}
+    else{ready(cfg.ru==='quiz'?4800:0,cfg.ru==='quiz'?'# 天天小考练出来的图章':'# 拿 964 个别的字分类练的图章');see();add('net','量 = lambda x: 看(P, x[:, None])')}
+    gp();const T0=Q.T,i0=T0.w[0][0]?0:1,q=Q.L[T0.w[0].indexOf(i0)],d=near(Q.S,q);add('dist','样 = 量(字[谁, 人])');add('dist','题 = 量(np.array([字[c, i] for c, p in zip(谁, 人) for i in range(20) if i != p]))');add('dist','d = ((题[:, None] - 样) ** 2).sum(2)','# 每张离五个样子各多远');add('dist','print((d.argmin(1) == np.arange(5).repeat(19)).sum())',`# 95 张认对几张 → ${Q.ok}`,1);
+    if(X.is(7)){add('dist','先验 = np.ones(5) / 5; 似然 = np.exp(d[0].min() - d[0])','# 头一张考题：越近，似然越大');add('dist','b = 先验 * 似然; b = b / b.sum()');add('dist','print(*b.round(3))',`# 是第几个，各有几成把握 → ${soft(d.map(v=>-v)).map(f3).join(' ')}`,1)}return O}
+  if(cfg.sc==='knob'){
+    const fin=cfg.cs==='fin',e=Q.e;imp();add('load',"d = np.genfromtxt(url + 'penguins.csv', delimiter=',', skip_header=1, dtype=str)");add('load',"d = d[d[:, 5] != 'NA']",'# 四个尺寸都量到的 342 只');add('load',fin?'x, y = (d[:, 4].astype(float) - 200) / 10, d[:, 5].astype(float) / 1000':'x, y = (d[:, 2].astype(float) - 44) / 5, d[:, 3].astype(float)',fin?'# 鳍长，体重几公斤':'# 嘴长，嘴厚');add('load',"帽 = d[:, 0] == 'Chinstrap'; 借 = "+(fin?"d[:, 0] == 'Adelie'":'~帽'),fin?'# 要认的帽带，借来的阿德利':'# 要认的帽带，借来的两种');add('load',`我 = [${Q.I.join(', ')}]; 别 = np.setdiff1d(np.arange(68), 我); X, Y = x[帽], y[帽]`,`# 只抓到 ${Q.n} 只`);gp();
+    add('line','def 画(x, y, K=1., λ=0., w0=np.zeros(2)):','# 第一行代码，绳子拴在 w0');add('line','    Φ = np.stack([np.ones(len(x)), x], 1); A = Φ.T * K');add('line','    return w0 + np.linalg.pinv(A @ Φ + λ * np.eye(2)) @ (A @ (y - Φ @ w0))');add('line',`差 = lambda w: np.sqrt(((w[0] + w[1] * X[别] - Y[别]) ** 2).mean())${fin?' * 1000':''}`,'# 别的帽带平均差多少');gp();
+    add('own','自 = 画(X[我], Y[我]); 搬 = 画(x[借], y[借])','# 只靠自己；整条照搬');add('mix',`轻 = np.r_[np.ones(${Q.n}), np.full(借.sum(), ${+cfg.kap.toFixed(4)})]`,'# 借来的说话轻一点');add('mix','样 = 画(np.r_[X[我], x[借]], np.r_[Y[我], y[借]], 轻)','# 借样子');add('tie',`拴 = 画(X[我], Y[我], 1., ${+cfg.lam.toFixed(4)}, 搬)`,'# 拴在搬来的线旁边');add('tie','print(*[差(w) for w in (自, 搬, 样, 拴)])',`# → ${BY.map(k=>fin?f1(e[k]):f3(e[k])).join(' ')}`,1);return O}
+  if(cfg.sc==='wave'){const W=Q.W;imp();add('load',"a = np.loadtxt(url + 'few.txt')[9600:].reshape(2, 481)",'# 两个练好的开头');add('load','def 切(a):');add('load','    o = []');add('load','    for s in ((1, 20), (20,), (20, 20), (20,), (20, 1), (1,)):');add('load','        n = int(np.prod(s)); o.append(a[:n].reshape(s)); a = a[n:]');add('load','    return o');gp();
+    add('curve','def 画(p, x):','# 两层，每层 20 个');add('curve','    h = np.tanh(x @ p[0] + p[1]); g = np.tanh(h @ p[2] + p[3])');add('curve','    return h, g, g @ p[4] + p[5]');add('curve','def 坡(p, x, y):');add('curve','    h, g, z = 画(p, x); e = 2 * (z - y) / len(x)','# 从最上面往下传');add('curve','    d = e @ p[4].T * (1 - g * g); c = d @ p[2].T * (1 - h * h)');add('curve','    return [x.T @ c, c.sum(0), h.T @ d, d.sum(0), g.T @ e, e.sum(0)]');gp();
+    add('walk',`x = np.array([${W.x.map(v=>fmt(v,6).replace('−','-')).join(', ')}])[:, None]`,'# 只给 5 个点');add('walk',`y = np.array([${W.y.map(v=>fmt(v,6).replace('−','-')).join(', ')}])[:, None]`);add('walk',`X = np.linspace(-4, 4, 81)[:, None]; 真 = ${fmt(W.A,6)} * np.sin(X + ${fmt(W.f,6)})`,'# 整条曲线');add('walk','for p in 切(a[0]), 切(a[1]):','# 混着练的，专门练的');add('walk',`    for _ in range(${cfg.s}): p = [u - .05 * v for u, v in zip(p, 坡(p, x, y))]`,'# 照着 5 个点走几步');add('walk','    print(np.sqrt(((画(p, X)[2] - 真) ** 2).mean()))',`# 整条平均差多少 → ${['mix','meta'].map(k=>f3(Q.e[k][cfg.s])).join(' ')}`,1);return O}
+  imp(1,1);words();seat();gp();ready(4800,'# 天天小考练出来的图章');see();gp();add('mine',"写 = lambda s: np.array([[*f'{int(r, 16):015b}'] for r in s.split()], float)",'# 一行 15 格，写成十六进制');add('mine',`样 = 写('${hex(Q.C[5])}')`,'# 第六个样子');add('mine',`q = 写('${hex(Q.q)}')`,'# 考题');add('mine','f = 看(P, np.concatenate([字[谁, 人], [样, q]])[:, None])');add('mine','d = ((f[:6] - f[6]) ** 2).sum(1); b = np.exp(d.min() - d); b = b / b.sum()','# 越近，似然越大');add('mine','print(*b.round(3), b.argmax() + 1)',Q.empty?'# 考题还空着':`# 几成把握，第几个 → ${Q.b.map(f3).join(' ')} ${Q.p+1}`,!Q.empty);return O;
+}
+const two=()=>cfg.sc==='desk'&&X.is(2)?{line:2,on:['似然'],note1:'',note2:'每个字一座山头，中心是平均；离得近，似然就大'}:X.is(7)||cfg.sc==='pad'?{line:2,on:['先验','似然','分母'],note1:'',note2:'似然是 e 的 −距离 次方，再除以总和；练的是量距离的图章'}:cfg.sc==='knob'?{line:1,on:['K','λ'],note1:'K 是借来的说话多响，λ 是绳子拴多紧，只是拴在搬来的线上',note2:''}:cfg.sc==='wave'?{line:1,on:['y'],note1:'不解方程，从一个好开头出发，照支线1 走几步',note2:''}:{line:1,on:['Φ'],note1:cfg.sc==='wall'?'Φ 是三层图章量出来的 144 个数，和最上面一层一起练':cfg.sc==='desk'||cfg.ru==='px'?'Φ 就是 225 个格子，涂了是 1':'换一套 Φ：一张卡片，换成学来的几个数',note2:''};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,k)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${k}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,btns=(...a)=>`<div class="btns">${a.join('')}</div>`;
+const pic=(x,n=44,c='#EAF4FF')=>{let p='';for(let r=0;r<15;r++)for(let k=0;k<15;k++)if(x[r*15+k])p+=`M${k} ${r}h.92v.92h-.92z`;return `<svg viewBox="-1 -1 17 17" width="${n}" height="${n}" aria-hidden="true"><path d="${p}" fill="${c}"/></svg>`};
+const own={
+  tour:()=>btns(btn('sort','从头看一遍',1),btn('table','换五个字')),
+  quiz:()=>`<div class="cards" role="group" aria-label="五个字的样子，点一个当答案">${Q.D.filter((_,i)=>i%20===0).map((x,i)=>`<button type="button" data-ans="${i}" class="${cfg.show?i===Q.i?'yes':i===cfg.me?'no':'':''}" aria-label="第 ${i+1} 个">${pic(x)}<span>${i+1}</span></button>`).join('')}</div>`+btns(cfg.show?btn('next','下一张，我来认',1):btn('show','想不出来，揭晓',1),btn('table','换五个字')),
+  avg:()=>seg('每个字给',KK.map(k=>[k,k+' 张']),cfg.k,'k')+btns(btn('pile','一张一张叠上去',1),btn('other','换一张考'),btn('table','换五个字')),
+  train:()=>btns(btn('train','从头练一遍',1),btn('seed','换个开头'),btn('table','换五个字')),
+  ruler:()=>seg('拿什么量',Object.entries(RS),cfg.ru,'ru')+btns(btn('swap','三把尺子轮着看',1),btn('table','换五个字')),
+  tune:()=>`<table class="mt"><caption>换 100 桌字，平均对几成</caption><tr><th>每个字给</th>${KS.map(k=>`<th>${k} 张</th>`).join('')}</tr>${['raw','top','all','both'].map(w=>`<tr><th>${{raw:'从头练',top:'只练最上面',all:'全都放开',both:'放开加挪'}[w]}</th>${WAYS[w].map((v,i)=>`<td class="${w===cfg.way&&KS[i]===cfg.k?'g':''}" style="--v:${Math.max(0,(v-.45)/.55).toFixed(2)}">${pc(v,1)}</td>`).join('')}</tr>`).join('')}</table>`+seg('怎么练',[['top','只练上面'],['all','全放开'],['both','放开加挪']],cfg.way,'way')+seg('每个字给',[[1,'1 张'],[2,'2 张'],[5,'5 张']],cfg.k,'kk')+btns(btn('train','从头练一遍',1),btn('table','换五个字')),
+  exam:()=>btns(btn('exam','从头考 600 回',1),btn('long','换上考过 6,000 回的'),btn('table','换五个字')),
+  knob:()=>seg('怎么借',BY.map(k=>[k,BN[k]]),cfg.by,'by')+seg('抓到',[[3,'3 只'],[5,'5 只'],[10,'10 只']],Q.n,'nb')+btns(btn(X.is('bill')?'borrow2':'borrow','挨个借一遍',1),btn('hens','换几只')),
+  wave:()=>btns(btn('one','走一步',1),btn('steps','从头走'),btn('wave','换一条')),
+  pad:()=>seg('大板子上写',[[0,'样子'],[1,'考题']],cfg.pen,'pen')+btns(btn('wipe','擦掉，自己写',1),btn('judge','重新写一遍'),btn('table','换五个字'))
+};
+function status(){
+  const s=cfg.sc;if(s==='desk')return X.is(2)?`<b>每个字 ${cfg.k} 张叠成一团影子。</b> 亮的地方多数人都写到了，暗的有人写有人没写。离这张最近的是第 ${Q.p+1} 个，${Q.p===Q.i?'对了':`其实是第 ${Q.i+1} 个`}。`:cfg.show?`<b>数格子说是第 ${Q.p+1} 个，${Q.p===Q.i?'对了':'错了'}。</b> 白的是两张都涂了，蓝的只有样子涂了，橙的只有考题涂了；蓝的加橙的，就是差几格。`:'<b>轮到你了。</b> 点一张你觉得是同一个字的，台子上的、下面的按钮都行。';
+  if(s==='map')return X.is(7)&&Q.live?`<b>考了 ${cfg.n} 回，95 张认对 ${Q.ok} 张。</b> ${TALL?'前面两排':'左边那块板'}是刚考的那场：金框是样子，绿的答对，红的答错。`:`<b>${X.is(7)?'考过 6,000 回的':RN[cfg.ru]}，95 张认对 ${Q.ok} 张。</b> 一种颜色一个字，踩着金圈的是五张样子，脚下红的是认错了。`;
+  if(s==='wall')return `<b>${WN[cfg.way]}，${Q.r.n} 步。</b> 金框是给它看的，绿框认对，红框认错。前面的柱子，是每枚图章挪了多少${cfg.way==='top'?'；底下三层冻着没动':''}。`;
+  if(s==='knob')return `<b>${BN[cfg.by]}，平均差 ${gm(Q.e[cfg.by])}${unitOf()}。</b> 亮的是抓到的 ${Q.n} 只，浅的是没抓到的；橙线只靠自己，蓝线是搬来的，绿线是现在这条。点一只浅的帽带，就把它也抓来。`;
+  if(s==='wave')return `<b>走了 ${cfg.s} 步。</b> 白的是真曲线，金球是给的 5 个点，橙的从混着练的开头出发，绿的从专门练的开头出发。`;
+  return `<b>${Q.empty?'考题还空着。':`它说是第 ${Q.p+1} 个。`}</b> 在大板子上拖一拖就能写，现在写的是${cfg.pen?'考题':'第六个样子'}。`;
+}
+const LV=v=>10**(v/10-2),KV=v=>10**(v/10-3);
+function ui(){
+  const R=(k,n,t)=>{$('#n'+k).textContent=n;$('#r'+k).textContent=t},s=cfg.sc;let L;
+  if(s==='desk')L=X.is(2)?[['50 张里对',Q.n50+' 张'],['每个字给',cfg.k+' 张'],['离自己人',F1(Q.d[Q.i])],['离最近的别人',F1(Math.min(...Q.d.filter((_,i)=>i!==Q.i)))]]:[['你对了',SCO.n?`${SCO.me} / ${SCO.n}`:'还没答'],['数格子对了',SCO.n?`${SCO.px} / ${SCO.n}`:'—'],['离自己人',cfg.show?`差 ${Q.d[Q.i]} 格`:'？'],['离最近的别人',cfg.show?`差 ${Math.min(...Q.d.filter((_,i)=>i!==Q.i))} 格`:'？']];
+  else if(s==='map')L=[['95 张认对',Q.ok+' 张'],['一张卡片换成',Q.L[0].length+' 个数'],['1,000 场平均',Q.live?live1(cfg.n):pc(RULE[cfg.ru][0],1)],X.is(7)?['考了',Q.live?cfg.n+' 回':'6,000 回']:['二十个挑一个',pc({px:.242,num:.325,cls:.556,quiz:.761}[cfg.ru],1)]];
+  else if(s==='wall')L=[['没见过的对',`${Q.r.b} / ${Q.left}`],['样子对',`${Q.r.a} / ${5*Q.k}`],['练了',Q.r.n+' 步'],['100 桌平均',pc(WAYS[cfg.way][KS.indexOf(cfg.k)],1)]];
+  else if(s==='knob')L=[['平均差',gm(Q.e[cfg.by])+unitOf()],['只靠自己',gm(Q.e.own)+unitOf()],['整条照搬',gm(Q.e.copy)+unitOf()],['抓到',Q.n+' 只']];
+  else if(s==='wave')L=[['绿的还差',F2(Q.e.meta[cfg.s])],['橙的还差',F2(Q.e.mix[cfg.s])],['走了',cfg.s+' 步'],['给了','5 个点']];
+  else L=[['它说是',Q.empty?'—':Q.p===5?'你写的':`第 ${Q.p+1} 个`],['把握',Q.empty?'—':pc(Q.b[Q.p],1)],['样子涂了',Q.C[5].reduce((a,v)=>a+v,0)+' 格'],['考题涂了',Q.q.reduce((a,v)=>a+v,0)+' 格']];
+  L.forEach((q,i)=>R(i+1,...q));
+  const S=(id,on,v,t,lab,mx)=>{const e=$('#s'+id);e.disabled=!on;if(mx!==undefined)e.max=mx;e.value=v;$('#v'+id).textContent=on?t:'—';if(lab)$('#l'+id).textContent=lab},K=Object.keys(RN),T=s==='desk'?X.is(2)?[cfg.k-1,cfg.k+' 张','每个字给几张',9]:[cfg.qn%95,`第 ${cfg.qn%95+1} 张`,'考到第几张',94]:s==='map'?X.is(7)?[Math.min(31,cfg.n/20),Q.live?cfg.n+' 回':'6,000 回','考了几回',31]:[K.indexOf(cfg.ru),RS[cfg.ru],'拿什么量',3]:s==='wall'?[Q.r.n/5,Q.r.n+' 步','练了几步',TURN[cfg.way]/5]:s==='knob'?[Math.round((Math.log10(cfg.lam)+2)*10),sig2(cfg.lam),'绳子多紧 λ',40]:s==='wave'?[cfg.s,cfg.s+' 步','走了几步',20]:null;
+  S('T',!!T,T?T[0]:0,T?T[1]:'',T?T[2]:'—',T?T[3]:10);S('R',s==='knob',Math.round((Math.log10(cfg.kap)+3)*10),sig2(cfg.kap));$('#status').innerHTML=status();
+}
+const live1=n=>{const q=LIVE.find(q=>q[0]===n);return q?pc(q[1],1):'—'};
+function inset(k,sv,tt){
+  const G='#00F2A9',GR='#94A3B8',B1='#7DD3FC',OR='#F9A866',GO='#F5B94A',W=sv.clientWidth||280,Hh=Math.round(118*clamp(W/280,.7,1)),put=h=>{sv.setAttribute('viewBox',`0 0 ${W} ${Hh}`);sv.innerHTML=h},tx=(x,y,s,c=GR,a='middle',b='')=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" fill="${c}" text-anchor="${a}"${b}>${s}</text>`,rc=(x,y,w,h,c,o=1)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(.5,w).toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="2" fill="${c}" fill-opacity="${o}"/>`,bd=' font-weight="700"',mk=x=>({x,c:'#0E7F66',dash:'3 3'});
+  if(k==='avg'){tt.innerHTML=TALL?'给几张，数格子对几成':'每个字给几张，数格子能对几成';PG.chart(sv,{h:118,l:34,x:[1,10],y:[.2,1],xt:[[1,'1'],[5,'5'],[10,'10 张']],yt:[[.2,'20%'],[.6,'60%'],[1,'100%']],grid:1,vs:[mk(cfg.k)],lines:[{p:KK.map((v,i)=>[v,RULE.px[i]]),c:G,w:2.2,fill:.1}]})}
+  else if(k==='fit'){const L=[...Q.R.L.values()].filter(r=>r.n<=Q.r.n).sort((a,b)=>a.n-b.n),R0=X.is(4)&&RUNS.get([cfg.T,'raw',cfg.k,cfg.seed].join()),e=R0&&R0.L.get(100);tt.innerHTML=TALL?'金：样子，绿：没见过的':'<b style="color:#F5B94A">金</b>：样子对几成，<b style="color:#00F2A9">绿</b>：没见过的';PG.chart(sv,{h:118,l:34,x:[0,Q.R.end],y:[0,1.04],xt:[[0,'0'],[Q.R.end/2,String(Q.R.end/2)],[Q.R.end,Q.R.end+' 步']],yt:[[0,'0'],[.5,'50%'],[1,'100%']],grid:1,lines:[...(e?[{p:[[0,e.b/Q.left],[Q.R.end,e.b/Q.left]],c:'#94A3B8',dash:'4 3',w:1.3}]:[]),{p:L.map(r=>[r.n,r.a/(5*Q.k)]),c:GO,w:2},{p:L.map(r=>[r.n,r.b/Q.left]),c:G,w:2.2}],vs:e?[{x:Q.R.end*.42,c:'#94A3B8',w:.001,t:'从头练',dy:Hh*.62}]:[]})}
+  else if(k==='rul'){tt.innerHTML=TALL?'1,000 场，对几成':'只给一张，1,000 场各对几成';const r=[['数格子',RULE.px[0],'px'],['随手填的',.516,'-'],['数字的',RULE.num[0],'num'],['别的字的',RULE.cls[0],'cls'],['小考练的',RULE.quiz[0],'quiz']],l=TALL?54:66;put(r.map(([n,v,q],i)=>{const y=Hh*(.11+i*.2),on=q===cfg.ru,w=v*(W-l-44);return tx(l-6,y+4,n,on?'#E2E8F0':GR,'end')+rc(l,y-5,w,10,on?G:B1,on?1:.4)+tx(l+6+w,y+4,pc(v),on?'#E2E8F0':GR,'start',bd)}).join(''))}
+  else if(k==='ways'){tt.innerHTML=TALL?'蓝：只练最上面，橙：全放开':'<b style="color:#7DD3FC">蓝</b> 只练最上面　<b style="color:#F9A866">橙</b> 全放开　<b style="color:#00F2A9">绿</b> 加挪';const L=w=>WAYS[w].map((v,i)=>[i,v]);PG.chart(sv,{h:118,l:34,x:[0,3],y:[.45,1],xt:KS.map((k,i)=>[i,i===3?'10 张':String(k)]),yt:[[.5,'50%'],[.75,'75%'],[1,'100%']],grid:1,vs:[mk(KS.indexOf(cfg.k))],lines:[{p:L('all'),c:OR,w:2},{p:L('top'),c:B1,w:2},{p:L('both'),c:G,w:2}]})}
+  else if(k==='live'){tt.innerHTML=TALL?'考了几回，对几成':'考了几回，1,000 场能对几成';PG.chart(sv,{h:118,l:34,x:[0,600],y:[.45,1],xt:[[0,'0'],[300,'300'],[600,'600 回']],yt:[[.5,'50%'],[.75,'75%'],[1,'100%']],grid:1,lines:[{p:[[0,RULE.quiz[0]],[600,RULE.quiz[0]]],c:'#EAF4FF',dash:'4 3',w:1.4},{p:LIVE,c:G,w:2.2,fill:.1}],vs:[...(Q.live?[mk(cfg.n)]:[]),{x:TALL?20:30,c:'#EAF4FF',w:.001,t:'考过 6,000 回的',dy:TALL?4:5}]})}
+  else if(k==='knob'){const m=cfg.by==='mix',A=(m?KAPS:LAMS)[cfg.cs],B=BOR[cfg.cs][3],hi=cfg.cs==='fin'?520:3.6,lo=cfg.cs==='fin'?300:.9,at=m?cfg.kap:cfg.lam;tt.innerHTML=(m?TALL?'说话多响，差多少':'借来的说话多响，平均差多少（3 只）':TALL?'绳子多紧，差多少':'绳子拴多紧，平均差多少（3 只）');PG.chart(sv,{h:118,l:34,log:1,x:[A[0][0],A[A.length-1][0]],y:[lo,hi],xt:m?[[.003,'轻'],[.1,'0.1'],[1,'一样响']]:[[.03,'松'],[1,'1'],[100,'紧']],yt:cfg.cs==='fin'?[[320,'320'],[400,'400'],[497,'497']]:[[1,'1'],[2,'2'],[3,'3']],grid:1,lines:[{p:[[A[0][0],B[0]],[A[A.length-1][0],B[0]]],c:OR,dash:'4 3',w:1.3},{p:[[A[0][0],B[1]],[A[A.length-1][0],B[1]]],c:B1,dash:'4 3',w:1.3},{p:A,c:G,w:2.2}],vs:cfg.by==='mix'||cfg.by==='tie'?[mk(clamp(at,A[0][0],A[A.length-1][0]))]:[]})}
+  else{tt.innerHTML=TALL?'1,000 条，走几步差多少':'1,000 条曲线，走几步，平均差多少';PG.chart(sv,{h:118,l:30,x:[0,20],y:[0,1.05],xt:[[0,'0'],[10,'10'],[20,'20 步']],yt:[[0,'0'],[.5,'.5'],[1,'1']],grid:1,vs:[mk(cfg.s)],lines:[{p:WALK.mix,c:OR,w:2},{p:WALK.meta,c:G,w:2.2}]})}
+}
+/* ---------- 3D ---------- */
+const E={},MINT=0x00F2A9,ICE=0xEAF4FF,DARK=0x1A2640,BLANK=0x16213C,BLUE=0x38BDF8,ORG=0xF97316,RED=0xF43F5E,GOLD=0xF5B94A,CC=[0x3FB6F2,0xF58A3C,0xA78BFA,0xF5D04A,0xF9A8D4,0x34D399],c0=new THREE.Color(),c1=new THREE.Color(),M4=new THREE.Matrix4(),QT=new THREE.Quaternion(),lam=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}),flat=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o}),lit=(k=.14)=>lam(0xffffff,{emissive:0xffffff,emissiveIntensity:k}),sm=k=>k<=0?0:k>=1?1:k*k*(3-2*k),mix=(a,b,k)=>a+(b-a)*k,UB=new THREE.BoxGeometry(1,1,1),UY=UB.clone().translate(0,.5,0),DISC=new THREE.CylinderGeometry(.5,.5,1,26),RX=a=>QT.setFromAxisAngle(V3(1,0,0),a),HIDE=V3(0,-60,0),I5=[0,1,2,3,4],css=c=>'#'+c.toString(16).padStart(6,'0');
+const isl=(S,g,x,z,w,d,y=-.02)=>MV.island(S,{group:g,x,y,z,w,d,top:'body',delay:-1}),solo=(S,g,size,n=1,seed=3)=>PG.flock(S,{group:g,data:[...Array(n)].map((_,i)=>({i,sp:0,isl:0,sex:1,v:[46,18,200,4300]})),size,seed}),tag=(S,g,cls='',o={})=>S.label('',[0,-60,0],{group:g,cls,...o});
+const inst=(S,g,geo,m,n,col=DARK)=>{const q=new THREE.InstancedMesh(geo,m,n);q.frustumCulled=false;for(let i=0;i<n;i++)q.setColorAt(i,c0.set(col));S.add(g,q);q.put=(i,x,y,z,w,h,d,c)=>{q.setMatrixAt(i,M4.makeScale(Math.max(w,1e-4),Math.max(h,1e-4),Math.max(d,1e-4)).setPosition(x,y,z));if(c!==undefined)q.setColorAt(i,c.isColor?c:c0.set(c));return q};q.end=k=>{if(k!==undefined)q.count=k;q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true};return q};
+// 往后仰着的板子：底边在 (x, z)，边长 s，仰 a；lean 给中心
+const lean=(x,z,s,a,y=.05,h=s)=>V3(x,y+h/2*Math.cos(a),z-h/2*Math.sin(a)),onB=(o,x,y,d=0)=>V3(o.c.x+x,o.c.y+y*Math.cos(o.a)+d*Math.sin(o.a),o.c.z-y*Math.sin(o.a)+d*Math.cos(o.a));
+// 一格格的大卡片：n 张，每张 15 × 15 块，涂了的亮一点、厚一点；换内容时慢慢变过去
+const boards=(S,g,n)=>{const N=n*225,q=inst(S,g,UB,lit(.1),N,BLANK),bk=inst(S,g,UB,lam(0xffffff),n,0x0E1730),B={q,bk,o:[],h:new Float32Array(N),H:new Float32Array(N),k:new Float32Array(N*3),K:new Float32Array(N*3),live:0};
+  const lay=b=>{const o=B.o[b];if(!o)return;const u=o.s/15;RX(-o.a);const at=onB(o,0,0,-.035);bk.setMatrixAt(b,M4.compose(at,QT,V3(o.s+.09,o.s+.09,.06)));for(let j=0;j<225;j++){const i=b*225+j,d=.02+B.h[i]*u*.75;q.setMatrixAt(i,M4.compose(onB(o,(j%15-7)*u,(7-Math.floor(j/15))*u,d/2),QT,V3(u*.9,u*.9,d)));q.setColorAt(i,c0.setRGB(B.k[i*3],B.k[i*3+1],B.k[i*3+2]))}};
+  B.put=(b,c,s,a,f)=>{B.o[b]={c,s,a};for(let j=0;j<225;j++){const [col,h]=f(j),i=b*225+j;if(col.isColor)c0.copy(col);else c0.set(col);B.K[i*3]=c0.r;B.K[i*3+1]=c0.g;B.K[i*3+2]=c0.b;B.H[i]=h}};
+  B.end=now=>{if(now||NV.RM){B.h.set(B.H);B.k.set(B.K);B.live=0}else B.live=1;for(let b=0;b<n;b++)lay(b);q.end();bk.end()};
+  B.move=(b,c)=>{if(B.o[b]){B.o[b].c=c;lay(b);q.end();bk.end()}};
+  B.tick=dt=>{if(!B.live)return;const e=Math.min(1,dt*9);let m=0;for(let i=0;i<N;i++){const v=B.H[i]-B.h[i];m=Math.max(m,Math.abs(v));B.h[i]+=v*e}for(let i=0;i<N*3;i++){const v=B.K[i]-B.k[i];m=Math.max(m,Math.abs(v));B.k[i]+=v*e}if(m<.006){B.h.set(B.H);B.k.set(B.K);B.live=0}for(let b=0;b<n;b++)lay(b);q.end()};
+  B.at=e=>{const h=S.pick(e,[bk,q]);return !h?-1:h.object===bk?h.instanceId:Math.floor(h.instanceId/225)};return B};
+// 一大片小卡片：画在一张画布上，一格一张
+const sheet=(S,g,cols,rows,w,lm=0)=>{const u=72,cv=document.createElement('canvas');cv.width=cols*u+lm;cv.height=rows*u;const x=cv.getContext('2d'),t=new THREE.CanvasTexture(cv);t.anisotropy=8;const h=w*cv.height/cv.width,m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),flat(0xffffff,{map:t}));S.add(g,m);x.fillStyle='#0A1122';x.fillRect(0,0,cv.width,cv.height);
+  return {m,w,h,cols,place(px,z,a,y=.05){m.position.copy(lean(px,z,0,a,y,h));m.rotation.x=-a},
+    bar(r0,n,c){x.fillStyle=c;x.fillRect(2,r0*u+6,lm-6,n*u-12)},
+    card(i,v,o={}){const X0=lm+(i%cols)*u,Y0=Math.floor(i/cols)*u;x.fillStyle='#0A1122';x.fillRect(X0,Y0,u,u);x.fillStyle=o.c||'#223052';x.fillRect(X0+2,Y0+2,u-4,u-4);x.fillStyle=o.bg||'#0E1730';x.fillRect(X0+6,Y0+6,60,60);if(o.under){x.fillStyle='#2F4A7D';for(let j=0;j<225;j++)if(o.under[j])x.fillRect(X0+6+j%15*4,Y0+6+Math.floor(j/15)*4,3.6,3.6)}if(!v)return;x.fillStyle=o.ink||'#EAF4FF';for(let j=0;j<225;j++)if(v[j])x.fillRect(X0+6+j%15*4,Y0+6+Math.floor(j/15)*4,3.6,3.6)},
+    end(){t.needsUpdate=true},at(e){const q=S.pick(e,[m]);if(!q||!q.uv)return -1;const a=q.uv.x*cv.width-lm,b=(1-q.uv.y)*cv.height;return a<0?-1:Math.floor(b/u)*cols+Math.floor(a/u)}}};
+const frameOf=(B,n,o,col,sz=.05,out=.09)=>{const r=o.s/2+out,P=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>onB(o,x,y,.03));P.forEach((p,i)=>B.set(n+i,p,P[(i+1)%4],col,sz));return n+4};
+/* 各个场景摆在哪 */
+const DK=TALL?{s:1.62,x:[-1.96,0,1.96,-.98,.98],z:[-3.6,-3.6,-3.6,-.55,-.55],a:.6,qx:0,qz:2.75,qs:1.75,qa:.7,iw:1.85,id:1.25,m:.42}:{s:1.72,x:[-4.6,-2.3,0,2.3,4.6],z:[-1.15,-1.15,-1.15,-1.15,-1.15],a:.3,qx:0,qz:3.05,qs:1.85,qa:.62,iw:2.1,id:1,m:.62};
+const WL=TALL?{cols:10,rows:10,w:5.5,z:1.05,a:.5,fw:4.4,fx:0,fz:2.75,fa:.85,nx:[-2.1,-.82,.46,2],nz:4.15,cs:.25,pw:1.12,tw:1.5,ts:.27}:{cols:20,rows:5,w:11.2,z:.1,a:.32,fw:3.5,fx:-3.75,fz:1.95,fa:.75,nx:[-.95,.6,2.15,4.35],nz:1.75,cs:.27,pw:1.25,tw:2.35,ts:.42},rowOf=c=>TALL?c*2:c;
+const MP=TALL?{w:5.7,d:5.8,s:.36,b:.98,bx:1.13}:{w:8.6,d:6.3,s:.42,b:1.08,bx:1.66,sw:2.7,sx:-6.15,sz:1.2,sa:.3},KT=TALL?{w:4.7,d:5.3}:{w:8.8,d:5.3},WT=TALL?{w:4.8,d:5}:{w:9,d:5.2};
+const PD=TALL?{x:[-1.8,0,1.8,-1.8,0,1.8],z:[-3.6,-3.6,-3.6,-1.45,-1.45,-1.45],s:1.25,a:.6,bx:0,bz:4.2,bs:4.1,ba:1.12}:{x:[.95,2.85,4.75,.95,2.85,4.75],z:[-1.6,-1.6,-1.6,1.2,1.2,1.2],s:1.42,a:.3,bx:-2.75,bz:1.6,bs:4.1,ba:.6};
+const AXF={fin:[{name:'鳍长',unit:'毫米',lo:170,hi:214,step:10},{name:'体重',unit:'克',lo:2600,hi:5000,step:500,div:1000,big:'公斤'}],bill:[{name:'嘴长',unit:'毫米',lo:32,hi:60,step:5},{name:'嘴厚',unit:'毫米',lo:12.5,hi:22,step:2}]};
+const BOX={desk:()=>[PG.b3(DK.x[0]-DK.s/2-.12,(TALL?DK.x[2]:DK.x[4])+DK.s/2+.12,-.1,DK.s+(TALL?X.is(2)?.75:.2:.35),DK.z[0]-(TALL?.9:.6),DK.z[0]),PG.b3(DK.qx-DK.qs/2-(TALL?1:1.1),DK.qx+DK.qs/2+(TALL?1:1.1),-.1,TALL?1.1:1.4,DK.qz-.8,DK.qz+.35)],
+  wall:()=>[PG.b3(-WL.w/2-.05,WL.w/2+(TALL?.05:.75),0,E.wl.h*Math.cos(WL.a)+.1,WL.z-E.wl.h*Math.sin(WL.a),WL.z),PG.b3(-WL.w/2,WL.w/2,-.15,TALL?.6:1,WL.nz-.7,WL.nz+(TALL?1:1.15))],
+  map:()=>[...(X.is(7)&&!TALL?[PG.b3(MP.sx-MP.sw/2-.15,MP.sx,0,E.st.h,MP.sz-1,MP.sz),PG.b3(MP.sx-MP.sw/2-.15,MP.sx,-.1,.2,MP.sz-.5,MP.sz+.6)]:[]),PG.b3(-MP.w/2-.1,MP.w/2+.1,-.1,.5,-MP.d/2,MP.d/2+(X.is(7)&&TALL?1.95:.1)),PG.b3(-MP.w/2,MP.w/2,0,MP.b+.05,-MP.d/2-.7,-MP.d/2-.2)],
+  knob:()=>[E.kt.box],wave:()=>[E.wt.box],pad:()=>[PG.b3(PD.x[0]-PD.s/2-.1,PD.x[2]+PD.s/2+.15,-.1,PD.s+.3,PD.z[0]-.5,PD.z[0]),PG.b3(PD.x[0]-PD.s/2-.1,PD.x[5]+PD.s/2+.15,-.1,.3,PD.z[5]-.2,PD.z[5]+.3),PG.b3(PD.bx-PD.bs/2-.1,PD.bx+PD.bs/2+.1,0,.4,PD.bz-.2,PD.bz+(TALL?.2:.25)),PG.b3(PD.bx-PD.bs/2-.1,PD.bx+PD.bs/2+.1,PD.bs*Math.cos(PD.ba)-.2,PD.bs*Math.cos(PD.ba)+.1,PD.bz-PD.bs*Math.sin(PD.ba)-.1,PD.bz-PD.bs*Math.sin(PD.ba))]};
+const DIR={desk:PG.dir(.02,TALL?1.15:.82,1),wall:PG.dir(TALL?.02:.05,TALL?.55:.5,1),map:PG.dir(.03,TALL?1.25:1.05,1),knob:PG.dir(.05,1.05,1),wave:PG.dir(.05,1.15,1),pad:PG.dir(.02,TALL?1.2:.7,1)};
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-4:-3.4,maxParticles:500,particleSize:.05});X.S=S;MV.view(S,'raised',{fov:30});
+  deskS(S);wallS(S);mapS(S);knobS(S);waveS(S);padS(S);S.box('all',{x:0,y:1.4,w:14,h:9});MV.stars(S);S.hover(hover);hands(S);S.onFrame(frame);return S;
+}
+/* 五个台子，五张样子，当中一张考题 */
+function deskS(S){
+  I5.forEach(i=>isl(S,'desk',DK.x[i],DK.z[i]-.22,DK.iw,DK.id));isl(S,'desk',DK.qx,DK.qz-.3,DK.qs+(TALL?1.7:2),1.35);E.dc=boards(S,'desk',6);E.db=inst(S,'desk',UY,lit(.12),10);E.df=PG.bars(S,{group:'desk',n:16,size:.05});E.dl=I5.map(()=>tag(S,'desk'));E.dq=tag(S,'desk');E.dp=solo(S,'desk',TALL?.46:.52,2);E.dp.color(0,0x2FD39A);E.dp.color(1,ORG);E.dn=[0,1].map(()=>tag(S,'desk','sm'));E.qa=0;E.dw=[-2,-2];
+  E.dm=I5.map(i=>{const q=sheet(S,'mini',5,2,DK.s);q.place(DK.x[i],DK.z[i]+DK.m+.45,1.05,.03);return q});
+}
+const qLean=()=>lean(DK.qx,DK.qz+E.qa*2.6,DK.qs,DK.qa,.05+E.qa*.5),standAt=(i,w)=>i<0?V3(DK.qx+(w?1:-1)*(DK.qs/2+.42),0,DK.qz-.05):V3(DK.x[i]+(w?1:-1)*(DK.s/2-(X.is(2)?-.12:.14)),0,DK.z[i]+(X.is(2)?DK.m+.3:.6));
+function drawDesk(){
+  const av=X.is(2),{D,M,q,d,p}=Q,show=!!Q.show,mx=av?60:70;let n=0;I5.forEach(i=>{const c=lean(DK.x[i],DK.z[i],DK.s,DK.a),x=D[i*20];E.dc.put(i,c,DK.s,DK.a,j=>{if(av){const v=M[i][j];return [c1.set(BLANK).lerp(c0.set(0x9ADBFF),Math.min(1,v*1.08)),v]}const a=x[j],b=q[j];return !show?a?[BLUE,1]:[BLANK,0]:a&&b?[ICE,1]:a?[BLUE,.6]:b?[ORG,.6]:[BLANK,0]});
+    const w=show?Math.min(1,d[i]/mx)*DK.s:0,x0=DK.x[i]-DK.s/2,z=DK.z[i]+.2,col=i===p?p===Q.i?MINT:RED:0x5B79B4;E.db.put(i,DK.x[i],0,z,DK.s,.03,.17,0x26324E);E.db.put(5+i,x0+w/2,.03,z,w,.12,.17,col);
+    const o=E.dc.o[i],l=E.dl[i],best=i===p;l.el.innerHTML=show?av?`差 <b>${F1(d[i])}</b>`:`差 <b>${d[i]}</b> 格`:`第 <b>${i+1}</b> 个`;l.el.className='lb'+(show&&best&&p===Q.i?' ac':'');l.el.style.color=show&&best&&p!==Q.i?'#FB7185':'';l.p.copy(onB(o,0,DK.s/2+.2));if(show&&(i===Q.i||i===p))n=frameOf(E.df,n,o,i===Q.i?MINT:RED);else if(!show&&i===cfg.me)n=frameOf(E.df,n,o,GOLD)});
+  E.dc.put(5,qLean(),DK.qs,DK.qa,j=>q[j]?[ORG,1]:[BLANK,0]);E.dc.end(E.snap);E.db.end();E.df.end(n);E.dq.el.innerHTML=av?'<b>考的这张</b>':cfg.show?'<b>考的这张</b>':'<b>它是哪一个？</b>';E.dq.p.copy(onB({c:lean(DK.qx,DK.qz,DK.qs,DK.qa),a:DK.qa},0,-DK.qs/2-.02,.35));
+  const G=[av?-2:cfg.me,show?p:-1];G.forEach((g,w)=>{if(g===-2){E.dp.put(0,HIDE);return}const to=standAt(g,w),s=E.dp.s[w];if(E.snap||NV.RM||E.dw[w]===-2)E.dp.put(w,to);else if(E.dw[w]!==g)E.dp.walk(w,[to],{dur:.9})});E.dw=G;E.dn[0].el.innerHTML=av?'':'你';E.dn[1].el.innerHTML=av?'比平均':'数格子';
+  if(av)E.dm.forEach((h,i)=>{for(let j=0;j<10;j++){const on=j<cfg.k;h.card(j,on?D[i*20+j]:null,{c:on?'#F5B94A':'#1C2743',ink:'#8FD6FF'})}h.end()});
+}
+/* 一面墙：一百张卡片，前面是网络 */
+function wallS(S){
+  E.wl=sheet(S,'wall',WL.cols,WL.rows,WL.w,14);E.wl.place(0,WL.z,WL.a,.02);isl(S,'wall',0,WL.z-.1,WL.w+.2,.5);I5.forEach(i=>E.wl.bar(rowOf(i),TALL?2:1,css(CC[i])));E.wr=I5.map(()=>tag(S,'wall','num',{when:()=>!TALL}));
+  E.wf=sheet(S,'net',5,1,WL.fw);E.wf.place(WL.fx,WL.fz,WL.fa,.03);WL.nx.forEach((x,l)=>isl(S,'net',x,WL.nz,l<3?WL.pw:WL.tw,1.15));E.wb=inst(S,'net',UY,lit(.12),53);E.wn=WL.nx.map(x=>{const l=tag(S,'net',TALL?'sm':'');l.p.set(x,.02,WL.nz+.86);return l});E.wy=tag(S,'net','sm');E.wy.p.set(WL.fx,.02,WL.fz+(TALL?.24:.36));E.wa=PG.bars(S,{group:'net',n:4,size:.04,color:0x33507F});E.wp=solo(S,'net',TALL?.27:.36,5);I5.forEach(i=>E.wp.color(i,CC[i]));
+}
+const LN3=['第一层','第二层','第三层','最上面'],LC=['160','2,320','2,320','725'];
+function drawWall(){
+  const {D,R,r,k}=Q;for(let i=0;i<100;i++){const c=Math.floor(i/20),j=i%20,s=j<k,ok=r.p[i]===c;E.wl.card(i,D[i],{c:s?'#F5B94A':r.n?ok?'#00B383':'#E23A57':'#33446B',ink:s||r.n&&ok?'#EAF4FF':'#9FB2D4'})}E.wl.end();
+  E.wr.forEach((l,i)=>{const y=E.wl.h*(.5-(i+.5)/5),o={c:lean(0,WL.z,0,WL.a,.02,E.wl.h),a:WL.a};l.el.innerHTML=r.n?`<b>${r.row[i]}</b>/${20-k}`:'';l.p.copy(onB(o,WL.w/2+.38,y))});
+  for(let i=0;i<5;i++){const x=D[i*20],m=r.at&&r.at[i*k];E.wf.card(i,m?slide(x,...m):x,{c:css(CC[i]),under:m&&(m[0]||m[1])?x:null})}E.wf.end();E.wy.el.innerHTML=TALL?r.at?'这一步看的（暗的是没挪以前）':'':r.at?'这一步看的五张，暗的是没挪以前':'这一步看的五张';
+  const cold=cfg.way==='top';r.mv.forEach((v,i)=>{const l=i<48?Math.floor(i/16):3,j=i-l*16,x=l<3?WL.nx[l]+(j%4-1.5)*WL.cs:WL.nx[3]+(j-2)*WL.ts,z=WL.nz+(l<3?(Math.floor(j/4)-1.5)*WL.cs:.2),h=Math.max(.02,Math.min(1.1,v*(l<3?7:3)));E.wb.put(i,x,0,z,l<3?WL.cs*.8:WL.ts*.8,h,l<3?WL.cs*.8:.34,l<3&&cold?0x33446B:c0.set(0x1B6F68).lerp(c1.set(MINT),Math.min(1,h*1.2)));if(l===3){const p=V3(x,h,z-.02);E.wp.put(j,p)}});E.wb.end();
+  E.wn.forEach((l,i)=>{const f=i<3&&cold;l.el.innerHTML=TALL?`<b>${['一','二','三','最上面'][i]}</b>${f?'冻住':''}`:`<b>${LN3[i]}</b><br>${f?'冻住不动':LC[i]+' 个数'}`});const y=.03,z=WL.nz,L=[[WL.fx+(TALL?0:WL.fw/2+.03),WL.nx[0]-WL.pw/2],[WL.nx[0]+WL.pw/2,WL.nx[1]-WL.pw/2],[WL.nx[1]+WL.pw/2,WL.nx[2]-WL.pw/2],[WL.nx[2]+WL.pw/2,WL.nx[3]-WL.tw/2]];L.forEach(([a,b],i)=>TALL&&!i?E.wa.set(0,HIDE,HIDE):E.wa.set(i,V3(a,y,z),V3(b,y,z)));E.wa.end(4);
+}
+/* 一百只企鹅站在图上 */
+function mapS(S){
+  MV.island(S,{group:'map',x:0,y:-.05,z:0,w:MP.w,d:MP.d,top:'body',delay:-1});isl(S,'map',0,-MP.d/2-.42,MP.bx*5+.1,.62);E.mt=inst(S,'map',DISC,lam(0xffffff,{emissive:0xffffff,emissiveIntensity:.25}),100,RED);E.mc=boards(S,'map',5);E.mf=PG.bars(S,{group:'map',n:20,size:.04});E.mp=solo(S,'map',MP.s,100,8);for(let i=0;i<100;i++){E.mp.color(i,CC[Math.floor(i/20)]);E.mp.s[i].rest=((i*37)%19/19-.5)*.7}E.mg=[];
+  E.st=sheet(S,'strip',TALL?10:4,TALL?2:5,TALL?MP.w:MP.sw);if(TALL)E.st.place(0,MP.d/2+1.55,1.05,.02);else{E.st.place(MP.sx,MP.sz,MP.sa,.05);isl(S,'strip',MP.sx,MP.sz-.45,MP.sw+.3,1.3)}E.sl=tag(S,'strip',TALL?'sm':'');E.sl.p.set(TALL?0:MP.sx,TALL?.05:.02,TALL?MP.d/2+1.95:MP.sz+.62);
+}
+const mapAt=()=>{const P=Q.P,r=[0,1].map(j=>{const v=P.map(p=>p[j]),a=Math.min(...v),b=Math.max(...v);return [(a+b)/2,(b-a)/2]}),k=Math.min((MP.w/2-.4)/r[0][1],(MP.d/2-.42)/r[1][1]);return P.map(([x,y])=>V3((x-r[0][0])*k,0,.08-(y-r[1][0])*k))};      // 图朝哪边、画多大都行，只看谁离谁近
+function drawMap(){
+  const G=mapAt(),{D,p}=Q,F=E.mp;I5.forEach(i=>{E.mc.put(i,lean((i-2)*MP.bx,-MP.d/2-.2,MP.b,.25),MP.b,.25,j=>D[i*20][j]?[ICE,1]:[BLANK,0]);frameOf(E.mf,i*4,E.mc.o[i],CC[i],.05,.06)});E.mc.end(E.snap);E.mf.end(20);
+  G.forEach((g,i)=>{const s=i%20===0;F.look(i,{k:s?1.45:1},E.snap);if(E.snap||NV.RM||!E.mg.length)F.put(i,g);else if(E.mg[i].distanceTo(g)>.02)F.walk(i,[g],{dur:E.md||1.3,delay:(E.md||1.3)>.9?(i*53%17)/40:0})});E.mg=G;E.mz=1;
+  if(X.is(7)){const z=Q.live?Q.G:keep('LQ',longQuiz),on=!!z.x;for(let i=0;i<20;i++){const s=i%4===0;E.st.card(TALL?i:i,on?z.x[i]:null,{c:!on?'#1C2743':s?'#F5B94A':z.hit[i]?'#00B383':'#E23A57'})}E.st.end();E.sl.el.innerHTML=on?TALL?`${Q.live?`第 ${cfg.n} 回小考`:'随手考它一场'}：金框是样子，对了 <b>${z.hit.filter(v=>v).length}</b> / 15`:`<b>${Q.live?`第 ${cfg.n} 回小考`:'随手考它一场'}</b><br>15 张对了 <b>${z.hit.filter(v=>v).length}</b> 张`:'第一场小考还没开始'}
+}
+const longQuiz=()=>{const r=NV.rng(5),x=PG.pick(r,400,5).flatMap(i=>PG.pick(r,20,4).map(w=>turn(card(100+i%100,w),Math.floor(i/100))));return {x,hit:exam(x.map(v=>look(NET.quiz,v)),5,3).hit}};
+/* 帽带的线：三个旋钮 */
+function knobS(S){
+  E.kt=PG.table(S,{group:'knob',x:0,y:0,z:0,...KT,ax:AXF.fin[0],az:AXF.fin[1]});E.kd=inst(S,'knob',DISC,lam(0xffffff,{emissive:0xffffff,emissiveIntensity:.25}),14,GOLD);E.kb=PG.flock(S,{group:'knob',data:BIRD,size:TALL?.3:.36,seed:4});E.kl=[PG.ribbon(S,{group:'knob',size:.05,color:ORG,y:.05,ext:0}),PG.ribbon(S,{group:'knob',size:.05,color:BLUE,y:.05,ext:0}),PG.ribbon(S,{group:'knob',size:TALL?.09:.1,color:MINT,y:.09,ext:0})];E.kn=[0,1,2].map(()=>tag(S,'knob',TALL?'sm':''));E.kc='';
+}
+function drawKnob(){
+  const cs=cfg.cs,[a,b,c,s,u,src]=CASE[cs],T=E.kt,A=AXF[cs],now=E.snap||E.kc!==cs;if(E.kc!==cs){T.set(...A);E.kc=cs}const on=new Set(Q.I.map(i=>GR[cs][0].i[i])),lend=cfg.by!=='own';let n=0;
+  BIRD.forEach((p,i)=>{const g=T.at(p.v[a],p.v[b]),mine=p.sp===1,got=on.has(p.i),use=src.includes(p.sp);E.kb.put(i,g);E.kb.look(i,{k:got?1.55:mine?.72:use?lend?.8:.55:0,dim:got?0:mine?.5:lend?cfg.by==='mix'?.1:.45:.86},now);if(got)E.kd.put(n++,g.x,.012,g.z,.42,.02,.42,GOLD)});for(let i=n;i<14;i++)E.kd.put(i,0,-60,0,0,0,0);E.kd.end();
+  const f=w=>v=>(w[0]+w[1]*(v-c)/s)*u;[Q.W.own,Q.W.copy,Q.w].forEach((w,i)=>E.kl[i].set(T,f(w),now));const end=(w,x)=>{const lo=A[1].lo,hi=A[1].hi,h=f(w);let v=x;for(let k=0;k<60&&(h(v)>hi||h(v)<lo);k++)v+=(x>(A[0].lo+A[0].hi)/2?-1:1)*(A[0].hi-A[0].lo)/60;const p=T.at(v,clamp(h(v),lo,hi));p.y=.28;return p};
+  E.kn[0].el.innerHTML='<span style="color:#F9A866">只靠自己</span>';E.kn[0].p.copy(end(Q.W.own,A[0].hi-(A[0].hi-A[0].lo)*(TALL?.12:.07)));E.kn[1].el.innerHTML='<span style="color:#7DD3FC">搬来的</span>';E.kn[1].p.copy(end(Q.W.copy,A[0].lo+(A[0].hi-A[0].lo)*(TALL?.14:.08)));E.kn[2].el.innerHTML=cfg.by==='mix'||cfg.by==='tie'?`<b style="color:#00F2A9">${BN[cfg.by]}</b>`:'';E.kn[2].p.copy(end(Q.w,A[0].hi-(A[0].hi-A[0].lo)*(TALL?.5:.3)));
+}
+/* 起伏的曲线：两个开头 */
+function waveS(S){
+  E.wt=PG.table(S,{group:'wave',x:0,y:0,z:0,...WT,ax:{name:'横着',unit:'',lo:-4,hi:4,step:2},az:{name:'高低',unit:'',lo:-3.4,hi:3.4,step:1}});E.wh=PG.curves(S,{group:'wave',n:16,m:40,opacity:.3});const r=NV.rng(3);for(let i=0;i<16;i++){const A=.5+2.5*r(),f=Math.PI*r();E.wh.set(i,[...Array(40)].map((_,k)=>{const x=-4+8*k/39;return E.wt.at(x,A*Math.sin(x+f),.02)}),0x7DA8E8,.8)}E.wh.end();
+  E.wv=[PG.ribbon(S,{group:'wave',size:.06,color:ICE,y:.05,ext:0}),PG.ribbon(S,{group:'wave',size:.08,color:ORG,y:.08,ext:0}),PG.ribbon(S,{group:'wave',size:.09,color:MINT,y:.11,ext:0})];E.wd=PG.balls(S,{group:'wave',n:5,r:TALL?.13:.15,color:GOLD});E.wq=solo(S,'wave',TALL?.4:.46,2);E.wq.color(0,ORG);E.wq.color(1,0x2FD39A);E.wo=[0,1].map(()=>tag(S,'wave',TALL?'sm':''));
+}
+function drawWave(){
+  const {W,L}=Q,T=E.wt,s=cfg.s,f=[x=>W.A*Math.sin(x+W.f),x=>bend(L.mix[s],x).z,x=>bend(L.meta[s],x).z];f.forEach((g,i)=>E.wv[i].set(T,g,E.snap));W.x.forEach((x,i)=>{const p=T.at(x,clamp(W.y[i],-3.4,3.4));p.y=.16;E.wd.set(i,p,GOLD)});E.wd.end(5);
+  const z=[f[1](4),f[2](4)].map(v=>T.Z(clamp(v,-3.2,3.2)));if(Math.abs(z[0]-z[1])<.5){const m=(z[0]+z[1])/2,d=z[0]<z[1]?-.25:.25;z[0]=m+d;z[1]=m-d}[0,1].forEach(i=>{const p=V3(T.x+T.w/2+(TALL?.02:.42),0,z[i]);if(E.snap||NV.RM)E.wq.put(i,p);else if(E.wq.s[i].p.distanceTo(p)>.05)E.wq.walk(i,[p],{dur:.5});E.wo[i].el.innerHTML=TALL?'':i?'<b style="color:#00F2A9">专门练的</b>':'<span style="color:#F9A866">混着练的</span>';E.wo[i].p.set(p.x+.1,.95,p.z)});
+}
+/* 自己写字：一块大板子，六张样子 */
+function padS(S){
+  I5.concat(5).forEach(i=>isl(S,'pad',PD.x[i],PD.z[i]-.2,PD.s+.25,.85));isl(S,'pad',PD.bx,PD.bz-PD.bs*Math.sin(PD.ba)/2,PD.bs+.3,PD.bs*Math.sin(PD.ba)+.4);E.pc=boards(S,'pad',7);E.pb=inst(S,'pad',UY,lit(.12),12);E.pf=PG.bars(S,{group:'pad',n:12,size:.05});E.pl=[0,1,2,3,4,5].map(()=>tag(S,'pad',TALL?'num':''));E.pt=tag(S,'pad');E.pw=solo(S,'pad',TALL?.42:.5,1);E.pw.color(0,0x2FD39A);E.pg=-2;
+}
+const bigO=()=>({c:lean(PD.bx,PD.bz,PD.bs,PD.ba),s:PD.bs,a:PD.ba});
+function drawPad(){
+  const {C,q,b,p}=Q,pen=cfg.pen,big=pen?q:C[5];let n=0;C.forEach((x,i)=>{E.pc.put(i,lean(PD.x[i],PD.z[i],PD.s,PD.a),PD.s,PD.a,j=>x[j]?[i===5?0x9ADBFF:ICE,1]:[BLANK,0]);const w=b[i]*PD.s,z=PD.z[i]+.18;E.pb.put(i,PD.x[i],0,z,PD.s,.03,.12,0x26324E);E.pb.put(6+i,PD.x[i]-PD.s/2+w/2,.03,z,w,.09,.12,i===p?MINT:0x5B79B4);const l=E.pl[i];l.el.innerHTML=(i===5?'<b>你写的</b> ':'')+(Q.empty?i===5?'':`第 ${i+1} 个`:`<b>${pc(b[i],b[i]>.0995&&b[i]<.9995?0:1)}</b>`);l.el.className='lb'+(TALL?' num':'')+(i===p?' ac':'');l.p.copy(onB(E.pc.o[i],0,PD.s/2+.18));if(i===p)n=frameOf(E.pf,n,E.pc.o[i],MINT)});
+  const o=bigO();E.pc.put(6,o.c,o.s,o.a,j=>big[j]?[pen?ORG:BLUE,1]:[BLANK,0]);n=frameOf(E.pf,n,o,pen?0xA8521F:0x2B6FA8,.045);E.pc.end(E.snap);E.pb.end();E.pf.end(n);E.pt.el.innerHTML=pen?'<b>考题</b>：在这儿写':'<b>第六个样子</b>：在这儿写';E.pt.p.copy(onB(o,0,-PD.bs/2-.2,.45));
+  const to=p<0?V3(PD.bx+(TALL?0:PD.bs/2+.35),0,TALL?.35:PD.bz+.1):V3(PD.x[p]+PD.s/2-.05,0,PD.z[p]+(TALL?.42:.5));if(TALL&&p<0)to.set(0,0,-.75);if(E.snap||NV.RM||E.pg===-2)E.pw.put(0,to);else if(E.pg!==p)E.pw.walk(0,[to],{dur:.7});E.pg=p;
+}
+function draw(){if(!X.S)return;({desk:drawDesk,wall:drawWall,map:drawMap,knob:drawKnob,wave:drawWave,pad:drawPad})[cfg.sc]()}
+
+/* ---------- 动画 ---------- */
+const run2=(f,dur)=>{let k=-1;return t=>{const u=clamp(t/dur,0,1),q=f(u);if(q!==k){k=q;recalc();X.refresh()}return u>=1}},turnBy=(L,gap,set)=>{let k=-1;return t=>{const i=Math.min(L.length-1,Math.floor(t/gap));if(i!==k){k=i;set(L[i]);recalc();X.refresh(true)}return t>=gap*L.length-.4}};
+const trainTo=dur=>{const R=Q.R;return t=>{const goal=Math.min(R.end,Math.ceil(R.end*Math.min(1,t/dur)**1.5)),s=performance.now();while(R.most()<goal&&performance.now()-s<12)R.step();const n=Math.floor(Math.min(goal,R.most())/5)*5;if(n!==cfg.n){cfg.n=n;recalc();X.refresh()}return n>=R.end}};
+const RUN={
+  sort:()=>{let k=0;return t=>{if(!k&&t>1){k=1;E.md=2.4;cfg.ru='quiz';recalc();X.refresh(true)}return t>4.2}},
+  swap:()=>turnBy(['px','num','cls'],2.9,k=>{E.md=1.7;cfg.ru=k}),
+  ask:()=>{let k=0;return t=>{E.qa=1-sm(t/1.1);if(t<1.4||E.qa>0)E.dc.move(5,qLean());if(!k&&t>4){k=1;cfg.show=1;recalc();X.refresh(true)}return t>5.6}},
+  bring:()=>t=>{E.qa=1-sm(t/.8);E.dc.move(5,qLean());return t>.85},
+  pile:()=>run2(u=>cfg.k=1+Math.min(9,Math.floor(u*10)),8.5),
+  train:()=>trainTo(6),
+  duel:()=>{let f=trainTo(3.2),at=0;return t=>{if(cfg.way==='top'){if(!at&&f(t))at=t;if(at&&t>at+1.3){cfg.way='all';cfg.n=0;recalc();X.refresh(true);f=trainTo(4.2);at=t}return false}return f(t-at)}},
+  exam:()=>{let at=0;E.md=.4;quizAt(0);return t=>{if(at)return t>at+2.6||(cfg.n!==LONG&&t>at+1&&(E.md=1.6,cfg.n=LONG,recalc(),X.refresh(true),false));const goal=Math.min(600,Math.ceil(600*Math.min(1,t/9)**1.4)),s=performance.now();while(DRI.S.t<goal&&performance.now()-s<12)quizStep();const n=Math.floor(Math.min(goal,DRI.S.t)/20)*20;if(n!==cfg.n){cfg.n=n;recalc();X.refresh()}if(n>=600)at=t;return false}},
+  reach:()=>()=>{const s=performance.now();while(DRI.S.t<E.goal&&performance.now()-s<12)quizStep();const n=Math.floor(Math.min(E.goal,DRI.S.t)/20)*20;if(n!==cfg.n){cfg.n=n;recalc();X.refresh()}return n>=E.goal},
+  borrow:()=>turnBy(BY,2.4,k=>cfg.by=k),borrow2:()=>turnBy(['own','tie','mix','copy'],2.4,k=>cfg.by=k),
+  steps:()=>run2(u=>cfg.s=Math.min(5,Math.floor(u*6)),7.2),
+  judge:()=>{const [A,B]=E.mine,a=trace(A),b=trace(B);let k='';return t=>{const u=clamp(t/1.7,0,1),v=clamp((t-2.1)/1.7,0,1),i=Math.round(a.length*u),j=Math.round(b.length*v),q=i+','+j+(t>2.1);if(q!==k){k=q;cfg.pen=t>2.1?1:0;cfg.A=part(a,i);cfg.B=part(b,j);recalc();X.refresh()}return t>4.6}}
+};
+const part=(L,n)=>{const o=zeros(225);for(let i=0;i<n;i++)o[L[i]]=1;return o},trace=v=>{const L=[];for(let i=0;i<225;i++)if(v[i])L.push(i);if(!L.length)return L;const o=[L.shift()];while(L.length){const a=o[o.length-1],k=least(L.map(i=>(i%15-a%15)**2+(Math.floor(i/15)-Math.floor(a/15))**2));o.push(L.splice(k,1)[0])}return o};      // 一笔一笔写出来：每次挑离笔尖最近的一格
+const ENDS={sort:()=>cfg.ru='quiz',swap:()=>cfg.ru='cls',ask:()=>{cfg.show=1;E.qa=0},bring:()=>{E.qa=0},pile:()=>cfg.k=10,train:()=>cfg.n=TURN[cfg.way],duel:()=>{trainer(cfg.T,'top',cfg.k,cfg.seed).at(100);cfg.way='all';cfg.n=100},exam:()=>cfg.n=LONG,reach:()=>{},borrow:()=>cfg.by='tie',borrow2:()=>cfg.by='copy',steps:()=>cfg.s=5,judge:()=>{cfg.pen=1;[cfg.A,cfg.B]=E.mine||[null,null]}},
+  STARTS={sort:()=>cfg.ru='px',swap:()=>cfg.ru='px',ask:()=>{cfg.show=0;cfg.me=-1;E.qa=1},bring:()=>{E.qa=1},pile:()=>cfg.k=1,train:()=>cfg.n=0,duel:()=>{cfg.way='top';cfg.n=0},exam:()=>cfg.n=0,reach:()=>{},borrow:()=>cfg.by='own',borrow2:()=>cfg.by='own',steps:()=>cfg.s=0,judge:()=>{E.mine=[cfg.A||PADA,cfg.B||PADB];cfg.pen=0;cfg.A=zeros(225);cfg.B=zeros(225)}};
+function launch(name,wait=.9){E.run=null;if(!name)return;if(NV.RM||!X.S){ENDS[name]();recalc();X.refresh(true);return}STARTS[name]();recalc();E.run={name,s:NV.clock()+wait,f:null};X.refresh(true)}
+function frame(now,dt){
+  if(!Q)return;if(E.run&&now>=E.run.s){const r=E.run;if(!r.f)r.f=RUN[r.name]();if(r.f(now-r.s)&&E.run===r){E.run=null;ENDS[r.name]();recalc();X.refresh(true)}}
+  const s=cfg.sc;if(s==='desk'){E.dc.tick(dt);[0,1].forEach(w=>{const p=E.dp.s[w].p;E.dn[w].p.set(p.x,p.y+(TALL?.88:.98),p.z)})}else if(s==='pad')E.pc.tick(dt);else if(s==='map'){E.mc.tick(dt);const b=E.mp.busy();if(b||E.mz){E.mz=b?1:0;for(let i=0;i<100;i++){const p=E.mp.s[i].p,g=i%20===0,bad=!g&&Q.p[i]!==Math.floor(i/20),r=g?MP.s*1.5:bad?MP.s*1.05:0;E.mt.put(i,p.x,r?.012:-60,p.z,r,.02,r,g?GOLD:RED)}E.mt.end()}}
+}
+
+/* ---------- 指一指、拖一拖 ---------- */
+const NAME=i=>`第 ${Math.floor(i/20)+1} 个字，第 ${i%20+1} 个人写的`,pct=v=>pc(v,v>.0995&&v<.9995?0:1);
+const wavePt=e=>{const p=PG.hit(X.S,e,.16);if(!p)return -1;let b=-1,m=.42;Q.W.x.forEach((x,i)=>{const q=E.wt.at(x,clamp(Q.W.y[i],-3.4,3.4)),d=Math.hypot(p.x-q.x,p.z-q.z);if(d<m){m=d;b=i}});return b},padAt=e=>{const o=bigO(),n=V3(0,Math.sin(o.a),Math.cos(o.a)),p=PG.hit(X.S,e,0,n,onB(o,0,0,.06));if(!p)return null;const u=o.s/15,x=(p.x-o.c.x)/u+7.5,y=7.5-((p.y-o.c.y)*Math.cos(o.a)-(p.z-o.c.z)*Math.sin(o.a))/u;return x>-.3&&x<15.3&&y>-.3&&y<15.3?[x,y]:null};
+function hover(e){
+  if(!Q)return null;const s=cfg.sc;
+  if(s==='desk'){const i=E.dc.at(e);if(i<0){return null}if(i>4)return {html:'考的这张'};return {html:X.is(2)?`第 ${i+1} 个字，${cfg.k} 张的平均<br>离考的这张 <b>${F1(Q.d[i])}</b>`:cfg.show?`第 ${i+1} 个字的样子<br>和考的这张差 <b>${Q.d[i]}</b> 格`:`第 ${i+1} 个字的样子，点一下就选它`}}
+  if(s==='wall'){const i=E.wl.at(e);if(i<0||i>99)return null;const g=Q.r.g[i],b=Q.r.p[i];return {html:`${pic(Q.D[i],52)}<br>${NAME(i)}${i%20<Q.k?'，给它看的样子':''}<br>它说是第 <b>${b+1}</b> 个，把握 <b>${pct(g[b])}</b>`}}
+  if(s==='map'){const i=E.mp.pick(e);if(i<0){const k=X.is(7)?E.st.at(e):-1;return k<0?null:{html:k%4?'考题':'样子'}}const d=near(Q.S,Q.L[i]),y=Math.floor(i/20),o=Math.min(...d.filter((_,k)=>k!==y));return {html:`${pic(Q.D[i],52)}<br>${NAME(i)}${i%20?`<br>离自己的样子 <b>${F1(d[y])}</b>，离最近的别人 <b>${F1(o)}</b>`:'，是样子'}`}}
+  if(s==='knob'){const i=E.kb.pick(e);if(i<0||E.kb.s[i].kT===0)return null;const p=BIRD[i],[a,b,,,,]=CASE[cfg.cs],[A,B]=AXF[cfg.cs],got=Q.I.some(k=>GR[cfg.cs][0].i[k]===p.i);return {html:`${PG.SP[p.sp]}${p.sp===1?got?'，抓到了，点一下放走':'，没抓到，点一下抓来':'，借来的'}<br>${A.name} <b>${p.v[a]}</b>，${B.name} <b>${p.v[b]}</b>`}}
+  if(s==='wave'){const i=wavePt(e);if(i>=0)return {html:'给的点，可以拖'};const p=PG.hit(X.S,e,.05);if(!p||Math.abs(p.x-E.wt.x)>E.wt.w/2||Math.abs(p.z-E.wt.z)>E.wt.d/2)return null;const x=E.wt.inv(p)[0];return {html:`真曲线 <b>${F2(Q.W.A*Math.sin(x+Q.W.f))}</b><br>橙的 <b>${F2(bend(Q.L.mix[cfg.s],x).z)}</b>，绿的 <b>${F2(bend(Q.L.meta[cfg.s],x).z)}</b>`}}
+  const i=E.pc.at(e);return i<0||i>5||Q.empty?null:{html:`第 ${i+1} 个${i===5?'，你写的':''}<br>离考题 <b>${F1(Q.d[i])}</b>，把握 <b>${pct(Q.b[i])}</b>`};
+}
+function ink([x,y],from){                                            // 笔有一格粗：路过的格子都涂上
+  const k=cfg.pen?'B':'A',v=Float64Array.from(cfg[k]),[a,b]=from||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-a,y-b)/.2));for(let i=0;i<=n;i++){const u=i/n,p=mix(a,x,u),q=mix(b,y,u);for(const [i2,j2] of [[Math.floor(p),Math.floor(q)],[Math.floor(p+.28),Math.floor(q)],[Math.floor(p),Math.floor(q+.28)]])if(i2>=0&&i2<15&&j2>=0&&j2<15)v[j2*15+i2]=1}cfg[k]=v;
+}
+function hands(S){
+  const el=S.renderer.domElement;
+  PG.drag(S,{pick:e=>{if(cfg.sc==='pad'){const p=padAt(e);return p?{pad:1,p}:null}if(cfg.sc==='wave'){const i=wavePt(e);return i>=0?{i}:null}return null},start:(h,e)=>{halt();if(h.pad){const k=cfg.pen?'B':'A';if(cfg['d'+k]){cfg[k]=zeros(225);cfg['d'+k]=0;if(k==='A'&&cfg.dB){cfg.B=zeros(225);cfg.dB=0}}ink(h.p);recalc();X.refresh()}},move:(h,e)=>{if(h.pad){const p=padAt(e);if(p)ink(p,h.p);if(!p)return;h.p=p}else{const p=PG.hit(S,e,.16);if(!p)return;const [x,y]=E.wt.inv(p),W=Q.W,X2=[...W.x],Y2=[...W.y];X2[h.i]=x;Y2[h.i]=y;cfg.W={A:W.A,f:W.f,x:X2,y:Y2}}recalc();X.refresh()},end:()=>X.refresh(true)});
+  let d=null;el.addEventListener('pointerdown',e=>{d=e.button>0?null:{x:e.clientX,y:e.clientY,t:NV.clock()}});el.addEventListener('pointerup',e=>{if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>6||NV.clock()-d.t>.6)return;
+    if(cfg.sc==='desk'&&!X.is(2)){const i=E.dc.at(e);if(i>=0&&i<5&&!cfg.show)answer(i)}else if(cfg.sc==='knob'){const i=E.kb.pick(e);if(i<0||BIRD[i].sp!==1)return;const k=GR[cfg.cs][0].i.indexOf(BIRD[i].i);put(()=>{const I=[...Q.I],a=I.indexOf(k);if(a>=0){if(I.length>2)I.splice(a,1)}else if(I.length<14)I.push(k);cfg.I=I})}});
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  const mv=anim&&!NV.RM&&!!X.S;E.run=null;E.qa=0;E.md=1.3;E.mine=null;E.dw=[-2,-2];E.pg=-2;Object.assign(cfg,DEF,s.cfg);if(s.run==='judge')E.mine=[null,null];recalc();E.snap=!anim;E.mg=[];E.kc='';E.go=mv&&s.run?[s.run,intro?1.5:1.1]:null;if(s.run&&!mv){ENDS[s.run]();recalc()}
+}
+const X=PG.lesson({n:'b5',dwell:18,steps:STEPS,exps:EXPS,base:['desk','wall','map','knob','wave','pad'],delay:g=>({mini:.4,net:.3,strip:.3})[g]||0,groups:['desk','mini','wall','net','map','strip','knob','wave','pad'],build,enter,draw,ui,code,two,own,inset,after:()=>{const g=E.go;E.go=null;if(!g)draw();if(g)launch(...g);E.snap=false},stop:()=>{E.run=null;E.qa=0;if(E.mine&&E.mine[0]){[cfg.A,cfg.B]=E.mine;E.mine=null}}});
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+const halt=()=>{X.clear();E.run=null;E.qa=0;E.md=1.1},put=f=>{halt();f();recalc();X.refresh(true)},go2=(n,w=.1)=>{halt();launch(n,w)},score=i=>{SCO.n++;SCO.me+=i===Q.i;SCO.px+=Q.p===Q.i},answer=i=>{halt();cfg.me=i;cfg.show=1;recalc();score(i);X.refresh(true)},fly=()=>{if(X.S)X.S.fly(X.sc().cam())};
+const DO={sort:()=>go2('sort'),table:()=>{halt();cfg.T=TABS[(TABS.indexOf(cfg.T)+1)%TABS.length];cfg.qn=0;E.mg=E.mg||[];if(cfg.sc==='desk'){cfg.show=0;cfg.me=-1;recalc();X.is(2)?X.refresh(true):launch('bring',.05)}else if(cfg.sc==='wall')launch(X.is(6)?'duel':'train',.1);else{recalc();X.refresh(true)}},show:()=>put(()=>cfg.show=1),next:()=>{halt();cfg.qn=(cfg.qn+1)%95;cfg.show=0;cfg.me=-1;launch('bring',.05)},pile:()=>go2('pile'),other:()=>put(()=>cfg.qn++),train:()=>go2('train'),seed:()=>{halt();cfg.seed++;launch('train',.1)},swap:()=>go2('swap'),exam:()=>go2('exam'),long:()=>put(()=>{E.md=1.5;cfg.n=LONG}),borrow:()=>go2('borrow'),borrow2:()=>go2('borrow2'),hens:()=>put(()=>{cfg.hen++;cfg.I=hens(cfg.hen,Math.min(10,Q.n))}),one:()=>put(()=>cfg.s=cfg.s>=20?0:cfg.s+1),steps:()=>go2('steps'),wave:()=>{halt();cfg.wv++;cfg.W=null;launch('steps',.1)},wipe:()=>put(()=>{cfg.pen=0;cfg.A=zeros(225);cfg.B=zeros(225);cfg.dA=cfg.dB=0}),judge:()=>go2('judge')};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.do)DO[d.do]();else if(d.ans){if(!cfg.show)answer(+d.ans)}else if(d.k)put(()=>cfg.k=+d.k);else if(d.kk){halt();cfg.k=+d.kk;launch('train',.1)}else if(d.ru)put(()=>cfg.ru=d.ru);else if(d.way){halt();cfg.way=d.way;launch('train',.1)}else if(d.by)put(()=>cfg.by=d.by);else if(d.nb)put(()=>cfg.I=hens(cfg.hen,+d.nb));else if(d.pen)put(()=>cfg.pen=+d.pen)});
+const slip=(id,f)=>$(id).addEventListener('input',e=>{halt();f(+e.target.value);recalc();X.refresh()});
+slip('#sT',v=>{const s=cfg.sc;if(s==='desk'){if(X.is(2))cfg.k=v+1;else{cfg.qn=v;cfg.show=0;cfg.me=-1}}else if(s==='map'){if(!X.is(7))cfg.ru=Object.keys(RN)[v];else if(v>=31)cfg.n=LONG;else{const n=v*20;if(DRI&&DRI.S.t>=n||!X.S||NV.RM)cfg.n=n;else{quizAt(0);E.goal=n;E.md=.4;E.run={name:'reach',s:0,f:null}}}}else if(s==='wall')cfg.n=v*5;else if(s==='knob'){cfg.lam=LV(v);cfg.by='tie'}else if(s==='wave')cfg.s=v});slip('#sR',v=>{cfg.kap=KV(v);cfg.by='mix'});
+window.MLb5={cfg,NET,card,look,slide,turn,press,rule,table,near,deal,spread,turned,refMap,learner,trainer,quizAt,desk,means,fifty,wrong1,line,off,ways,miss1,hens,CASE,GR,wave,walk,miss,bend,exam,soft,least,longQuiz,TABS,KK,RULE,KS,WAYS,LIVE,WALK,BOR,LAMS,KAPS,PADA,PADB,SCO,LONG,TURN,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X,DK,WL,MP,PD,mapAt,bigO,onB,finish:()=>{halt();const r=X.sc().run;if(r)ENDS[r]();recalc();X.refresh(true)}};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

@@ -20,3 +20,12 @@
 
 `memory.txt` 是支线4练好的 8,369 个数，一行一个，依次是：猜庄家的五个数；两头各读一遍的两张；记头一枚的普通网络和 LSTM（隔 40 下）；守夜的 LSTM 和普通网络；念法写成数字的读、写两张；照着抄数字的读、写两张。
 `memory.js` 是同一份，给页面用。硬币、动静、数字都是现造的，怎么练、怎么切在 `ref/branch4.py` 的 `save` 和 `load`。
+
+`letters.txt` 是手写的字，200 个，每个 20 个人写，缩成 15 × 15 的黑白格子，涂了的是 1，一格一位，压成 base64：前 100 个是考的，后 100 个是平时练的。
+`letters.js` 是同一份，给页面用。支线5用。
+
+- 数据集：Lake BM, Salakhutdinov R, Tenenbaum JB (2015). Human-level concept learning through probabilistic program induction. Science 350(6266): 1332–1338. 原图在 [brendenlake/omniglot](https://github.com/brendenlake/omniglot)，MIT 许可，全文在 `omniglot-LICENSE.txt`
+- 考的字从 evaluation 那 20 套字母里各抽 5 个，练的从 background 里抽（不要盲文）；每 7 × 7 个点里涂了三成以上，这一格就算涂了
+
+`few.txt` 是支线5练好的 10,562 个数，一行一个，依次是：拿 964 个别的字分类练的三层图章、天天小考练的三层图章（各 4,800 个）；混在一起练的开头、专门练的开头（各 481 个，猜起伏的曲线用）。
+`few.js` 是同一份，给页面用。怎么练、怎么切在 `ref/branch5.py` 的 `save` 和 `load`。
