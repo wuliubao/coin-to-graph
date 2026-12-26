@@ -250,4 +250,15 @@ def branch1():
     o['pit'] = [[*L(p), float(M.pit(p)), *L(M.dpit(p))] for p in M.PITS]; o['drops'] = [L(M.drops(60, 6, q)[:, -1]) for q in (False, True)]; o['into'] = [[M.into(M.drops(60, s, q)) for q in (False, True)] for s in (1, 2, 3, 6)]; o['try'] = M.TRY
     return o
 
-print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1}[sys.argv[1]]()))
+def branch2():
+    import branch2 as M
+    np = M.np; L = lambda a: np.asarray(a, float).tolist(); F = lambda *a: L(np.concatenate([np.ravel(v).astype(float) for v in a])); p, q, m = M.load(); ex = [10, 11, 12, 45, 4, 15, 6, 81, 8, 29]; x = M.board(M.X[ex]); y = M.Y[M.EXAM]; o = {}
+    o['press'] = [L(M.press(M.PENG, w)) for w in M.STAMP.values()]; o['moved'] = L(M.press(M.move(M.PENG, 0, -2), M.STAMP['left'])); o['down'] = L(M.move(M.PENG, 3, 1)); o['split'] = [int(i) for i in (*M.LEARN, *M.EXAM)]; o['order'] = [int(i) for i in M.MIX]
+    def read(p, x): _, at, h, z = M.look(p, x); return [F(h[i], at[i], z[i], M.soft(z[i:i + 1])) for i in range(len(x))]
+    o['read'] = read(p, x); o['mix'] = read(m, x[:, M.MIX]); o['line'] = L(M.board(M.X[ex], 1, -1) @ q['V'] + q['c']); o['spin'] = [L(M.spin(M.X[15:16], d)[0]) for d in (15, 45, 100, 180)]
+    o['maps'] = [list(v) for v in zip(M.shifts(p), M.shifts(q))]; o['turns'] = [[M.wrong(k, M.spin(M.X[M.EXAM], d), y) for k in (p, q)] for d in M.TURN]; o['score'] = [M.wrong(p, M.board(M.X[M.EXAM]), y), M.wrong(q, M.board(M.X[M.EXAM]), y), M.wrong(m, M.board(M.X[M.EXAM])[:, M.MIX], y)]
+    z, log = M.learn(); o['hist'] = log; o['learn~'] = F(*[z[k] for k in 'wbWB']); o['fresh'] = F(*[M.fresh(3)[k] for k in 'wbWB']); o['view'] = [M.view(s) for s in ('c', 'cc', 'ccc', 'cp', 'cpcp', 'cpcpcp', 'cpc', 'ccpccpcc')]
+    o['stack'] = [F(w) for w in M.stack(5, 1, 3)[0]]; o['tell'] = [M.tell(L, n) for L in (10, 20, 40) for n in (0, 1)]; o['deep'] = [[a, round(b, 1), round(c, 1)] for a, b, c in M.DEEP]; o['year'] = [list(v) for v in M.YEAR] + [[M.HUMAN]]
+    return o
+
+print(json.dumps({'0': layer0, '1': layer1, '2': layer2, '3': layer3, '4': layer4, '5': layer5, '6': layer6, '7': layer7, '8': layer8, '9': layer9, '10': layer10, '11': layer11, '12': layer12, '13': layer13, '14': layer14, '15': layer15, '16': layer16, '17': layer17, '18': layer18, 'b1': branch1, 'b2': branch2}[sys.argv[1]]()))

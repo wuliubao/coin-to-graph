@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>机器学习基础 支线2 会看图的网络</title>
+<meta name="description" content="给企鹅和手写数字盖图章：九个数一乘一加，从头盖到尾，就是卷积；只留最像的那一格，就是池化。24 枚图章在你的浏览器里当场学出来，字挪了地方照样认得；叠到 40 层，靠的是一条近路。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nnviz/nnviz.css">
+<link rel="stylesheet" href="pgviz/pgviz.css">
+<style>.inset{left:auto;right:10px}
+.chips.ten{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:6px;margin-bottom:10px}
+.ctrl .row{grid-template-columns:5.6em minmax(0,1fr) 76px}
+.lb.hum{color:#FFD977}
+.stamp9{display:grid;grid-template-columns:repeat(3,44px);gap:5px;margin:2px 0 10px}
+.stamp9 button{height:44px;border-radius:8px;border:1px solid #2B3B5E;background:#111C33;color:#8FA3C4;font:600 16px/1 inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.stamp9 button.up{background:#0B4A6E;border-color:#38BDF8;color:#E0F4FF}
+.stamp9 button.dn{background:#5A2A0C;border-color:#F97316;color:#FFE6D3}
+.stamp9 button:focus-visible{outline:2px solid #00F2A9;outline-offset:2px}
+@media(max-width:600px){.stage .lb.sm{font-size:10px}}</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>支线2：会看图的网络</h1>
+<p>第4层直接画线，也认得出手写数字，可是字一挪地方，就全乱了。这一页刻一堆小图章，拿着在图上到处盖，只问哪儿最像，再一层一层叠起来。会看图的网络，就是这么搭出来的。</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><i style="background:#38BDF8"></i>蓝的是像，图章上是“这格要有墨” <i style="background:#F97316"></i>橙的是正好相反，图章上是“这格要没墨” <i style="background:#EAF4FF"></i>白的只有多少，没有正负 <i style="background:#00F2A9"></i>绿的是最像的那一格，也是图章网络的答案 <i style="background:#A9B8D0"></i>灰的是直接画线。柱子越高，数越大。拖动转镜头，滚轮缩放；板子上的图章和数字可以直接拖。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="n1">图章网络</span><output id="r1">—</output></div><div><span id="n2">把握</span><output id="r2">—</output></div><div><span id="n3">写的是</span><output id="r3">—</output></div><div><span id="n4">没见过的错</span><output id="r4">—</output></div></div>
+    <div>
+      <label class="row" for="sR"><span id="lR">上下挪几格</span><input type="range" id="sR" min="0" max="21" step="1" value="2" aria-label="上下挪几格，或者图章盖在第几行"><output id="vR">—</output></label>
+      <label class="row" for="sC"><span id="lC">左右挪几格</span><input type="range" id="sC" min="0" max="21" step="1" value="2" aria-label="左右挪几格，或者图章盖在第几列"><output id="vC">—</output></label>
+    </div>
+    <div>
+      <label class="row" for="sT"><span id="lT">转几度</span><input type="range" id="sT" min="0" max="180" step="15" value="0" aria-label="转几度"><output id="vT">—</output></label>
+      <label class="row" for="sP"><span id="lP">传到第几层</span><input type="range" id="sP" min="0" max="20" step="1" value="20" aria-label="传到第几层，盖了几处，或者到哪一年"><output id="vP">—</output></label>
+      <div class="btns"><button type="button" class="pri" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>最上面两行是整门课的底子，绿色的是这一页用到的零件。下面的 NumPy 复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="卷积、池化、图章网络和残差的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>自己刻一枚图章</b>九个格子随你填，看看它在企鹅身上找到什么。</span><button type="button" data-try="carve">设好这个场景</button></li>
+    <li><span><b>把格子打乱</b>每张图都按同一张单子换格子。人不认得了，直接画线的一点不在乎，图章网络吃了亏。</span><button type="button" data-try="mix">设好这个场景</button></li>
+    <li><span><b>转一转，就不认识了</b>挪一挪不怕，转 30 度就错一半。</span><button type="button" data-try="spin">设好这个场景</button></li>
+  </ol>
+  <p class="note">认字用的是 1,797 张 8 × 8 的手写数字，1,000 张来学，剩下 797 张来考。换 10 种分法再练，图章网络平均错 2.9%，直接画线平均错 3.8%。叠几层那张表，每种练 5 回取平均，步子从三种里挑最好的。看照片比赛（ImageNet）历年第一名的错误率和层数，来自 Russakovsky 等人和何恺明等人 2015 年的论文；人的 5.1%，是一个人练熟以后看 1,500 张的成绩。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>同一组数，到处用</b><span>支线“有记性的网络”里，同一组数走遍每一个时刻。</span></div>
+    <div><b>倒过来画</b><span>支线“会造样本的网络”：从几个数，画回一张图。</span></div>
+    <div><b>学好的图章，搬着用</b><span>支线“样本少怎么办”：换个东西认，不用从头刻。</span></div>
+    <div><b>它到底看了哪儿</b><span>支线“打开黑箱”：倒着找，是哪一块让它这么说。</span></div>
+    <div><b>一条近路</b><span>《从 y = kx + b 到 Transformer》里，每一层都是：输出 = 输入 + 改动。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>挪不怕，就什么都不怕</b>挪一格没事，转 30 度就错一半。图章只跟着走，不跟着转。</div>
+    <div><b>图章是人刻好的</b>人只定了多大、几枚。每格填几，是它自己学出来的。</div>
+    <div><b>层数越多越好</b>直着叠到 20 层，连学过的都错两成。得有近路，才叠得上去。</div>
+    <div><b>图章网络总比直接画线强</b>把格子打乱，它反而错得更多。它占的便宜，全在“挨着的格子有关系”这一句上。</div>
+  </div>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>从一枚硬币开始，到一张概率图结束。每一层只回答一个问题，只多一两个零件；支线可以穿插着看，灰色的还没做。《基础课》《40 讲》指王天一的《人工智能基础课》和《机器学习 40 讲》，后面是对应的讲次。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="nnviz/nnviz.js"></script>
+<script src="mvworld/mvworld.js"></script>
+<script src="data/penguins.js"></script>
+<script src="data/digits.js"></script>
+<script src="data/strokes.js"></script>
+<script src="pgviz/pgviz.js"></script>
+<script src="pgviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=NV.fmt,V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=PG.clamp,TALL=PG.tall(),SITE='https://wuliubao.github.io/coin-to-graph/data/';
+
+/* ---------- 算（和 ref/branch2.py 逐行对应） ---------- */
+const ROWS=(window.DIGITS||'').trim().split('\n'),YY=ROWS.map(s=>+s[0]),XX=ROWS.map(s=>[...s.slice(1)].map(c=>parseInt(c,17)/16)),ND=ROWS.length;      // 1,797 张，8 × 8，每格 0 到 1
+const LEARN=PG.pick(NV.rng(1),ND,1000),EXAM=(q=>[...Array(ND).keys()].filter(i=>!q.has(i)))(new Set(LEARN)),NE=EXAM.length;      // 1,000 张来学，797 张来考
+// 一枚小图章：九个数，盖在哪儿就和哪儿的九格乘一乘、加起来
+const STAMP={left:[-1,0,1,-1,0,1,-1,0,1],top:[-1,-1,-1,0,0,0,1,1,1],slant:[0,1,1,-1,0,1,-1,-1,0],edge:[-1,-1,-1,-1,8,-1,-1,-1,-1],blur:[1,1,1,1,1,1,1,1,1]},SNAME={left:'左边',top:'上边',slant:'斜边',edge:'描边',blur:'数一数'};
+const SIL='........................|........#######.........|.......#########........|......###########.......|......####..######......|......####..########....|......################..|......##############....|.......###########......|.......##########.......|......############......|.....####....######.....|....####......######....|...#####.......######...|..######.......#######..|.#######.......########.|.#######.......########.|.###.###.......####.###.|.....####......####.....|.....####......####.....|......####....####......|.......###########......|.....######..######.....|.....######..######.....'.split('|'),PENG=SIL.flatMap(r=>[...r].map(c=>+(c==='#')));      // 第14层那只企鹅，24 × 24
+const cut=(img,n,r,c)=>{const o=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)o.push(img[(r+a)*n+c+b]);return o},press=(img,w)=>{const n=Math.round(Math.sqrt(img.length)),m=n-2,o=new Array(m*m);for(let r=0;r<m;r++)for(let c=0;c<m;c++){let s=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)s+=img[(r+a)*n+c+b]*w[a*3+b];o[r*m+c]=s}return o};      // 盖一下；从头盖到尾
+const move=(img,dr,dc)=>{const n=Math.round(Math.sqrt(img.length)),o=new Array(n*n).fill(0);for(let r=0;r<n;r++)for(let c=0;c<n;c++){const i=r-dr,j=c-dc;if(i>=0&&i<n&&j>=0&&j<n)o[r*n+c]=img[i*n+j]}return o};
+// 识字：12 × 12 的板子，24 枚 5 × 5 的图章，每枚只留最像的那一格，再合成 10 个答案
+const H=12,K=24,HH=H*H,board=(x,dr=0,dc=0)=>{const o=new Array(HH).fill(0);for(let r=0;r<8;r++)for(let c=0;c<8;c++)o[(r+2+dr)*H+c+2+dc]=x[r*8+c];return o};
+function spin(x,deg){                                                // 绕着正中转 deg 度，格子之间按远近匀一匀
+  const q=new Array(196).fill(0),o=new Array(HH).fill(0),a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);for(let r=0;r<8;r++)for(let k=0;k<8;k++)q[(r+3)*14+k+3]=x[r*8+k];
+  for(let r=0;r<H;r++)for(let k=0;k<H;k++){const u=r-5.5,v=k-5.5,i=c*u-s*v+6.5,j=s*u+c*v+6.5;if(i>=0&&i<=13&&j>=0&&j<=13){const m=Math.min(12,Math.floor(i)),n=Math.min(12,Math.floor(j)),f=i-m,g=j-n;o[r*H+k]=(1-f)*(1-g)*q[m*14+n]+(1-f)*g*q[m*14+n+1]+f*(1-g)*q[(m+1)*14+n]+f*g*q[(m+1)*14+n+1]}}return o}
+const MIX=PG.pick(NV.rng(77),HH,HH),mixed=x=>MIX.map(i=>x[i]);       // 打乱：每张图都按同一个法子换格子
+const SEE=(()=>{const o=new Int32Array(HH*25);for(let r=0;r<H;r++)for(let c=0;c<H;c++)for(let a=0;a<5;a++)for(let b=0;b<5;b++){const i=r+a-2,j=c+b-2;o[(r*H+c)*25+a*5+b]=i>=0&&i<H&&j>=0&&j<H?i*H+j:HH}return o})();      // 每个地方盖住哪 25 格，盖到外面的算 0
+const soft=z=>{const m=Math.max(...z),e=z.map(v=>Math.exp(v-m)),s=e.reduce((a,v)=>a+v,0);return e.map(v=>v/s)},best=a=>{let k=0;for(let i=1;i<a.length;i++)if(a[i]>a[k])k=i;return k};
+const fresh=(seed=1)=>{const r=NV.rng(seed),w=Float64Array.from({length:25*K},()=>NV.gauss(r)*.3/5),W=Float64Array.from({length:K*10},()=>NV.gauss(r)*.3/Math.sqrt(K)*.5);return {w,b:new Float64Array(K),W,B:new Float64Array(10)}};
+function look(p,x,all){                                              // 每枚图章：最像的地方有多像，在哪；十个答案各几分。all 给了就把整张小图也记下来
+  const m=new Float64Array(K),at=new Int32Array(K),q=new Float64Array(25),{w,b,W,B}=p;for(let c=0;c<HH;c++){for(let u=0;u<25;u++){const i=SEE[c*25+u];q[u]=i===HH?0:x[i]}for(let k=0;k<K;k++){let s=b[k];for(let u=0;u<25;u++)s+=q[u]*w[u*K+k];if(all)all[c*K+k]=Math.max(0,s);if(s>m[k]){m[k]=s;at[k]=c}}}
+  const z=Array.from(B);for(let k=0;k<K;k++)for(let j=0;j<10;j++)z[j]+=m[k]*W[k*10+j];return {m,at,z}}
+// 从头练：一次看 20 张，带着九成的惯性走。S.step() 走一步，S.n 是走到第几步，一共 1,000 步
+function school(seed=1,mix){
+  const p=fresh(seed),v={w:new Float64Array(25*K),b:new Float64Array(K),W:new Float64Array(K*10),B:new Float64Array(10)},r=NV.rng(5),D=LEARN.map(i=>mix?mixed(board(XX[i])):board(XX[i])),S={p,n:0,last:0};let o=null;
+  S.step=()=>{const e=S.n%50;if(!e)o=PG.pick(r,1000,1000);const g={w:new Float64Array(25*K),b:new Float64Array(K),W:new Float64Array(K*10),B:new Float64Array(10)};
+    for(let s=0;s<20;s++){const t=o[e*20+s],x=D[t],{m,at,z}=look(p,x),q=soft(z);q[YY[LEARN[t]]]-=1;for(let j=0;j<10;j++){q[j]/=20;g.B[j]+=q[j]}S.last=t;
+      for(let k=0;k<K;k++){let d=0;for(let j=0;j<10;j++){g.W[k*10+j]+=m[k]*q[j];d+=q[j]*p.W[k*10+j]}if(m[k]>0){g.b[k]+=d;const c=at[k]*25;for(let u=0;u<25;u++){const i=SEE[c+u];if(i!==HH)g.w[u*K+k]+=d*x[i]}}}}
+    for(const k in p){const wd=k==='w'||k==='W'?.001:0,a=p[k],b=v[k],c=g[k];for(let i=0;i<a.length;i++){b[i]=.9*b[i]-.05*(c[i]+wd*a[i]);a[i]+=b[i]}}S.n++;return S};
+  return S;
+}
+const [NET,LINE,NET2]=(()=>{const a=window.STROKES||[];let i=0;const t=n=>Float64Array.from({length:n},(_,k)=>a[i+k]||0),g=n=>{const o=t(n);i+=n;return o},q=()=>({w:g(25*K),b:g(K),W:g(K*10),B:g(10)}),A=q(),L={V:g(HH*10),c:g(10)};return [A,L,q()]})();      // 练好的数：图章网络、直接画线、打乱以后重新练的图章网络
+const straight=(x,p=LINE)=>{const z=Array.from(p.c);x.forEach((v,i)=>{if(v)for(let j=0;j<10;j++)z[j]+=v*p.V[i*10+j]});return z},wrong=(f,L)=>L.reduce((s,[x,y])=>s+(best(f(x))!==y),0),papers=(h=board,...a)=>EXAM.map(i=>[h(XX[i],...a),YY[i]]);
+// 叠起来：最上面一格，看得见底下多大一块。c 是 3 × 3 的图章，p 是 2 × 2 留最大
+const view=s=>[...s].reverse().reduce((n,q)=>q==='c'?n+2:n*2,1);
+// 叠太深：一层 32 个数，一层接一层；near 是抄近路，输出 = 输入 + 改动
+function stack(L,near,seed,wide=32){const r=NV.rng(seed),D=[64,...Array(L).fill(wide)],W=[];for(let l=0;l<L;l++){const g=Math.sqrt(2/D[l])/(near&&l?L:1);W.push(Float64Array.from({length:D[l]*D[l+1]},()=>NV.gauss(r)*g))}return W}
+function tell(L,near,seed=1){                                        // 还没开始练：传到每一层，拿“离哪个数字的平均最近”来认，1,000 张错几张
+  const W=stack(L,near,seed),y=LEARN.map(i=>YY[i]);let h=LEARN.map(i=>Float64Array.from(XX[i]));const cnt=new Array(10).fill(0);y.forEach(v=>cnt[v]++);
+  const bad=()=>{const n=h[0].length,M=[...Array(10)].map(()=>new Float64Array(n));h.forEach((a,i)=>{for(let j=0;j<n;j++)M[y[i]][j]+=a[j]/cnt[y[i]]});return h.reduce((s,a,i)=>{let k=0,b=1/0;for(let c=0;c<10;c++){let d=0;for(let j=0;j<n;j++)d+=(a[j]-M[c][j])**2;if(d<b){b=d;k=c}}return s+(k!==y[i])},0)},o=[bad()];
+  W.forEach((w,l)=>{h=h.map(a=>{const n=a.length,u=new Float64Array(32);for(let i=0;i<n;i++){const v=a[i];if(v)for(let j=0;j<32;j++)u[j]+=v*w[i*32+j]}for(let j=0;j<32;j++)u[j]=Math.max(u[j],0)+(near&&l?a[j]:0);return u});o.push(bad())});return o}
+
+/* ---------- 现在的场景 ---------- */
+const EX=[10,11,12,45,4,15,6,81,8,29],HIST=[728,603,288,72,35,36,87,56,55,39,18,25,21,21,23,19,35,22,20,23],SCORE={net:23,line:40,mix:59};      // 每个数字挑一张没见过的；每练一轮，797 张错几张；练完错几张（都在 ref 里算）
+const MAPS=[[26,712],[26,764],[26,753],[26,743],[26,723],[23,731],[23,697],[23,444],[23,640],[23,694],[23,711],[23,486],[23,40],[23,498],[23,733],[34,743],[34,653],[34,496],[34,717],[34,721],[39,712],[39,699],[39,731],[39,770],[39,775]];      // 上下左右各挪 −2 到 2 格，两种办法各错几张
+const TURNS=[[23,40],[115,157],[367,452],[635,648],[713,683],[754,703],[768,699],[747,705],[743,693],[735,674],[687,620],[585,517],[438,473]],DEEP=[[2,0,0],[5,.1,0],[10,2.3,0],[20,22.4,0],[40,67.2,0]],YEARS=[[2010,28.2,0,'人挑特征'],[2011,25.8,0,'人挑特征'],[2012,16.4,8,'AlexNet'],[2013,11.7,8,'Clarifai'],[2014,6.7,22,'GoogLeNet'],[2015,3.57,152,'ResNet']],HUMAN=5.1;
+const MEMO=new Map(),keep=(k,f)=>{let v=MEMO.get(k);if(v===undefined){if(MEMO.size>90)MEMO.clear();MEMO.set(k,v=f())}return v},CN='零一二三四五六七八九';
+const DEF={sc:'read',st:'left',w:null,at:4*22+6,n:484,mv:0,full:0,d:5,dr:0,dc:0,deg:0,mix:0,k:-1,two:0,live:null,layers:3,pool:1,cell:4,L:20,seen:99,yr:6},cfg={...DEF};let Q=null;
+const W3=()=>cfg.w||STAMP[cfg.st],isPress=()=>cfg.sc==='press',cntOf=()=>cfg.pool?[24,12,6,3].slice(0,cfg.layers+1):Array(cfg.layers+1).fill(24);
+function recalc(){
+  if(isPress()){const img=cfg.mv?move(PENG,0,-2*cfg.mv):PENG,w=W3(),m=press(img,w),r=Math.floor(cfg.at/22),c=cfg.at%22,p=cut(img,24,r,c);Q={img,w,m,r,c,p,mul:p.map((v,i)=>v*w[i]),sum:m[cfg.at],mx:Math.max(1,...m.map(Math.abs)),pos:m.filter(v=>v>0).length,neg:m.filter(v=>v<0).length}}
+  else if(cfg.sc==='read'){const i=EX[cfg.d]===undefined?cfg.d:EX[cfg.d],x0=cfg.deg?spin(XX[i],cfg.deg):board(XX[i],cfg.dr,cfg.dc),x=cfg.mix?mixed(x0):x0,p=cfg.live?cfg.live.p:cfg.mix?NET2:NET,all=new Float64Array(HH*K),o=look(p,x,all),y=YY[i],P=soft(o.z),k=best(P),lx=cfg.mix?x0:x,z=soft(straight(lx)),c=[...Array(K).keys()].map(j=>o.m[j]*p.W[j*10+k]).map((v,j)=>[v,j]).sort((a,b)=>b[0]-a[0]);Q={i,x,p,o,all,y,P,k,lp:z,lk:best(z),top:c.slice(0,3).map(v=>v[1]),con:c}}
+  else if(cfg.sc==='stack'){const L=cfg.layers,n=cntOf(),R=[[0,0]];let c=clamp(cfg.cell,0,n[L]*n[L]-1),r0=Math.floor(c/n[L]),c0=c%n[L],h=1;const B=[[r0,c0,1]];for(let l=L;l>0;l--){if(cfg.pool){r0*=2;c0*=2;h*=2}r0--;c0--;h+=2;B.unshift([r0,c0,h])}Q={n,B,see:h,maps:keep('maps'+cfg.pool,()=>{const pad=(a,n,w)=>{const o=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++){let s=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++){const u=r+i-1,v=c+j-1;if(u>=0&&u<n&&v>=0&&v<n)s+=a[u*n+v]*w[i*3+j]}o.push(Math.max(0,s))}return o},M=[PENG];let a=PENG,n=24;[STAMP.edge,STAMP.blur,STAMP.blur].forEach(w=>{a=pad(a,n,w);if(cfg.pool){const m=n/2,b=[];for(let r=0;r<m;r++)for(let c=0;c<m;c++)b.push(Math.max(a[2*r*n+2*c],a[2*r*n+2*c+1],a[(2*r+1)*n+2*c],a[(2*r+1)*n+2*c+1]));a=b;n=m}const t=Math.max(...a)||1;a=a.map(v=>v/t);M.push(a)});return M})}}
+  else if(cfg.sc==='deep')Q={a:keep('t0'+cfg.L,()=>tell(cfg.L,0)),b:keep('t1'+cfg.L,()=>tell(cfg.L,1))};
+  else Q={};
+}
+const pc=(v,d=0)=>v>0&&v<.0005?'0.0%':fmt(v*100,v>.9995&&v<1?2:d)+'%',F1=v=>fmt(v,1),F2=v=>fmt(v,2),th=PG.th,out=n=>pc(n/NE,1),sg=v=>v>0?'+'+v:String(v).replace('-','−'),key4=()=>[cfg.dr,cfg.dc].join(),
+ errs=()=>cfg.mix?[SCORE.mix,SCORE.line]:cfg.deg?TURNS[Math.round(cfg.deg/15)]:MAPS[(cfg.dr+2)*5+cfg.dc+2];      // 797 张都这么挪、这么转，两种办法各错几张
+
+/* ---------- 步骤 ---------- */
+const CAM=()=>()=>{const ins=!!(X.sc().inset&&X.sc().inset());return PG.fit(X.S,BOX[cfg.sc](),cfg.sc==='stack'?DS:cfg.sc==='deep'||cfg.sc==='tower'?DF:cfg.sc==='press'?DP:DN,TALL?{t:ins?.27:.05,b:.03}:{t:ins&&cfg.sc==='deep'?.3:.05,b:.03,l:.03,r:.03})};
+const STEPS=[
+{t:'全程总览',on:['desk','set','resp','ans','wire'],cfg:{sc:'read',d:5},run:'tour',code:['net','ans'],own:'tour',cam:CAM(),
+ d:'一张图到了机器手里，就是一格一格的数。像第4层那样直接画线，一格配一个分量，也认得出字，可是字一挪地方就全乱了。这一页换个看法：先刻一堆小图章，每枚只管一小笔，一横、一竖、一个弯；拿着它在整张图上到处盖，只问最像的地方有多像；再把 24 枚的回答合起来，猜写的是几。',
+ f:()=>[{say:`写的是 <b>${Q.y}</b>，图章网络说是 <b>${Q.k}</b>，把握 <b>${pc(Q.P[Q.k],1)}</b>`},{say:`说得最响的三枚图章：第 <b>${Q.top.map(k=>k+1).join('、')}</b> 枚`},{say:`没见过的 797 张，图章网络错 <b>${SCORE.net}</b> 张，直接画线错 <b>${SCORE.line}</b> 张`}],
+ fw:'支线“打开黑箱”里，会问它到底看了哪一块。'},
+{t:'一枚小图章',on:['pic','stamp','calc'],cfg:{sc:'press'},run:'poke',code:['pic','one'],own:'poke',cam:CAM(),
+ d:'先拿第14层那只企鹅的剪影练手：亮的格子是 1，暗的是 0。图章是九个数，盖在哪儿，就和哪儿的九格一个乘一个，再加起来。这枚图章左边一列是 −1，右边一列是 1：左边暗、右边亮的地方，加出来最大，是 3；一片全亮或者全暗，正好抵消，是 0；反过来是 −3。所以加出来的这个数，就是“这儿和图章有多像”。拖着图章到处盖盖看。',
+ f:()=>['\\text{有多像}=\\sum_{i=1}^{9}\\text{格}_i\\times\\text{章}_i',{say:`盖在第 <b>${Q.r+1}</b> 行、第 <b>${Q.c+1}</b> 列：${Q.mul.filter(v=>v).length?Q.mul.filter(v=>v).map((v,i)=>i?(v<0?' − ':' + ')+Math.abs(v):sg(v).replace('+','')).join('')+' = ':''}<b>${sg(Q.sum).replace('+','')}</b>`}],
+ fw:'两串数一个乘一个再加起来，就是第1层的那一乘，也是注意力里量“有多像”的办法。'},
+{t:'从头盖到尾',on:['pic','stamp','map'],cfg:{sc:'press'},run:'sweep',code:['pic','all'],own:'sweep',cam:CAM(),
+ d:'同一枚图章，从左上角开始，一格一格挪过去，每盖一下记一个数，记满 484 个，就得了一张新图：哪儿有左边，哪儿就亮。换一枚图章，就是换个问题：上边在哪，斜边在哪。这一手叫卷积，记下来的叫特征图。其实还是老朋友 Φ：把图切成 484 张小纸片，一张一行，就是 Φ；图章就是 w；新图就是 Φ @ w。',
+ f:()=>['\\text{新图}=\\Phi\\,w',{say:'Φ：<b>484</b> 行，一行是一张小纸片的 <b>9</b> 格'},{say:`图章“${cfg.w?'自己刻的':SNAME[cfg.st]}”：像的 <b>${Q.pos}</b> 处，正好相反的 <b>${Q.neg}</b> 处`}],
+ fw:'支线“会造样本的网络”里倒过来用：从几个数，画回一张图。'},
+{t:'一枚图章，走遍全图',on:['pic','map','net'],cfg:{sc:'press',at:9*22+7,full:0},run:'link',code:['pic','all','move'],own:'share',cam:CAM(),
+ d:'要是不用图章，新图上的每一格都和原图的 576 格连上，一共要二十七万九千个数。图章只看眼前九格，走到哪儿都用同一枚，加上一个常数，才 10 个数。省的还不只是数：企鹅挪两格，记下来的图跟着挪两格，一点不走样。学会了认左上角的一撇，也就学会了认右下角的一撇。',
+ f:()=>[{say:`全连上：484 × (576 + 1) = <b>279,268</b> 个数`},{say:'一枚图章：9 + 1 = <b>10</b> 个数'},{say:cfg.mv?'企鹅往左挪了两格：新图也往左挪两格，对得上的 <b>一格不差</b>':'点“企鹅挪两格”，看新图怎么变'}],
+ fw:'支线“有记性的网络”里，同一组数走遍每一个时刻，是同一个主意。'},
+{t:'图章自己学出来',on:['desk','set','cls','ans'],cfg:{sc:'read',d:5},run:'train',code:['learn','test'],own:'train',inset:()=>'curve',cam:CAM(),
+ d:'前面的图章是人刻的。认字该刻什么样的？让它自己学：24 枚 5 × 5 的图章，一开始随手乱填；一次看 20 张手写数字，照支线1的办法往低处走，一共一千步，874 个数就定下来了。看它们从一团乱，慢慢有了样子：第 3 枚认一横，第 20 枚认一竖，第 12 枚认一个弯。没见过的 797 张，一开始错九成，最后只错 23 张；直接画线要错 40 张。这不是录像，是你的浏览器当场在练。',
+ f:()=>{const s=cfg.live?cfg.live.n:1000,e=Math.floor(s/50);return [{say:`图章 24 × 26 = 624 个数，合成答案 25 × 10 = 250 个，一共 <b>874</b> 个`},{say:`走了 <b>${th(s)}</b> 步，看过 <b>${F1(s/50)}</b> 轮`},{say:e?`没见过的 797 张，现在错 <b>${HIST[e-1]}</b> 张`:'还没看完一轮，差不多全靠瞎猜'}]},
+ fw:'支线“样本少怎么办”里，学好的图章能搬去认别的东西，不用从头刻。'},
+{t:'只留最像的那一格',on:['desk','set','resp','ans','wire','old'],cfg:{sc:'read',d:5,two:1},run:'stroll',code:['net','ans','old'],own:'stroll',inset:()=>'shift',cam:CAM(),
+ d:'一枚图章在图上盖了 144 个地方，记下 144 个数，只留最大的那个，别的都扔掉：只问有没有，不问在哪。这叫池化。好处是，字挪了地方，最像的那一格跟着挪，留下来的数差不多不变。拖着数字走走看：直接画线的，挪一格就错六成，挪两格错九成；图章网络还是只错百分之三四。',
+ f:()=>{const e=errs();return [{say:`挪了 <b>${Math.max(Math.abs(cfg.dr),Math.abs(cfg.dc))}</b> 格：图章网络说 <b>${Q.k}</b>（${pc(Q.P[Q.k])}），直接画线说 <b>${Q.lk}</b>（${pc(Q.lp[Q.lk])}）`},{say:`797 张都这么挪：图章网络错 <b>${out(e[0])}</b>，直接画线错 <b>${out(e[1])}</b>`}]},
+ fw:'真的网络不一次全扔，每次四格里留一格，多来几次，也就差不多了。'},
+{t:'一层叠一层',on:['stack'],cfg:{sc:'stack',layers:3,pool:1,cell:4},run:'climb',code:['view'],own:'stack',cam:CAM(),
+ d:'一枚 3 × 3 的图章只看得见九格，认得出边，认不出企鹅。那就在记下来的新图上再盖一遍：第二层的一格，看得见底下 5 × 5；第三层，7 × 7。要是每层盖完，四格只留最大的一格，图就缩一半，看得更快：三层就看得见 22 × 22，差不多整只企鹅。底下的认边，中间的认弯和角，上头的认嘴、认脚，一层比一层看得大。',
+ f:()=>[{say:cfg.pool?'每一层：盖一遍，再四格留一格':'每一层：只盖一遍，不缩'},{say:`一格看得见底下：<b>${Q.B.slice().reverse().map(b=>b[2]+' × '+b[2]).join(' → ')}</b>`},{say:`最上面一格，看得见原图的 <b>${Q.see} × ${Q.see}</b>`}],
+ fw:'支线“打开黑箱”里，从上往下倒着找：是哪一块让它这么说。'},
+{t:'叠太深，反而学不会',on:['deep'],cfg:{sc:'deep',L:20},run:'march',code:['tell'],own:'deep',inset:()=>'depth',cam:CAM(),
+ d:'那就多叠几层？拿手写数字试，一层 32 个数。先不练，看看一层层传下去还剩多少：进门的时候，十张能认对九张；传过 10 层，只剩三张；传到 20 层，不到两张，快跟瞎猜差不多了。头尾之间糊成一片，错了也不知道该改谁：20 层的，连学过的都错两成。2015 年有人修了条近路：每层只写改动，原来的照样往下送。这么叠 40 层，学过的差不多一张也不错。',
+ f:()=>['\\text{输出}=\\text{输入}+\\text{改动}',{say:`传到第 ${cfg.L} 层：一层接一层，还认得对 <b>${pc(1-Q.a[cfg.L]/1000)}</b>；抄近路，<b>${pc(1-Q.b[cfg.L]/1000)}</b>`},{say:(d=>d?`练完，学过的：一层接一层错 <b>${d[1]}%</b>，抄近路错 <b>${d[2]}%</b>`:'')(DEEP.find(d=>d[0]===cfg.L))}],
+ fw:'《从 y = kx + b 到 Transformer》里，每一层也都有这么一条近路。'},
+{t:'楼越盖越高',on:['tower'],cfg:{sc:'tower',yr:6},run:'grow',code:['year'],own:'tower',cam:CAM(),
+ d:'一百多万张照片，一千类东西，猜五个都没中才算错。2010、2011 两年，看什么是人挑的，要错四分之一还多。2012 年，AlexNet 叠了 8 层，前 5 层是图章，拿两块显卡练了五六天，一下子从 25.8% 降到 16.4%，大家这才掉过头来做深的。往后楼越盖越高：22 层，6.7%；抄了近路的 152 层，3.57%。人练熟了自己来做，错 5.1%。',
+ f:()=>{const y=YEARS[Math.min(5,cfg.yr-1)];return [{say:`<b>${y[0]}</b> 年第一名：${y[2]?`${y[3]}，<b>${y[2]}</b> 层`:'人挑的特征，不叠层'}，错 <b>${y[1]}%</b>`},{say:'五年里，错的少了 <b>八分之七</b>'}]},
+ fw:'2020 年以后，看图也有不少改用注意力了，近路还在。'}
+];
+const EXPS={
+carve:{t:'自己刻一枚图章',no:1,step:2,on:['pic','stamp','map'],cfg:{sc:'press',w:[0,0,0,0,1,0,0,0,0],st:''},code:['pic','all'],own:'carve',cam:CAM(),
+ d:'点一下图章上的格子，0 变成 1，再点变成 −1，再点变回 0。只有中间是 1，新图就和原图一模一样，只少最外面一圈；九格全填 1，就是数一数这儿亮了几格；左上填 1、右下填 −1，认的是斜着的边。刻一枚只认企鹅脚底板的试试。',
+ f:()=>[{say:`像的 <b>${Q.pos}</b> 处，正好相反的 <b>${Q.neg}</b> 处，没感觉的 <b>${484-Q.pos-Q.neg}</b> 处`},{say:`最像的地方，加出来 <b>${sg(Math.max(...Q.m)).replace('+','')}</b>`}],
+ fw:'认字的那 24 枚，就是机器这么一格一格调出来的，只不过它调得有方向。'},
+mix:{t:'把格子打乱',no:2,step:5,on:['desk','set','resp','ans','wire','old'],cfg:{sc:'read',d:226,two:1,mix:1},code:['net','ans','old'],own:'mix',inset:()=>'mixed',cam:CAM(),
+ d:'拿一张单子，给 144 格换位置，每张图都按同一张单子换。人看过去，全是雪花。直接画线的一点不在乎：重新练一遍，还是错 40 张，一张不多，一张不少。图章网络从错 23 张变成错 59 张。因为图章信一件事：挨在一起的格子有关系。打乱以后，这话就不灵了。',
+ f:()=>[{say:`写的是 <b>${Q.y}</b>：图章网络说 <b>${Q.k}</b>，直接画线说 <b>${Q.lk}</b>`},{say:cfg.mix?`打乱以后重新练：图章网络错 <b>${SCORE.mix}</b> 张，直接画线错 <b>${SCORE.line}</b> 张`:`没打乱：图章网络错 <b>${SCORE.net}</b> 张，直接画线错 <b>${SCORE.line}</b> 张`}],
+ fw:'第14层的“邻居差不多”，说的也是这件事。图里成立，换成一张表格的几列，就未必了。'},
+spin:{t:'转一转，就不认识了',no:3,step:5,on:['desk','set','resp','ans','wire','old'],cfg:{sc:'read',d:5,two:1,deg:30},code:['net','ans','old'],own:'spin',inset:()=>'turn',cam:CAM(),
+ d:'挪一挪不怕，转一转呢？转 15 度，图章网络错 14%；30 度，46%；45 度，八成都错。图章里的一竖就是一竖，斜过来，它没见过。要让它认得，得把转过的也拿来教，一张变好几张，这叫数据增强。拖一拖角度，看它从哪儿开始认错。',
+ f:()=>{const e=errs();return [{say:`转 <b>${cfg.deg}</b> 度：图章网络说 <b>${Q.k}</b>（${pc(Q.P[Q.k])}），直接画线说 <b>${Q.lk}</b>（${pc(Q.lp[Q.lk])}）`},{say:`797 张都这么转：图章网络错 <b>${out(e[0])}</b>，直接画线错 <b>${out(e[1])}</b>`}]},
+ fw:'支线“样本少怎么办”里，一张变好几张，是头一招。'}
+};
+
+/* ---------- 代码面板：复制出去就能跑，跑出来就是页面上的数 ---------- */
+const f4=v=>fmt(v,4).replace('−','-'),HEX=SIL.map(s=>parseInt(s.replace(/\./g,'0').replace(/#/g,'1'),2).toString(16).padStart(6,'0')),stampTx=w=>`np.array([${[0,1,2].map(r=>'['+w.slice(r*3,r*3+3).join(', ')+']').join(', ')}])`;
+function code(){
+  const O=[],add=(k,c,m,v)=>O.push([c,m,v,k]),gp=()=>add('sec',''),sc=cfg.sc;add('imp','import numpy as np');
+  const dice=()=>{add('dice','def 骰子(s):','# 和页面上同一串随机数');add('dice','    while True:');add('dice','        s = s + 0x6D2B79F5 & 0xffffffff; t = (s ^ s >> 15) * (1 | s) & 0xffffffff');add('dice','        t = t + ((t ^ t >> 7) * (61 | t) & 0xffffffff) & 0xffffffff ^ t; yield (t ^ t >> 14) / 2 ** 32')},gau=()=>add('dice','def 高斯(r): return np.sqrt(-2 * np.log(next(r))) * np.cos(2 * np.pi * next(r))'),
+  grab=()=>{add('dice','def 抓(r, n, k):','# n 个里随便抓 k 个');add('dice','    a = list(range(n))');add('dice','    for i in range(k): j = i + int(next(r) * (n - i)); a[i], a[j] = a[j], a[i]');add('dice','    return a[:k]')};
+  if(isPress()){
+    add('pic',`行 = '${HEX.slice(0,12).join(' ')}'`,'# 企鹅的剪影');add('pic',`行 += ' ${HEX.slice(12).join(' ')}'`,'');add('pic',"图 = np.array([[int(b) for b in f'{int(h, 16):024b}'] for h in 行.split()])",'# 24 × 24，亮的是 1');if(cfg.mv&&!X.is(3))add('pic','图 = np.pad(图, ((0, 0), (0, 2)))[:, 2:]','# 往左挪两格');add('pic',`w = ${stampTx(Q.w)}`,'# 图章');gp();
+    if(X.is(1)){add('one',`r, c = ${Q.r}, ${Q.c}`,'# 盖在哪儿');add('one','片 = 图[r:r + 3, c:c + 3]','# 盖住的九格');add('one','print(*片.ravel())',`# 盖住的九格 → ${Q.p.join(' ')}`,1);add('one','print((片 * w).sum())',`# 一个乘一个，再加起来 → ${Q.sum}`,1);return O}
+    add('all','def 切(图): return np.array([图[r:r + 3, c:c + 3].ravel() for r in range(22) for c in range(22)])');add('all','Φ = 切(图)','# 484 张小纸片，一张一行');const m=X.is(3)?press(PENG,Q.w):Q.m;add('all','新 = Φ @ w.ravel()','# 每张小纸片，和图章有多像');add('all','print((新 > 0).sum(), (新 < 0).sum(), 新.max())',`# 像的几处，正好相反的几处，最像的加出来多少 → ${m.filter(v=>v>0).length}, ${m.filter(v=>v<0).length}, ${Math.max(...m)}`,1);
+    if(X.is(3)){gp();add('move','挪 = np.pad(图, ((0, 0), (0, 2)))[:, 2:]','# 企鹅往左挪两格');add('move','新2 = 切(挪) @ w.ravel()','# 还是那枚图章');add('move','print(abs(新2.reshape(22, 22)[:, :20] - 新.reshape(22, 22)[:, 2:]).max())','# 新图也往左挪两格，差多少 → 0',1);add('move','print(484 * (576 + 1), 9 + 1)','# 全连上，一枚图章，各要几个数 → 279268, 10',1)}return O}
+  if(sc==='stack'){add('view','def 看得见(层, 缩):');add('view','    n = 1','# 从最上面一格，倒着往下数');add('view','    for _ in range(层): n = n * (2 if 缩 else 1) + 2','# 四格留一格，翻一倍；盖一遍，多一圈');add('view','    return n');add('view','print(*[看得见(l, 0) for l in (1, 2, 3)])',`# 不缩：叠 1、2、3 层 → ${[1,2,3].map(l=>view('c'.repeat(l))).join(', ')}`,1);add('view','print(*[看得见(l, 1) for l in (1, 2, 3)])',`# 每层缩一半：叠 1、2、3 层 → ${[1,2,3].map(l=>view('cp'.repeat(l))).join(', ')}`,1);return O}
+  if(sc==='tower'){add('year',`错 = {${YEARS.map(y=>y[0]+': '+y[1]).join(', ')}}`,'# 第一名猜五个都没中的，百分之几');add('year',`层 = {${YEARS.map(y=>y[0]+': '+y[2]).join(', ')}}`,'# 叠了几层');add('year','print(1 - 错[2015] / 错[2010])',`# 五年里少错了几成 → ${fmt(1-3.57/28.2,3)}`,1);add('year','print(层[2015] / 层[2012])','# 楼高了几倍 → 19',1);return O}
+  add('load',`url = '${SITE}'`);add('load',"行 = np.genfromtxt(url + 'digits.txt', dtype=str)",'# 手写数字，一行一张');
+  if(sc==='deep'){
+    const L=cfg.L,at=[0,Math.round(L/2),L];dice();gau();grab();gp();add('tell','学 = 抓(骰子(1), 1797, 1000); y = np.array([int(行[i][0]) for i in 学])');add('tell','x = np.array([[int(c, 17) for c in 行[i][1:]] for i in 学]) / 16','# 1,000 张，每张 64 格');add('tell','def 传(层, 近路):');add('tell','    r = 骰子(1); h = x; 错 = []');add('tell','    for l in range(层 + 1):');add('tell','        if l:');add('tell','            n = h.shape[1]; 小 = 层 if 近路 and l > 1 else 1','# 改动从很小开始');add('tell','            W = np.array([高斯(r) for _ in range(n * 32)]).reshape(n, 32) * np.sqrt(2 / n) / 小');add('tell','            u = np.maximum(h @ W, 0); h = h + u if 近路 and l > 1 else u','# 输出 = 输入 + 改动');add('tell','        心 = np.array([h[y == k].mean(0) for k in range(10)])','# 十个数字，各自的平均');add('tell','        错.append((((h[:, None] - 心) ** 2).sum(2).argmin(1) != y).sum())','# 离谁近就认成谁');add('tell','    return 错');gp();
+    add('tell',`a, b = 传(${L}, 0), 传(${L}, 1)`);add('tell',`print(a[0], a[${at[1]}], a[${L}])`,`# 一层接一层：进门、一半、最后，1,000 张错几张 → ${at.map(i=>Q.a[i]).join(', ')}`,1);add('tell',`print(b[0], b[${at[1]}], b[${L}])`,`# 抄近路 → ${at.map(i=>Q.b[i]).join(', ')}`,1);return O}
+  if(X.is(4)){
+    dice();gau();grab();gp();add('load','y = np.array([int(s[0]) for s in 行]); x = np.zeros((1797, 16, 16))','# 放在正中，四周留空，再切成 144 片');add('load','x[:, 4:12, 4:12] = np.array([[int(c, 17) for c in s[1:]] for s in 行]).reshape(-1, 8, 8) / 16');add('load','片 = np.stack([x[:, r:r + 5, c:c + 5].reshape(-1, 25) for r in range(12) for c in range(12)], 1)','');add('load','学 = np.array(抓(骰子(1), 1797, 1000)); 考 = np.setdiff1d(range(1797), 学)');gp();
+    add('learn','r = 骰子(1); w = np.array([高斯(r) for _ in range(600)]).reshape(25, 24) * .06','# 24 枚图章，随手乱填');add('learn','W = np.array([高斯(r) for _ in range(240)]).reshape(24, 10) * .15 / np.sqrt(24)','# 24 个回答，合成 10 个答案');add('learn','P = [w, np.zeros(24), W, np.zeros(10)]; V = [0 * p for p in P]; r = 骰子(5)');add('learn','for t in range(1000):');add('learn','    if t % 50 == 0: 序 = 抓(r, 1000, 1000)','# 看完一轮，重新洗牌');add('learn','    k = 学[序[t % 50 * 20:][:20]]; w, b, W, B = P','# 这一步只看 20 张');add('learn','    h = np.maximum(片[k] @ w + b, 0); 在 = h.argmax(1); 像 = h.max(1)','# 每枚只留最像的那一格');add('learn','    p = np.exp(像 @ W + B); p = p / p.sum(1, keepdims=True)');add('learn','    p[range(20), y[k]] -= 1; p = p / 20; g = (p @ W.T) * (像 > 0)','# 猜得差多少，往回传');add('learn','    格 = 片[k][np.arange(20)[:, None], 在]');add('learn',"    坡 = [np.einsum('nk,nkp->pk', g, 格) + .001 * w, g.sum(0), 像.T @ p + .001 * W, p.sum(0)]");add('learn','    V = [.9 * v - .05 * q for v, q in zip(V, 坡)]; P = [p + v for p, v in zip(P, V)]','# 支线1：趴下来滑');gp();
+    add('test','w, b, W, B = P; 答 = (np.maximum(片[考] @ w + b, 0).max(1) @ W + B).argmax(1)');add('test','print((答 != y[考]).sum(), len(考))',`# 没见过的，错几张，一共几张 → ${SCORE.net}, ${NE}`,1);return O}
+  const i=Q.i;add('load',`字 = np.array([int(c, 17) for c in 行[${i}][1:]]).reshape(8, 8) / 16`,`# 第 ${i+1} 张，写的是 ${Q.y}`);
+  if(cfg.deg){add('load',`转 = np.radians(${cfg.deg}); C, S = np.cos(转), np.sin(转); 大 = np.pad(字, 3); 图 = np.zeros((12, 12))`);add('load','for r in range(12):');add('load','    for k in range(12):');add('load','        i, j = C * (r - 5.5) - S * (k - 5.5) + 6.5, S * (r - 5.5) + C * (k - 5.5) + 6.5','# 转回去，落在哪儿');add('load','        if 0 <= i <= 13 and 0 <= j <= 13:');add('load','            m, n = min(12, int(i)), min(12, int(j)); f, g = i - m, j - n','# 四格按远近匀一匀');add('load','            图[r, k] = np.array([1 - f, f]) @ 大[m:m + 2, n:n + 2] @ np.array([1 - g, g])')}
+  else{const r=2+cfg.dr,c=2+cfg.dc;add('load',`图 = np.zeros((12, 12)); 图[${r}:${r+8}, ${c}:${c+8}] = 字`,cfg.dr||cfg.dc?`# 挪了：往下 ${cfg.dr}，往右 ${cfg.dc}`.replace(/-/g,'−'):'# 放在正中')}
+  if(cfg.mix){dice();grab();add('load','原 = 图; 图 = 图.ravel()[抓(骰子(77), 144, 144)].reshape(12, 12)','# 按一张单子换格子')}const o=cfg.mix?2324:0;
+  add('load',(o?'全':'a')+" = np.loadtxt(url + 'strokes.txt')"+(o?`; a = 全[${o}:]`:''),o?'# 打乱以后，重新练好的数':'# 练好的数');add('load','w, b, W, B = a[:600].reshape(25, 24), a[600:624], a[624:864].reshape(24, 10), a[864:874]');gp();
+  add('net','大 = np.pad(图, 2)');add('net','Φ = np.array([大[r:r + 5, c:c + 5].ravel() for r in range(12) for c in range(12)])','# 144 片，一片 25 格');add('net','像 = np.maximum(Φ @ w + b, 0).max(0)','# 每枚图章，只留最像的那一格');add('net','分 = 像 @ W + B; p = np.exp(分 - 分.max()); p = p / p.sum()','# 24 个回答，合成 10 个答案');gp();
+  add('ans','print(p.argmax(), p.max())',`# 图章网络说是几，几成把握 → ${Q.k}, ${f4(Q.P[Q.k])}`,1);if(!cfg.two)add('ans','print(*np.argsort(-像 * W[:, p.argmax()])[:3] + 1)',`# 说得最响的三枚 → ${Q.top.map(k=>k+1).join(' ')}`,1);
+  if(cfg.two){gp();add('old',`V, c = ${o?'全':'a'}[874:2314].reshape(144, 10), ${o?'全':'a'}[2314:2324]`,'# 直接画线：一格一个分量');add('old',`分 = ${o?'原':'图'}.ravel() @ V + c; q = np.exp(分 - 分.max()); q = q / q.sum()`,o?'# 打不打乱，它答得一样':'');add('old','print(q.argmax(), q.max())',`# 直接画线说是几，几成把握 → ${Q.lk}, ${f4(Q.lp[Q.lk])}`,1)}return O;
+}
+const two=()=>isPress()?{line:1,on:['Φ'],note1:'Φ 的一行，就是图上切下来的一小片；w 就是图章',note2:''}:{line:1,on:['Φ','y'],note1:cfg.sc==='read'?'Φ 是切出来的小片，w 是图章。反复解不动了，就照支线1一步一步走':'一层一层叠起来，每层都是这么一乘',note2:''};
+
+/* ---------- 面板里的按钮、读数 ---------- */
+const seg=(name,a,cur,k)=>`<div class="seg" role="group" aria-label="${name}"><span>${name}</span>${a.map(([v,t])=>`<button type="button" data-${k}="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`,btn=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,btns=(...a)=>`<div class="btns">${a.join('')}</div>`;
+const digs=()=>`<div class="chips ten" role="group" aria-label="换一张">${[...Array(10).keys()].map(k=>`<button type="button" data-d="${k}" class="${cfg.d===k?'on':''}">${k}</button>`).join('')}</div>`,kinds=()=>seg('图章',Object.keys(STAMP).map(k=>[k,SNAME[k]]),cfg.w?'':cfg.st,'st');
+const own={
+  tour:()=>digs()+btns(btn('tour','一张一张认',1),btn('hard','看它认错的')),
+  poke:()=>kinds()+btns(btn('poke','到处盖盖看',1)),
+  sweep:()=>kinds()+btns(btn('sweep','从头盖到尾',1)),
+  share:()=>seg('新图一格',[[0,'只看九格'],[1,'全连上']],cfg.full,'full')+btns(btn('mv',cfg.mv?'企鹅挪回来':'企鹅挪两格',1)),
+  train:()=>btns(btn('train','从头练一遍',1),btn('done','直接看练好的'))+digs(),
+  stroll:()=>digs()+btns(btn('stroll','到处走一走',1),btn('home','放回正中')),
+  stack:()=>seg('几层',[[1,'1'],[2,'2'],[3,'3']],cfg.layers,'layers')+seg('每层盖完',[[1,'缩一半'],[0,'不缩']],cfg.pool,'pool')+btns(btn('climb','从上往下看',1)),
+  deep:()=>seg('几层',[[10,'10'],[20,'20'],[40,'40']],cfg.L,'l')+btns(btn('march','从头传一遍',1)),
+  tower:()=>seg('到',YEARS.map((y,i)=>[i+1,String(y[0])]),cfg.yr,'yr')+btns(btn('grow','从头盖起',1)),
+  carve:()=>`<div class="stamp9" role="group" aria-label="图章的九格">${W3().map((v,i)=>`<button type="button" data-c="${i}" class="${v>0?'up':v<0?'dn':''}" aria-label="第 ${i+1} 格，现在是 ${v}">${String(v).replace('-','−')}</button>`).join('')}</div>`+btns(btn('one9','全填 1'),btn('clear','全填 0'),btn('foot','脚底板'))+kinds(),
+  mix:()=>digs()+btns(btn('mix',cfg.mix?'换回原来的位置':'把格子打乱',1)),
+  spin:()=>digs()+seg('转',[[0,'0°'],[15,'15°'],[30,'30°'],[45,'45°'],[180,'180°']],cfg.deg,'deg')
+};
+function status(){
+  if(isPress()){if(X.is(3))return cfg.full?'<b>这一格，和原图 576 格都连着。</b> 每一格都这么连，数就多得没法看。':'<b>这一格，只连着原图里的九格。</b> 点新图上别的格子，连的是别的九格，图章还是那枚。';if(X.is(1))return `<b>盖出来是 ${sg(Q.sum).replace('+','')}。</b> ${Q.sum===Q.mx?'这儿和图章最像。':Q.sum>0?'有几分像。':Q.sum<0?'和图章正好反着。':'抵消了，图章没感觉。'}`;return `<b>${cfg.n<484?`盖到第 ${cfg.n} 处。`:'盖完了，484 处。'}</b> 蓝的是像，橙的是正好相反，越高越像。`}
+  if(cfg.sc==='read'){if(X.is(4))return cfg.live&&cfg.live.n<1000?`<b>正在练，第 ${th(cfg.live.n)} 步。</b> 墙上的图章一边练一边变。`:'<b>练好了。</b> 蓝的格子要有墨，橙的格子要没墨。指着一枚看看，它替谁说话。';const e=cfg.two?errs():null;if(cfg.two)return `<b>${Q.k===Q.y?'图章网络认对了':`图章网络认成了 ${Q.k}`}，${Q.lk===Q.y?'直接画线也对':`直接画线认成了 ${Q.lk}`}。</b> 绿柱子是图章网络，灰柱子是直接画线。`;return `<b>${Q.k===Q.y?`认对了，是 ${Q.y}。`:`认错了：写的是 ${Q.y}，它说是 ${Q.k}。`}</b> 板子上三个框，是说得最响的三枚图章各自最像的地方。点墙上一枚图章，看它盖在哪。`}
+  if(cfg.sc==='stack')return `<b>最上面亮着的那一格，看得见原图 ${Q.see} × ${Q.see}。</b> 点最上面别的格子，换个地方看。`;
+  if(cfg.sc==='deep')return `<b>${cfg.seen<cfg.L?`传到第 ${Math.floor(cfg.seen)} 层。`:'传到头了。'}</b> 柱子是到这一层还认得对几成。前面一排一层接一层，后面一排有近路。`;
+  const y=YEARS[Math.min(5,cfg.yr-1)];return `<b>${y[0]} 年：${y[3]}，错 ${y[1]}%。</b> 楼有几层，网络就叠几层；旁边红柱子是错了多少。`;
+}
+function ui(){
+  const R=(k,n,t)=>{$('#n'+k).textContent=n;$('#r'+k).textContent=t};let L;
+  if(isPress())L=X.is(1)?[['加起来',sg(Q.sum).replace('+','')],['第几行',String(Q.r+1)],['第几列',String(Q.c+1)],['最像能到',String(Q.mx)]]:X.is(3)?[['一枚图章',cfg.full?'279,268 个数':'10 个数'],['连着',cfg.full?'576 格':'9 格'],['图章',cfg.w?'自己刻的':SNAME[cfg.st]],['新图','484 格']]:[['像的',Q.pos+' 处'],['正好相反',Q.neg+' 处'],['没感觉',484-Q.pos-Q.neg+' 处'],['盖了',cfg.n+' 处']];
+  else if(cfg.sc==='read'){if(X.is(4)){const n=cfg.live?cfg.live.n:1000,e=Math.floor(n/50);L=[['没见过的错',e?HIST[e-1]+' 张':'九成'],['走了',th(n)+' 步'],['看过',F1(n/50)+' 轮'],['一共','874 个数']]}else{const e=cfg.two?errs():null;L=[['图章网络',String(Q.k)],cfg.two?['直接画线',String(Q.lk)]:['把握',pc(Q.P[Q.k],1)],cfg.two?['图章网络错',out(e[0])]:['写的是',String(Q.y)],cfg.two?['直接画线错',out(e[1])]:['没见过的错',out(SCORE.net)]]}}
+  else if(cfg.sc==='stack')L=[['看得见',Q.see+' × '+Q.see],['叠了',cfg.layers+' 层'],['最上面剩',Q.n[cfg.layers]+' × '+Q.n[cfg.layers]],['原图','24 × 24']];
+  else if(cfg.sc==='deep'){const d=DEEP.find(d=>d[0]===cfg.L);const n=Math.min(cfg.L,Math.floor(cfg.seen));L=[['有近路，认对',pc(1-Q.b[n]/1000)],['没近路，认对',pc(1-Q.a[n]/1000)],['有，练完错',d[2]+'%'],['没有，练完错',d[1]+'%']]}
+  else{const y=YEARS[Math.min(5,cfg.yr-1)];L=[['错',y[1]+'%'],['叠了',y[2]?y[2]+' 层':'不叠'],['年份',String(y[0])],['人自己做',HUMAN+'%']]}
+  L.forEach((q,i)=>R(i+1,...q));
+  const S=(id,on,v,t,lab,mx)=>{const s=$('#s'+id);s.disabled=!on;if(mx!==undefined)s.max=mx;s.value=v;$('#v'+id).textContent=on?t:'—';if(lab)$('#l'+id).textContent=lab},read=cfg.sc==='read'&&!X.is(4)&&!cfg.mix;
+  S('R',isPress()||read,isPress()?Q.r:cfg.dr+2,isPress()?`第 ${Q.r+1} 行`:(cfg.dr>0?'往下 ':cfg.dr<0?'往上 ':'')+Math.abs(cfg.dr),isPress()?'盖在第几行':'上下挪几格',isPress()?21:4);S('C',isPress()||read,isPress()?Q.c:cfg.dc+2,isPress()?`第 ${Q.c+1} 列`:(cfg.dc>0?'往右 ':cfg.dc<0?'往左 ':'')+Math.abs(cfg.dc),isPress()?'盖在第几列':'左右挪几格',isPress()?21:4);
+  S('T',read,cfg.deg,cfg.deg+'°');const dp=cfg.sc==='deep',pn=isPress()&&(X.is(2)||X.is('carve')),tw=cfg.sc==='tower',sn=Math.min(cfg.L,Math.floor(cfg.seen));S('P',dp||pn||tw,dp?sn:pn?cfg.n:cfg.yr-1,dp?`第 ${sn} 层`:pn?cfg.n+' 处':YEARS[cfg.yr-1][0]+' 年',tw?'到哪一年':pn?'盖了几处':'传到第几层',dp?cfg.L:pn?484:5);$('#status').innerHTML=status();
+}
+function inset(k,sv,tt){
+  const G='#00F2A9',GR='#94A3B8',B1='#7DD3FC',W=sv.clientWidth||280,Hh=Math.round(118*clamp(W/280,.7,1)),put=h=>{sv.setAttribute('viewBox',`0 0 ${W} ${Hh}`);sv.innerHTML=h},tx=(x,y,s,c=GR,a='middle',b='')=>`<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" fill="${c}" text-anchor="${a}"${b}>${s}</text>`,rc=(x,y,w,h,c,o=1,r=2)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(.5,w).toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="${r}" fill="${c}" fill-opacity="${o}"/>`,bold=' font-weight="700"';
+  if(k==='curve'){tt.innerHTML='没见过的 797 张，错几张';const n=cfg.live?cfg.live.n:1000,e=Math.floor(n/50);PG.chart(sv,{h:118,l:30,x:[0,20],y:[0,800],xt:[[0,'0'],[10,'10 轮'],[20,'20 轮']],yt:[0,400,800],grid:1,lines:[{p:[[0,SCORE.line],[20,SCORE.line]],c:'#64748B',dash:'4 3'},{p:[[0,718],...HIST.slice(0,e).map((v,i)=>[i+1,v])],c:G,w:2}],dots:[{x:e,y:e?HIST[e-1]:718,c:G,r:3.6}]})}
+  else if(k==='shift'){                                             // 挪 25 种，两张小地图：错得越多越红
+    tt.innerHTML=TALL?'挪到哪儿，错几成':'挪到哪儿，797 张错几成';const c=Math.min((Hh-20)/5,(W-30)/11),x0=[6,W/2+8];let h='';[0,1].forEach(b=>{h+=tx(x0[b]+c*2.5,10,b?'直接画线':'图章网络',b?'#CBD5E1':G);for(let r=-2;r<=2;r++)for(let q=-2;q<=2;q++){const v=MAPS[(r+2)*5+q+2][b]/NE,on=r===cfg.dr&&q===cfg.dc;h+=rc(x0[b]+(q+2)*c,16+(r+2)*c,c-1.5,c-1.5,'#F43F5E',.08+.85*v,2)+(TALL&&!on?'':tx(x0[b]+(q+2.5)*c-.7,16+(r+2.5)*c+(TALL?4:3),Math.round(v*100),v>.5?'#fff':'#CBD5E1','middle',on?bold:''));if(on)h+=`<rect x="${x0[b]+(q+2)*c}" y="${16+(r+2)*c}" width="${c-1.5}" height="${c-1.5}" rx="2" fill="none" stroke="${G}" stroke-width="2"/>`}});put(h)}
+  else if(k==='mixed'){tt.innerHTML='797 张错几张';const row=[['图章网络，原样',SCORE.net,G],['图章网络，打乱',SCORE.mix,G],['直接画线，原样',SCORE.line,'#94A3B8'],['直接画线，打乱',SCORE.line,'#94A3B8']];put(row.map(([n,v,c],i)=>{const y=Hh*(.13+i*.235),w=v/60*(W-138),on=(i%2)===cfg.mix;return tx(92,y+4,n,on?'#E2E8F0':GR,'end')+rc(99,y-5.5,w,12,c,on?1:.45)+tx(105+w,y+4,v,on?'#E2E8F0':GR,'start',bold)}).join(''))}
+  else if(k==='turn'){tt.innerHTML='转几度，错几成';PG.chart(sv,{h:118,l:34,x:[0,180],y:[0,1],xt:[[0,'0°'],[45,'45°'],[90,'90°'],[180,'180°']],yt:[[0,'0'],[.5,'50%'],[1,'100%']],grid:1,vs:[{x:cfg.deg,c:'#0E7F66',dash:'3 3'}],lines:[{p:TURNS.map((v,i)=>[i*15,v[1]/NE]),c:'#94A3B8',w:1.8},{p:TURNS.map((v,i)=>[i*15,v[0]/NE]),c:G,w:2.2}]})}
+  else{tt.innerHTML='练完以后，学过的错几成';const x=v=>Math.log2(v);PG.chart(sv,{h:118,l:34,x:[x(2),x(46)],y:[0,.8],xt:DEEP.map(d=>[x(d[0]),d[0]===40?'40 层':String(d[0])]),yt:[[0,'0'],[.4,'40%'],[.8,'80%']],grid:1,lines:[{p:DEEP.map(d=>[x(d[0]),d[1]/100]),c:B1,w:2},{p:DEEP.map(d=>[x(d[0]),d[2]/100]),c:G,w:2.2}],dots:[1,2].map(j=>{const d=DEEP.find(d=>d[0]===cfg.L);return {x:x(d[0]),y:d[j]/100,c:j>1?G:B1,r:3.8}})})}
+}
+
+/* ---------- 3D ---------- */
+const E={},MINT=0x00F2A9,ICE=0xEAF4FF,DARK=0x1A2640,STEEL=0x7F9AC4,DN=PG.dir(.02,TALL?1.05:.88,1),DP=PG.dir(.02,TALL?1.1:1.2,1),DS=PG.dir(TALL?.1:-.1,TALL?.85:.6,1),DF=PG.dir(.02,TALL?.5:.38,1),c0=new THREE.Color(),M4=new THREE.Matrix4(),lam=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o}),flat=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o}),ease=k=>k<=0?0:k>=1?1:1-(1-k)**3,sm=k=>k<=0?0:k>=1?1:k*k*(3-2*k),sgnC=(v,mx)=>{NV.signColor(v,mx,c0);return c0.getHex()},inkC=new THREE.Color(0x1E2B48),inkI=new THREE.Color(ICE),magC=v=>c0.copy(inkC).lerp(inkI,clamp(v,0,1)**.75).getHex(),HX=c=>'#'+c.toString(16).padStart(6,'0');
+// 平放的板子：o 是中心，w 多宽，n 格一边。at 是第 r 行 c 列的正中（第 0 行在最里面）
+const PIC=TALL?{o:[0,0,-2.35],w:5.2,n:24}:{o:[-3.5,0,.1],w:5.9,n:24},MAP=TALL?{o:[0,0,3.2],w:5.2*22/24,n:22}:{o:[3.2,0,.1],w:5.9*22/24,n:22},DESK=TALL?{o:[-2,0,.1],w:3.6,n:12}:{o:[-4.15,0,1.95],w:3.8,n:12},RESP=TALL?{o:[2.05,0,.35],w:3.1,n:12}:{o:[-.25,0,2.2],w:3,n:12};
+const at=(B,r,c,y=0)=>V3(B.o[0]-B.w/2+(c+.5)*B.w/B.n,B.o[1]+y,B.o[2]-B.w/2+(r+.5)*B.w/B.n),cellOf=(B,p)=>{const c=Math.floor((p.x-B.o[0]+B.w/2)/B.w*B.n),r=Math.floor((p.z-B.o[2]+B.w/2)/B.w*B.n);return r>=0&&c>=0&&r<B.n&&c<B.n?[r,c]:null};
+const C9=TALL?{w:1.45,p:[[-1.85,1.6],[0,1.6],[1.85,1.6]],s:[0,3.75],op:[[-.92,1.6],[.92,1.6]]}:{w:2,p:[[1.75,-1.6],[4.85,-1.6],[1.75,1.7]],s:[4.85,1.7],op:[[3.3,-1.6],[.38,1.7]]},CB=i=>({o:[C9.p[i][0],0,C9.p[i][1]],w:C9.w,n:3}),SC=TALL?.33:.36,SH=TALL?1.5:1.65;      // 旁边三张九格的小台子；悬着的图章每格多大、多高
+const WL=TALL?{x:0,z:-3.35,cols:8,rows:3,p:.99,q:1.2}:{x:-2.15,z:-1.6,cols:8,rows:3,p:1.02,q:1.22},TILT=.5;WL.y=.4+WL.rows*WL.q/2*Math.cos(TILT);const LX=k=>(k%WL.cols-(WL.cols-1)/2)*WL.p,LY=k=>((WL.rows-1)/2-Math.floor(k/WL.cols))*WL.q+.08,wpos=(k,dx=0,dy=0,dz=.1)=>{const y=LY(k)+dy;return V3(WL.x+LX(k)+dx,WL.y+y*Math.cos(TILT)+dz*Math.sin(TILT),WL.z-y*Math.sin(TILT)+dz*Math.cos(TILT))};
+const AN=TALL?{x:-.1,w:7.3,z:[4.35,3.1],h:1.15}:{x:4.35,w:4.4,z:[3.1,1.75],h:1.3},ax=k=>AN.x-AN.w/2+(k+.5)*AN.w/10;
+const SK=TALL?{p:[[0,0,3],[0,1.3,-.4],[0,2.5,-3],[0,3.5,-5]],w:[4.9,3.7,2.7,1.9]}:{p:[[-4,0,1.9],[-.15,1.5,.1],[2.75,2.75,-.5],[4.9,3.7,-.9]],w:[4.9,3.9,2.9,2.1]},FL=TALL?{p:[[0,0,3.6],[0,1.4,.1],[0,2.8,-3.2],[0,4.2,-6.4]],w:[4.6,4.6,4.6,4.6]}:{p:[[-4.4,0,1.5],[-1.4,1.55,.5],[1.6,3.1,-.5],[4.6,4.65,-1.5]],w:[3.9,3.9,3.9,3.9]},SB=l=>{const g=cfg.pool?SK:FL;return {o:g.p[l],w:g.w[l],n:Q.n?Q.n[l]:24}};
+const DW=TALL?5.8:11,DH=TALL?2.5:3,DZ=TALL?[2.2,-1.6]:[1.5,-1.3],dx=l=>-DW/2+(l+.5)*DW/(cfg.L+1),TX=i=>(i-2.5)*(TALL?1:2.05),FH=TALL?.036:.036,EH=TALL?.085:.1;
+const b3=PG.b3,bb=(B,h=.4,f=.25)=>b3(B.o[0]-B.w/2-.1,B.o[0]+B.w/2+.1,B.o[1]-.1,B.o[1]+h,B.o[2]-B.w/2-.1,B.o[2]+B.w/2+f);
+const BOX={press:()=>X.is(1)?[bb(PIC,1.7),TALL?b3(-2.6,2.6,-.1,.8,.7,4.3):b3(.1,6,-.1,1.2,-3.1,2.9)]:[bb(PIC,1.7),bb(MAP,.9,.45)],
+  read:()=>{const h=WL.rows*WL.q/2,w=WL.cols*WL.p/2,b=[b3(WL.x-w-.05,WL.x+w+.05,WL.y-h*.88,WL.y+h*.88+.15,WL.z-h*.48,WL.z+h*.48),bb(DESK,.4,.5)];b.push(b3(AN.x-AN.w/2-.1,AN.x+AN.w/2+(TALL?.3:.9),-.1,AN.h+.35,AN.z[1]-.3,AN.z[0]+.75));return b},
+  stack:()=>[0,1,2,3].slice(0,cfg.layers+1).map(l=>bb(SB(l),.5,.45)),deep:()=>[b3(-DW/2-(TALL?.2:.75),DW/2+(TALL?.2:1.75),-.3,DH+.6,DZ[1]-.4,DZ[0]+(TALL?1.15:.75))],tower:()=>[b3(TX(0)-(TALL?.5:.95),TX(5)+(TALL?.55:2.2),-.35,152*FH+(TALL?.95:1),-.6,1.1)]};
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:TALL?-4:-2.4,maxParticles:500,particleSize:.045});X.S=S;MV.view(S,'raised',{fov:30});
+  press3(S);read3(S);stack3(S);deep3(S);tower3(S);S.box('all',{x:0,y:1.4,w:14,h:9});MV.stars(S);S.hover(hover);hands(S);S.onFrame(frame);return S;
+}
+const slab=(S,g,B,p=.24)=>MV.island(S,{group:g,x:B.o[0],y:B.o[1]-.02,z:B.o[2],w:B.w+p,d:B.w+p,top:'body',delay:-1}),grid=(S,g,B,o={})=>PG.field(S,{group:g,nx:B.n,nz:B.n,w:B.w,d:B.w,x:B.o[0],y:B.o[1],z:B.o[2],gap:.9,speed:9,...o}),lay=(F,f,now)=>F.set((i,j)=>f(F.nz-1-j,i),now||E.snap);      // f(第几行, 第几列) → [多高, 颜色]
+// 在板子上描一个框：从第 r 行 c 列起，高 h 格、宽 w 格；k 是用到第几根棍子
+const rim=(L,k,B,r,c,h,w,y,col,sz)=>{const s=B.w/B.n,x0=B.o[0]-B.w/2+c*s,z0=B.o[2]-B.w/2+r*s,x1=x0+w*s,z1=z0+h*s,Y=B.o[1]+y,P=[V3(x0,Y,z0),V3(x1,Y,z0),V3(x1,Y,z1),V3(x0,Y,z1)];P.forEach((p,i)=>L.set(k+i,p,P[(i+1)%4],col,sz));return P};
+function press3(S){
+  slab(S,'pic',PIC);E.pic=grid(S,'pic',PIC);slab(S,'map',MAP);E.map=grid(S,'map',MAP,{speed:13});E.mr=PG.bars(S,{group:'map',n:4,size:.045,color:MINT});
+  E.sg=new THREE.Group();E.sb=[...Array(9)].map((_,i)=>{const b=MV.boxMesh(SC*.92,.16,SC*.92,lam(0xffffff,{emissive:0x0B1A33,emissiveIntensity:.5}),(i%3-1)*SC,0,(Math.floor(i/3)-1)*SC);E.sg.add(b);return b});E.sg.add(MV.boxMesh(SC*3.16,.05,SC*3.16,lam(0x3A4C72),0,-.09,0));S.add('stamp',E.sg);E.sl=PG.bars(S,{group:'stamp',n:8,size:.035,color:MINT});E.sp=[4,6];
+  E.pt=S.label('<b>原图</b>，24 × 24',[PIC.o[0],0,PIC.o[2]+PIC.w/2+.34],{group:'pic',when:()=>!TALL||!X.is(1)&&false});E.mt=S.label('',[MAP.o[0],0,MAP.o[2]+MAP.w/2+.34],{group:'map'});
+  const T=['盖住的九格','图章','乘出来的九个数'];E.g9=[0,1,2].map(i=>{const B=CB(i);slab(S,'calc',B,.14);const F=grid(S,'calc',B,{gap:.92,speed:11});F.lb=[...Array(9)].map((_,k)=>S.label('',at(B,Math.floor(k/3),k%3,.4),{group:'calc',cls:'num'}));S.label(`<b>${TALL&&i>1?'乘出来的':T[i]}</b>`,[B.o[0],.15,B.o[2]-C9.w/2-.34],{group:'calc'});return F});
+  ['×','='].forEach((t,i)=>S.label(`<b>${t}</b>`,[C9.op[i][0],.1,C9.op[i][1]],{group:'calc',cls:'big'}));E.sm=PG.field(S,{group:'calc',nx:1,nz:1,w:.72,d:.72,x:C9.s[0],y:0,z:C9.s[1],gap:1,speed:9});slab(S,'calc',{o:[C9.s[0],0,C9.s[1]],w:.72,n:1},.2);E.sn=S.label('',[C9.s[0],1,C9.s[1]],{group:'calc',cls:'big'});S.label('<b>加起来</b>',TALL?[C9.s[0]-1.05,.05,C9.s[1]]:[C9.s[0],.02,C9.s[1]+.72],{group:'calc'});
+  E.cl=PG.curves(S,{group:'calc',n:9,m:12,opacity:.75});E.nw=PG.curves(S,{group:'net',n:576,m:9,opacity:.5});
+}
+function read3(S){
+  slab(S,'desk',DESK);E.dk=grid(S,'desk',DESK,{speed:12});E.df=PG.bars(S,{group:'resp',n:12,size:.045});E.dl=S.label('',[DESK.o[0],0,DESK.o[2]+(DESK.w/2+(TALL?.22:.32))*(TALL?-1:1)],{group:'desk'});
+  slab(S,'resp',RESP);E.rs=grid(S,'resp',RESP,{speed:11});E.rl=S.label('',[RESP.o[0],0,RESP.o[2]+(RESP.w/2+(TALL?.22:.32))*(TALL?-1:1)],{group:'resp'});E.rm=S.label('',[0,-9,0],{group:'resp',cls:'num'});
+  // 图章墙：24 枚，每枚 5 × 5；下面一小条是这张图上最像的地方有多像
+  const g=E.wg=new THREE.Group(),im=(geo,m,n)=>{const q=new THREE.InstancedMesh(geo,m,n);q.frustumCulled=false;for(let i=0;i<n;i++)q.setColorAt(i,c0.set(DARK));g.add(q);return q},bx=new THREE.BoxGeometry(1,1,1),s=.168;g.position.set(WL.x,WL.y,WL.z);g.rotation.x=-TILT;
+  E.wp=im(bx,lam(0xffffff),K);E.wc=im(bx,lam(0xffffff,{emissive:0xffffff,emissiveIntensity:.06}),K*25);E.wm=im(bx.clone().translate(.5,0,0),flat(0xffffff),K);
+  for(let k=0;k<K;k++){E.wp.setMatrixAt(k,M4.makeScale(.92,.92,.05).setPosition(LX(k),LY(k),-.03));for(let u=0;u<25;u++)E.wc.setMatrixAt(k*25+u,M4.makeScale(s*.93,s*.93,.09).setPosition(LX(k)+(u%5-2)*s,LY(k)+(2-Math.floor(u/5))*s,.03))}S.add('set',g);E.wv=new Float64Array(K);E.wt=new Float64Array(K);
+  E.wn=[...Array(K)].map((_,k)=>S.label(String(k+1),wpos(k,-.36,-.53),{group:'set',cls:'sm',minPPU:TALL?18:30,when:()=>!TALL||!X.is(4)}));E.wk=[...Array(K)].map((_,k)=>S.label('',wpos(k,.36,-.53),{group:'cls',cls:'num'}));E.wf=PG.bars(S,{group:'set',n:12,size:.045,color:MINT});
+  // 十个答案：前排图章网络，后排直接画线
+  [['an','ans',0],['ol','old',1]].forEach(([n,g,i])=>{const z=AN.z[i];MV.island(S,{group:g,x:AN.x,y:-.02,z,w:AN.w+.2,d:.72,top:'body',delay:-1});E[n]=PG.field(S,{group:g,nx:10,nz:1,w:AN.w,d:.46,x:AN.x,y:0,z,gap:.74,speed:9});E[n].gx=.74;S.label(`<b>${i?'直接画线':'图章网络'}</b>`,TALL?[AN.x+AN.w/2-.4,AN.h*.9,z]:[AN.x+AN.w/2+.5,.12,z],{group:g,cls:i?'':'ac'});E[n+'t']=S.label('',[0,-9,0],{group:g,cls:'num'})});
+  E.ad=[...Array(10)].map((_,k)=>S.label(String(k),[ax(k),0,AN.z[0]+.5],{group:'ans',cls:'sm'}));E.wr=PG.curves(S,{group:'wire',n:K*2,m:15,opacity:.8});
+}
+function stack3(S){
+  E.sk=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),lam(0xffffff),2304);E.sk.frustumCulled=false;for(let i=0;i<2304;i++)E.sk.setColorAt(i,c0.set(DARK));S.add('stack',E.sk);E.sc=[0,1,2,3].map(()=>{const b=new THREE.Group();b.add(MV.boxMesh(1,.14,1,MV.mat('body'),0,-.09,0),MV.boxMesh(.8,.16,.8,MV.mat('foot'),0,-.24,0));S.add('stack',b);return b});
+  E.so=PG.bars(S,{group:'stack',n:28,size:.05,color:MINT});E.ss=[0,1,2,3].map(()=>S.label('',[0,-9,0],{group:'stack'}));E.cv=9;
+}
+function deep3(S){
+  DZ.forEach((z,i)=>{MV.island(S,{group:'deep',x:0,y:-.02,z,w:DW+.3,d:TALL?1:1.05,top:'body',delay:-1});S.label(i?'<b>抄近路</b>':'<b>一层接一层</b>',TALL?[0,-.02,z+(i?.72:.98)]:[DW/2+1.05,.12,z],{group:'deep',cls:i?'ac':''})});
+  E.dp=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),lam(0xffffff),82);E.dp.frustumCulled=false;for(let i=0;i<82;i++)E.dp.setColorAt(i,c0.set(DARK));S.add('deep',E.dp);E.da=PG.bars(S,{group:'deep',n:40*8,size:.032,color:MINT});E.db=PG.balls(S,{group:'deep',n:2,r:TALL?.1:.13,glow:true});
+  E.dv=[0,1].map(()=>S.label('',[0,-9,0],{group:'deep',cls:'num'}));E.dn=[0,1,2,3,4].map(()=>S.label('',[0,-9,0],{group:'deep',cls:'sm'}));E.dg=PG.bars(S,{group:'deep',n:60,size:.022,color:0xF43F5E});S.label(TALL?'瞎猜':'瞎猜<br>10%',TALL?[DW/2-.35,DH*.1+.18,DZ[0]+.4]:[-DW/2-.5,DH*.1,DZ[0]+.3],{group:'deep',cls:'sm'});
+}
+function tower3(S){
+  const n=YEARS.reduce((s,y)=>s+y[2],0);MV.island(S,{group:'tower',x:0,y:-.02,z:.1,w:TX(5)-TX(0)+(TALL?1:1.9),d:1.9,top:'body',delay:-1});
+  E.tf=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),lam(0xffffff),n);E.tf.frustumCulled=false;for(let i=0;i<n;i++)E.tf.setColorAt(i,c0.set(DARK));S.add('tower',E.tf);E.tl=YEARS.flatMap((y,i)=>[...Array(y[2])].map((_,f)=>[i,f]));
+  E.te=PG.field(S,{group:'tower',nx:6,nz:1,w:TX(5)-TX(0)+(TX(1)-TX(0)),d:TALL?.24:.4,x:TALL?.24:.55,y:0,z:.35,gap:TALL?.24:.2,speed:6});E.ty=YEARS.map((y,i)=>S.label('',[TX(i)+(TALL?0:.1),-.05,1.3],{group:'tower'}));E.tp=YEARS.map(()=>S.label('',[0,-9,0],{group:'tower',cls:'num'}));E.tq=YEARS.map(()=>S.label('',[0,-9,0],{group:'tower',cls:'num'}));
+  E.th=PG.bars(S,{group:'tower',n:40,size:.028,color:0xFFD977});for(let i=0,a=TX(0)-(TALL?.4:.7),w=(TX(5)+(TALL?.45:.85)-a)/40;i<40;i++)E.th.set(i,V3(a+i*w,HUMAN*EH,.62),V3(a+(i+.55)*w,HUMAN*EH,.62));E.th.end(40);S.label(TALL?`黄线是人自己做：错 ${HUMAN}%`:`<b>人自己做</b><br>错 ${HUMAN}%`,TALL?[TX(1)+.55,4.1,0]:[TX(5)+1.65,HUMAN*EH,.62],{group:'tower',cls:'hum'});
+  E.pg=PG.flock(S,{group:'tower',data:YEARS.map((_,i)=>({i,sp:0,isl:0,sex:1,v:[46,18,200,4300]})),size:TALL?.42:.5,seed:4});YEARS.forEach((_,i)=>E.pg.put(i,V3(TX(i)-(TALL?.2:.35),0,0)));
+}
+
+/* 盖图章那几步 */
+function drawPress(){
+  const m=Q.m,mx=Q.mx,w=Q.w,net=X.is(3);lay(E.pic,(r,c)=>{const v=Q.img[r*24+c];return [v?.2:.05,v?0xDDEBFA:0x22304F]});
+  if(X.vis('map')){lay(E.map,(r,c)=>{const k=r*22+c,v=m[k];return k<cfg.n?[.05+.72*Math.abs(v)/mx,Math.abs(v)<1e-9?0x26344F:sgnC(v,mx)]:[.02,0x182238]});rim(E.mr,0,MAP,Q.r,Q.c,1,1,.12+.72*Math.abs(Q.sum)/mx,MINT);E.mr.end(4);E.mt.el.innerHTML=`<b>新图</b>${TALL?'':'，22 × 22'}：${cfg.w?'自己刻的':SNAME[cfg.st]}`}
+  const mw=Math.max(1,...w.map(Math.abs));E.sb.forEach((b,i)=>{b.material.color.set(w[i]?sgnC(w[i]===0?0:Math.sign(w[i])*(.35+.65*Math.abs(w[i])/mw),1):0x31415F);b.scale.y=.12+.2*Math.abs(w[i])/mw;b.position.y=b.scale.y/2-.06});
+  if(X.vis('calc')){const v=[Q.p,w,Q.mul],h=[.3,.12+0*mw,.3];v.forEach((a,i)=>{const t=i?Math.max(1,...a.map(Math.abs)):1;lay(E.g9[i],(r,c)=>{const q=a[r*3+c];return [q?.12+.2*Math.abs(q)/t:.06,i?q?sgnC(Math.sign(q)*(.4+.6*Math.abs(q)/t),1):0x26344F:q?0xDDEBFA:0x22304F]});a.forEach((q,k)=>{const l=E.g9[i].lb[k];l.el.textContent=String(q).replace('-','−');l.el.style.color=!i&&q?'#0B1629':q?'#F8FAFC':'#7D8FB0';l.p.y=(q?.12+.2*Math.abs(q)/t:.06)+.02})});
+    const H2=.05+1.05*Math.abs(Q.sum)/Q.mx;E.sm.set(()=>[H2,Q.sum?sgnC(Q.sum,Q.mx):0x31415F],E.snap);E.sn.el.innerHTML=`<b>${sg(Q.sum).replace('+','')}</b>`;E.sn.p.y=H2+.28;
+    for(let i=0;i<9;i++){const a=at(PIC,Q.r+Math.floor(i/3),Q.c+i%3,.24),b=at(CB(0),Math.floor(i/3),i%3,.3),q=a.clone().add(b).multiplyScalar(.5);q.y+=TALL?.5:1;E.cl.set(i,bez(a,q,b,12),Q.p[i]?0x9CC9F2:0x3C4F75,.8)}E.cl.end()}
+  if(net){const b=at(MAP,Q.r,Q.c,.1+.72*Math.abs(Q.sum)/mx);for(let i=0;i<576;i++){const k=cfg.full?i:i<9?(Q.r+Math.floor(i/3))*24+Q.c+i%3:-1;if(k<0){E.nw.set(i,[V3(0,-60,0)],0,0);continue}const a=at(PIC,Math.floor(k/24),k%24,.2),q=a.clone().add(b).multiplyScalar(.5),v=cfg.full?0:w[i];q.y+=1.5;E.nw.set(i,bez(a,q,b,9),cfg.full?0x9AA9D6:v>0?0x3B9ED8:v<0?0xE69156:0x5C6F96,cfg.full?.28:1)}E.nw.end()}
+  if(E.snap||NV.RM)E.sp=[Q.r,Q.c];
+}
+const bez=(a,m,b,n)=>[...Array(n)].map((_,i)=>{const u=i/(n-1),k=1-u;return V3(k*k*a.x+2*k*u*m.x+u*u*b.x,k*k*a.y+2*k*u*m.y+u*u*b.y,k*k*a.z+2*k*u*m.z+u*u*b.z)});
+function putStamp(){                                                 // 图章悬在它盖的地方上面，四条腿连着盖住的那一块
+  const [r,c]=E.sp,p=at(PIC,r+1,c+1,SH),h=SC*1.5;E.sg.position.copy(p);const P=rim(E.sl,0,PIC,r,c,3,3,.26);[[-h,-h],[h,-h],[h,h],[-h,h]].forEach(([x,z],i)=>E.sl.set(4+i,P[i],V3(p.x+x,p.y-.1,p.z+z),0x2C8F78,.018));E.sl.end(8);
+}
+/* 认字那几步 */
+const focus=()=>cfg.k>=0?[cfg.k]:Q.top;
+function drawRead(){
+  const o=Q.o,ks=focus(),k0=ks[0],learn=X.is(4);lay(E.dk,(r,c)=>{const v=Q.x[r*H+c];return [.05+.26*v,v>.02?magC(.12+.88*v):0x1E2B48]});E.dl.el.innerHTML=learn&&E.run?`正在看第 <b>${th(E.sch?E.sch.n:0)}</b> 步的一张`:`写的是 <b>${Q.y}</b>`;
+  paintSet();
+  if(X.vis('resp')||E.snap){const all=Q.all,mx=Math.max(1e-9,o.m[k0]);lay(E.rs,(r,c)=>{const v=all[(r*H+c)*K+k0],b=o.m[k0]>0&&o.at[k0]===r*H+c;return [.03+.8*v/mx*(o.m[k0]>0?1:0),b?MINT:v>0?magC(.06+.6*v/mx):0x1E2B48]});
+    let n=0;ks.forEach((k,i)=>{if(o.m[k]<=0)return;const r=Math.floor(o.at[k]/H)-2,c=o.at[k]%H-2;rim(E.df,n,DESK,r,c,5,5,.36+i*.012,i?0x1B8E74:MINT,i?.028:.05);n+=4});E.df.end(n);
+    E.rl.el.innerHTML=TALL?`<b>第 ${k0+1} 枚</b>，144 处`:`<b>第 ${k0+1} 枚图章</b>，144 处各有多像`;const p=at(RESP,Math.floor(o.at[k0]/H),o.at[k0]%H,1.02);if(o.m[k0]>0){E.rm.el.innerHTML=`只留它 <b style="color:#00F2A9">${F2(o.m[k0])}</b>`;E.rm.p.copy(p)}else E.rm.p.y=-9}
+  if(X.vis('ans')||E.snap)[['an',Q.P,Q.k,MINT],['ol',Q.lp,Q.lk,0xA9B8D0]].forEach(([n,P,k,col])=>{E[n].set(i=>[.03+AN.h*P[i],i===k?col:n==='an'?0x2F6F78:0x4B5B7A],E.snap);const l=E[n+'t'];l.el.innerHTML=`<b>${k}</b>${TALL?'':'　'+pc(P[k])}`;l.el.style.color=k===Q.y?'#E2E8F0':'#FF9DB0';l.p.set(ax(k),AN.h*P[k]+.24,AN.z[n==='an'?0:1])});
+  E.ad.forEach((l,k)=>{l.el.className='lb '+(k===Q.y?'ac':'sm')});if(X.vis('wire')||E.snap)wires();
+}
+function paintSet(){                                                 // 墙上的图章：蓝的格子要有墨，橙的要没墨
+  const p=Q.p.w,ks=X.is(4)?cfg.k>=0?[cfg.k]:[]:focus();for(let k=0;k<K;k++){const on=ks.includes(k);let mx=.36;for(let u=0;u<25;u++)mx=Math.max(mx,Math.abs(p[u*K+k]));E.wp.setColorAt(k,c0.set(on?0x35507F:0x22304F));for(let u=0;u<25;u++)E.wc.setColorAt(k*25+u,c0.set(sgnC(p[u*K+k],mx)));E.wt[k]=Q.o.m[k]}E.wp.instanceColor.needsUpdate=E.wc.instanceColor.needsUpdate=true;
+  let n=0;ks.forEach((k,i)=>{const P=[[-.47,-.47],[.47,-.47],[.47,.47],[-.47,.47]].map(([x,y])=>wpos(k,x,y,.02));P.forEach((a,j)=>E.wf.set(n++,a,P[(j+1)%4],i?0x1B8E74:MINT,i?.03:.045))});E.wf.end(n);if(X.vis('cls'))E.wk.forEach((l,k)=>{const w=[...Array(10).keys()].map(j=>Q.p.W[k*10+j]);l.el.innerHTML=`<b style="color:#00F2A9">${best(w)}</b>`});
+  if(E.snap||NV.RM)E.wv.set(E.wt);E.wd=true;
+}
+function putMeters(){const mx=Math.max(2.5,...E.wt);for(let k=0;k<K;k++){E.wm.setMatrixAt(k,M4.makeScale(Math.max(.002,.56*E.wv[k]/mx),.075,.05).setPosition(LX(k)-.22,LY(k)-.53,.02));E.wm.setColorAt(k,c0.set(magC(.25+.75*E.wv[k]/mx)))}E.wm.instanceMatrix.needsUpdate=true;E.wm.instanceColor.needsUpdate=true}
+function wires(){                                                    // 板子上最像的那一格 → 那枚图章 → 它替谁说话
+  const o=Q.o,ks=new Set(focus()),W=Q.p.W,mx=Math.max(...Q.con.map(c=>Math.abs(c[0])))||1,t=V3(ax(Q.k),AN.h*Q.P[Q.k]*.5+.1,AN.z[0]);for(let k=0;k<K;k++){const on=ks.has(k),a=at(DESK,Math.floor(o.at[k]/H),o.at[k]%H,.3),b=wpos(k,0,-.3,.12),c=wpos(k,0,-.5,.12),v=o.m[k]*W[k*10+Q.k],g=on?1:cfg.k>=0?.04:.13;
+    if(o.m[k]<=0){E.wr.set(k,[V3(0,-60,0)],0,0);E.wr.set(K+k,[V3(0,-60,0)],0,0);continue}const m1=a.clone().add(b).multiplyScalar(.5),m2=c.clone().add(t).multiplyScalar(.5);m1.y+=.5;m1.z+=.5;m2.y+=.7;m2.z+=.6;E.wr.set(k,bez(a,m1,b,15),0x9FD0F5,g);E.wr.set(K+k,bez(c,m2,t,15),v>=0?0x3B9ED8:0xE69156,Math.max(g*(.35+.65*Math.abs(v)/mx),on?.55:0))}E.wr.end();
+}
+function sparks(d=0){if(NV.RM||!X.S||!X.vis('wire'))return;const o=Q.o,C=NV.colors(),t=V3(ax(Q.k),.3,AN.z[0]);focus().forEach((k,i)=>{if(o.m[k]<=0)return;const a=at(DESK,Math.floor(o.at[k]/H),o.at[k]%H,.3),b=wpos(k);for(let j=0;j<4;j++){X.S.spark(a,b,{delay:d+j*.06+i*.08,color:C.ice,dur:.55});X.S.spark(b,t,{delay:d+.5+j*.06+i*.08,color:o.m[k]*Q.p.W[k*10+Q.k]>=0?C.cP:C.cN,dur:.55})}})}
+/* 叠起来 */
+function drawStack(){
+  const a=[];let n=0;for(let l=0;l<4;l++){const on=l<=cfg.layers,B=SB(l),b=E.sc[l];b.position.set(...B.o);b.scale.set(B.w+.2,1,B.w+.2);b.position.y-=.01;b.visible=on;b.userData.nvManual=true;E.ss[l].when=on?null:()=>false;if(!on)continue;const s=B.w/B.n,M=Q.maps[l],R=Q.B[l],top=l===cfg.layers;E.ss[l].el.innerHTML=l?`<b>第 ${l} 层</b>，${B.n} × ${B.n}`:`<b>原图</b>，24 × 24`;E.ss[l].p.set(B.o[0],B.o[1],B.o[2]+B.w/2+.34);
+    for(let r=0;r<B.n;r++)for(let c=0;c<B.n;c++){const v=M[r*B.n+c],hit=E.cv>=cfg.layers-l+.3&&r>=R[0]&&c>=R[1]&&r<R[0]+R[2]&&c<R[1]+R[2],h=.03+(l?.3:.14)*v,p=at(B,r,c);E.sk.setMatrixAt(n,M4.makeScale(s*.9,h,s*.9).setPosition(p.x,p.y,p.z));if(top&&hit)c0.set(MINT);else{c0.set(magC(.9*v));if(!hit)c0.multiplyScalar(.5);else if(v<.05)c0.set(0x2B527A)}E.sk.setColorAt(n,c0);a.push([l,r,c]);n++}}
+  E.sk.count=n;E.si=a;E.sk.instanceMatrix.needsUpdate=true;E.sk.instanceColor.needsUpdate=true;putCone();
+}
+function putCone(){                                                  // 光锥：最上面一格，往下一层一层张开
+  const L=cfg.layers;let k=0,P=null;for(let l=L;l>=0;l--){const u=clamp(E.cv-(L-l)+.7,0,1);if(u<=0)break;const B=SB(l),R=Q.B[l],r0=Math.max(0,R[0]),c0=Math.max(0,R[1]),r1=Math.min(B.n,R[0]+R[2]),c1=Math.min(B.n,R[1]+R[2]),T=rim(E.so,k,B,r0,c0,r1-r0,c1-c0,l?.36:.2,MINT,.05);k+=4;if(P)T.forEach((t,i)=>E.so.set(k++,P[i],P[i].clone().lerp(t,sm(u)),0x23A98A,.022));P=T}E.so.end(k);
+}
+/* 叠太深 */
+function drawDeep(){
+  const L=cfg.L,s=cfg.seen,w=DW/(L+1)*.7;let n=0,k=0;[Q.a,Q.b].forEach((A,j)=>{for(let l=0;l<=L;l++){const u=clamp(s-l+1,0,1),v=1-A[l]/1000,h=Math.max(.02,DH*v*sm(u));E.dp.setMatrixAt(n,M4.makeScale(w,h,.5).setPosition(dx(l),0,DZ[j]));c0.set(j?0x2FB893:0x6C93C9).multiplyScalar(.5+.6*v);if(l===Math.floor(s)&&s<L)c0.set(ICE);E.dp.setColorAt(n++,c0)}});E.dp.count=n;E.dp.instanceMatrix.needsUpdate=true;E.dp.instanceColor.needsUpdate=true;
+  const Y=l=>DH*(1-Q.b[l]/1000);for(let l=0;l<L;l++){if(s<l+.4)break;const a=V3(dx(l),Y(l)+.04,DZ[1]),b=V3(dx(l+1),Y(l+1)+.04,DZ[1]),m=a.clone().add(b).multiplyScalar(.5);m.y+=Math.min(.62,.24+DW/(L+1)*.7);const P=bez(a,m,b,9);for(let i=0;i<8;i++)E.da.set(k++,P[i],P[i+1])}E.da.end(k);
+  const l=clamp(s,0,L),f=Math.floor(l),g=Math.min(L,f+1),u=l-f;[Q.a,Q.b].forEach((A,j)=>{const v=1-(A[f]+(A[g]-A[f])*u)/1000,p=V3(dx(f)+(dx(g)-dx(f))*u,DH*v+.16+(j?.32*Math.sin(Math.PI*u):0),DZ[j]);E.db.set(j,p,j?MINT:0xA9CBF5);const e=E.dv[j];e.el.innerHTML=`认对 <b>${fmt(v*100,0)}%</b>`;e.p.copy(p).add(V3(TALL?clamp(-p.x,-.5,.5)*.4:0,.32,0))});E.db.end(2);
+  const st=L>20?10:5;E.dn.forEach((q,i)=>{const l=i*st;q.when=l<=L?null:()=>false;q.el.textContent=l?`第 ${l} 层`:'进门';q.p.set(dx(Math.min(l,L)),-.02,DZ[0]+(TALL?.42:.4))});for(let i=0;i<60;i++){const x=-DW/2+i*DW/60;E.dg.set(i,V3(x,DH*.1,DZ[0]+.3),V3(x+DW/110,DH*.1,DZ[0]+.3))}E.dg.end(60);
+}
+/* 楼越盖越高 */
+function drawTower(){
+  const g=E.gf,yr=cfg.yr;let n=0;E.tl.forEach(([i,f])=>{const u=clamp(g-i,0,1),fl=u*YEARS[i][2],on=f<fl;const w=TALL?.44:.86;E.tf.setMatrixAt(n,M4.makeScale(on?w:1e-4,on?FH*.74:1e-4,on?w:1e-4).setPosition(TX(i)-(TALL?.2:.35),f*FH+.01,0));c0.set(i===yr-1?0x8FC4F5:0x5B7BAA);if(f%10===9)c0.multiplyScalar(1.25);E.tf.setColorAt(n++,c0)});E.tf.instanceMatrix.needsUpdate=true;E.tf.instanceColor.needsUpdate=true;
+  E.te.set(i=>[i<Math.ceil(g-.001)?YEARS[i][1]*EH*clamp((g-i)*1.6,0,1):.01,i===yr-1?0xFF5C78:0xB8405A],E.snap||NV.RM||!!E.run);
+  YEARS.forEach((y,i)=>{const u=clamp(g-i,0,1),top=u*y[2]*FH,on=u>.02;E.ty[i].el.innerHTML=TALL?`<b>${String(y[0]).slice(2)} 年</b>`:`<b>${y[0]}</b><br>${y[3]}`;E.ty[i].el.style.color=i===yr-1?'#00F2A9':'';const a=E.tp[i],b=E.tq[i],s=E.pg.s[i];s.p.set(TX(i)-(TALL?.2:.35),top+.01,.05);s.dirty=true;s.kT=on?1:0;if(NV.RM||E.snap)s.k=s.kT;a.el.innerHTML=y[2]?`<b>${Math.round(u*y[2])}</b> 层`:'';a.p.set(TX(i)-(TALL?.2:.35),on&&y[2]?top+(TALL?.75:.9):-9,.05);b.el.innerHTML=`<span style="color:#FF9DB0">${y[1]}${TALL?'':'%'}</span>`;b.p.set(TX(i)+(TALL?.24:.55),on?y[1]*EH+.2:-9,.35)});
+}
+function draw(){
+  if(!X.S)return;if(cfg.sc!=='stack')E.sc.forEach(b=>b.visible=false);if(isPress())drawPress();else if(cfg.sc==='read')drawRead();else if(cfg.sc==='stack')drawStack();else if(cfg.sc==='deep')drawDeep();else{if(!E.run)E.gf=cfg.yr;drawTower()}
+}
+
+/* ---------- 动画 ---------- */
+const SPOTS=()=>{const m=Q.m,f=t=>m.findIndex((v,i)=>t(v,cut(Q.img,24,Math.floor(i/22),i%22),i)),mn=Math.min(...m),mx=Math.max(...m);return [f(v=>v===mx),f((v,p)=>p.every(q=>!q)),f((v,p,i)=>p.every(q=>q)&&i>120),f(v=>v===mn),m.lastIndexOf(mx),DEF.at].filter(i=>i>=0)};
+const WALK=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1],[0,2],[2,2],[2,-2],[-2,-2],[-2,2],[1,1]],LINKS=[[9,7],[9,9],[9,11],[9,13],[13,13],[16,9],[4,8],[9,7]];
+// 每个动画：f(过了几秒) 改设置，返回 true 就是放完了。steps 是一拍一拍的，从头到尾各停多久
+const beat=(n,d,f)=>{let k=-1;return t=>{const i=Math.min(n-1,Math.floor(t/d));if(i!==k){k=i;f(i);recalc();X.refresh();}return t>=(n-1)*d+.4}};
+const RUN={
+  tour:()=>{const L=[0,1,2,3,4,6,7,8,9,5];return beat(10,1.75,i=>{cfg.d=L[i];recalc();sparks(.15)})},
+  poke:()=>{const L=SPOTS();return beat(L.length,1.35,i=>cfg.at=L[i])},
+  sweep:()=>t=>{const n=Math.min(484,Math.floor(484*Math.min(1,t/8.5)));if(n!==cfg.n){cfg.n=n;cfg.at=Math.max(0,n-1);recalc();X.refresh()}return n>=484},
+  link:()=>beat(LINKS.length,.8,i=>cfg.at=LINKS[i][0]*22+LINKS[i][1]),
+  stroll:()=>beat(WALK.length,.85,i=>{[cfg.dr,cfg.dc]=WALK[i];cfg.deg=0}),
+  climb:()=>t=>{E.cv=t/1.05;const l=Math.floor(E.cv+.7);if(l!==E.cq){E.cq=l;drawStack()}else putCone();return E.cv>=cfg.layers+.4},
+  march:()=>t=>{cfg.seen=Math.min(cfg.L,cfg.L*Math.min(1,t/7));const f=Math.floor(cfg.seen);drawDeep();if(f!==E.dq){E.dq=f;ui();$('#status').innerHTML=status()}return cfg.seen>=cfg.L},
+  grow:()=>t=>{const D=[.7,.7,1.1,1.1,1.5,4.2];let g=0,s=t;for(let i=0;i<6&&s>0;i++){g=i+Math.min(1,s/D[i]);s-=D[i]}E.gf=Math.max(.02,g);const y=Math.min(6,Math.ceil(E.gf));if(y!==cfg.yr){cfg.yr=y;X.refresh()}drawTower();return E.gf>=6},
+  train:()=>{E.sch=school(1);cfg.live={n:0,p:E.sch.p};let u=-1,e=-1;return t=>{const S=E.sch,go=Math.min(1000,Math.floor(t/11*1000)),b=performance.now();while(S.n<go&&performance.now()-b<14)S.step();cfg.live={n:S.n,p:S.p};const q=Math.floor(t/.22);if(q!==u){u=q;if(S.n)cfg.d=Math.max(10,LEARN[S.last]);const f=Math.floor(S.n/50);recalc();if(f!==e){e=f;X.refresh(true)}else X.refresh()}if(S.n>=1000){cfg.d=5;return true}return false}}
+};
+const ENDS={tour:()=>cfg.d=5,sweep:()=>{cfg.n=484},stroll:()=>{cfg.dr=1;cfg.dc=1},climb:()=>E.cv=9,march:()=>cfg.seen=cfg.L,grow:()=>{cfg.yr=6;E.gf=6},train:()=>{cfg.live=null;cfg.d=5},poke:()=>{},link:()=>{}},STARTS={sweep:()=>{cfg.n=0;cfg.at=0},climb:()=>{E.cv=-1;E.cq=-9},march:()=>{cfg.seen=0;E.dq=-1},grow:()=>{cfg.yr=1;E.gf=.02},train:()=>{cfg.live={n:0,p:fresh(1)};cfg.k=-1}};
+function launch(name,wait=.9){E.run=null;if(!name)return;if(NV.RM||!X.S){ENDS[name]();recalc();X.refresh(true);return}if(STARTS[name])STARTS[name]();recalc();E.run={name,s:NV.clock()+wait,f:null};X.refresh(true)}
+function frame(now,dt){
+  if(!Q)return;if(E.run&&now>=E.run.s){const r=E.run;if(!r.f)r.f=RUN[r.name]();if(r.f(now-r.s)){E.run=null;ENDS[r.name]();recalc();X.refresh(true)}}
+  const k=Math.min(1,dt*(E.run&&E.run.name==='sweep'?30:7));if(isPress()){const d=[Q.r-E.sp[0],Q.c-E.sp[1]];if(E.run&&E.run.name==='sweep'&&Math.abs(d[1])>9)E.sp=[Q.r,Q.c];else E.sp=E.sp.map((v,i)=>Math.abs(d[i])<.002?[Q.r,Q.c][i]:v+d[i]*k);putStamp()}
+  else if(cfg.sc==='read'){let m=0;for(let i=0;i<K;i++){const d=E.wt[i]-E.wv[i];m=Math.max(m,Math.abs(d));E.wv[i]+=d*k}if(m>.002||E.wd){putMeters();E.wd=m>.002}}
+}
+
+/* ---------- 指一指、拖一拖 ---------- */
+const on=B=>e=>{const p=PG.hit(X.S,e,B.o[1]+.12);return p&&cellOf(B,p)},wallAt=e=>{if(!X.S.visible('set'))return -1;const h=X.S.pick(e,[E.wp]);return h?h.instanceId:-1};
+function hover(e){
+  const S=X.S;if(!Q)return null;
+  if(isPress()){let q=on(PIC)(e);if(q)return {html:`第 ${q[0]+1} 行、第 ${q[1]+1} 列：<b>${Q.img[q[0]*24+q[1]]}</b>`};if(S.visible('map')&&(q=on(MAP)(e))){const k=q[0]*22+q[1];return k<cfg.n?{html:`图章盖在第 ${q[0]+1} 行、第 ${q[1]+1} 列<br>加起来 <b>${sg(Q.m[k]).replace('+','')}</b>`}:null}return null}
+  if(cfg.sc==='read'){const k=wallAt(e);if(k>=0){const w=[...Array(10).keys()].map(j=>Q.p.W[k*10+j]),b=best(w),l=best(w.map(v=>-v));return {html:`第 ${k+1} 枚图章：替 <b>${b}</b> 说话，最反对 <b>${l}</b><br>这张图上最像的地方：<b>${F2(Q.o.m[k])}</b>`}}
+    let q=on(DESK)(e);if(q)return {html:`这一格有多黑：<b>${F2(Q.x[q[0]*H+q[1]])}</b>`};if(S.visible('resp')&&(q=on(RESP)(e))){const k=focus()[0];return {html:`第 ${k+1} 枚图章盖在这儿：<b>${F2(Q.all[(q[0]*H+q[1])*K+k])}</b>`}}
+    for(const [n,g,P,t] of [['an','ans',Q.P,'图章网络'],['ol','old',Q.lp,'直接画线']])if(S.visible(g)){const h=S.pick(e,[E[n].mesh]);if(h)return {html:`${t}：是 ${h.instanceId} 的把握 <b>${pc(P[h.instanceId],1)}</b>`}}return null}
+  if(cfg.sc==='stack'){const h=S.pick(e,[E.sk]);if(h){const [l,r,c]=E.si[h.instanceId];return {html:`${l?`第 ${l} 层`:'原图'}，第 ${r+1} 行、第 ${c+1} 列`+(l?`<br>一格看得见原图 <b>${view((cfg.pool?'cp':'c').repeat(l))} × ${view((cfg.pool?'cp':'c').repeat(l))}</b>`:'')}}return null}
+  if(cfg.sc==='deep'){const h=S.pick(e,[E.dp]);if(h){const j=h.instanceId>cfg.L?1:0,l=h.instanceId-j*(cfg.L+1);return l<=cfg.seen?{html:`${j?'抄近路':'一层接一层'}，${l?`第 ${l} 层`:'进门的时候'}<br>还认得对 <b>${pc(1-(j?Q.b:Q.a)[l]/1000,1)}</b>`}:null}return null}
+  const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,.4));if(p){const i=Math.round(p.x/(TX(1)-TX(0))+2.5);if(i>=0&&i<cfg.yr&&p.y>-.2){const y=YEARS[i];return {html:`${y[0]} 年：${y[3]}${y[2]?`，<b>${y[2]}</b> 层`:''}<br>猜五个都没中 <b>${y[1]}%</b>`}}}return null;
+}
+function hands(S){
+  const el=S.renderer.domElement;PG.drag(S,{pick:e=>{if(isPress()){const q=on(PIC)(e);return q&&(X.is(1)||X.is(2)||X.is(3)||X.is('carve'))?{t:'pic'}:null}if(cfg.sc==='read'&&!X.is(4)&&!cfg.mix){const q=on(DESK)(e);return q?{t:'desk',q,a:[cfg.dr,cfg.dc]}:null}return null},start:(h,e)=>{halt();if(h.t==='pic'){if(X.is(2)||X.is('carve'))cfg.n=484;carry(h,e)}else{cfg.deg=0;recalc();X.refresh()}},move:(h,e)=>carry(h,e),end:()=>X.refresh(true)});
+  const carry=(h,e)=>{const B=h.t==='pic'?PIC:DESK,p=PG.hit(S,e,.2);if(!p)return;const c=(p.x-B.o[0]+B.w/2)/B.w*B.n,r=(p.z-B.o[2]+B.w/2)/B.w*B.n;if(h.t==='pic'){const k=clamp(Math.floor(r)-1,0,21)*22+clamp(Math.floor(c)-1,0,21);if(k!==cfg.at){cfg.at=k;recalc();X.refresh()}}else{const u=clamp(h.a[0]+Math.round(r-h.q[0]-.5),-2,2),v=clamp(h.a[1]+Math.round(c-h.q[1]-.5),-2,2);if(u!==cfg.dr||v!==cfg.dc){cfg.dr=u;cfg.dc=v;recalc();X.refresh()}}};
+  let d=null;el.addEventListener('pointerdown',e=>{d=e.button>0?null:{x:e.clientX,y:e.clientY,t:NV.clock()}});el.addEventListener('pointerup',e=>{if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>6||NV.clock()-d.t>.6)return;
+    if(cfg.sc==='read'){const k=wallAt(e);if(k>=0){halt();cfg.k=cfg.k===k?-1:k;recalc();X.refresh(true);sparks()}}else if(isPress()&&S.visible('map')){const q=on(MAP)(e);if(q){halt();cfg.n=484;cfg.at=q[0]*22+q[1];recalc();X.refresh(true)}}
+    else if(cfg.sc==='stack'){const h=S.pick(e,[E.sk]);if(h){const [l,r,c]=E.si[h.instanceId];if(l===cfg.layers){halt();cfg.cell=r*Q.n[l]+c;recalc();E.cv=9;X.refresh(true)}}}else if(cfg.sc==='tower'){const p=PG.hit(S,e,0,V3(0,0,1),V3(0,0,.4));if(p){const i=Math.round(p.x/(TX(1)-TX(0))+2.5);if(i>=0&&i<6){halt();cfg.yr=i+1;recalc();X.refresh(true)}}}});
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  const mv=anim&&!NV.RM&&!!X.S;E.run=null;Object.assign(cfg,DEF,{live:null},s.cfg);if(cfg.sc==='deep')cfg.seen=cfg.L;recalc();E.snap=!anim;E.cv=9;E.gf=cfg.yr;E.go=mv&&s.run?[s.run,intro?1.6:1.15]:null;if(s.run&&!mv){ENDS[s.run]();recalc()}
+}
+const X=PG.lesson({n:'b2',steps:STEPS,exps:EXPS,base:['pic','desk','set','stack','deep','tower'],delay:g=>({calc:.25,map:.2,net:.3,resp:.15,ans:.3,old:.35,wire:.45})[g]||0,groups:['pic','stamp','calc','map','net','desk','set','cls','resp','ans','old','wire','stack','deep','tower'],build,enter,draw,ui,code,two,own,inset,after:()=>{const g=E.go;E.go=null;draw();E.snap=false;if(g)launch(...g)},stop:()=>{E.run=null}});
+recalc();X.start();
+
+/* ---------- 控件 ---------- */
+const halt=()=>{X.clear();const r=E.run;E.run=null;if(r&&r.name==='train'){cfg.live=null;cfg.d=5}if(cfg.sc==='stack')E.cv=9;if(cfg.sc==='tower')E.gf=cfg.yr;if(r&&r.name==='sweep')cfg.n=484},put=f=>{halt();f();recalc();X.refresh(true)},fly=()=>{if(X.S)X.S.fly(X.sc().cam())};let hard=0;
+const HARD=()=>keep('hard',()=>EXAM.filter(i=>best(look(NET,board(XX[i])).z)!==YY[i]));
+const DO={tour:()=>{halt();launch('tour',.1)},hard:()=>put(()=>{const L=HARD();cfg.d=L[hard++%L.length];cfg.k=-1}),poke:()=>{halt();launch('poke',.1)},sweep:()=>{halt();launch('sweep',.4)},mv:()=>put(()=>cfg.mv=1-cfg.mv),train:()=>{halt();launch('train',.6)},done:()=>put(()=>{cfg.live=null;cfg.d=5}),stroll:()=>{halt();launch('stroll',.1)},home:()=>put(()=>{cfg.dr=cfg.dc=cfg.deg=0}),climb:()=>{halt();launch('climb',.2)},march:()=>{halt();launch('march',.3)},grow:()=>{halt();launch('grow',.3)},
+  one9:()=>put(()=>cfg.w=Array(9).fill(1)),clear:()=>put(()=>cfg.w=Array(9).fill(0)),foot:()=>put(()=>cfg.w=[1,1,1,1,1,1,-1,-1,-1]),mix:()=>put(()=>cfg.mix=1-cfg.mix)};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.do)DO[d.do]();else if(d.d)put(()=>{cfg.d=+d.d;cfg.live=null;cfg.k=-1}),sparks(.1);else if(d.st)put(()=>{if(X.is('carve')){cfg.w=STAMP[d.st].slice()}else{cfg.st=d.st;cfg.w=null}});else if(d.full)put(()=>cfg.full=+d.full);else if(d.layers)put(()=>{cfg.layers=+d.layers;const n=cntOf()[cfg.layers];cfg.cell=Math.floor(n/2)*n+Math.floor(n/2)}),fly();else if(d.pool)put(()=>{cfg.pool=+d.pool;const n=cntOf()[cfg.layers];cfg.cell=Math.floor(n/2)*n+Math.floor(n/2)}),fly();else if(d.l)put(()=>{cfg.L=+d.l;cfg.seen=cfg.L});else if(d.yr)put(()=>cfg.yr=+d.yr);else if(d.c)put(()=>{const w=W3().slice(),i=+d.c;w[i]=w[i]===0?1:w[i]===1?-1:0;cfg.w=w});else if(d.deg)put(()=>{cfg.deg=+d.deg;cfg.dr=cfg.dc=0})});
+const slide=(id,f)=>$(id).addEventListener('input',e=>{halt();f(+e.target.value);recalc();X.refresh()});
+slide('#sR',v=>{if(isPress())cfg.at=v*22+Q.c;else{cfg.dr=v-2;cfg.deg=0}});slide('#sC',v=>{if(isPress())cfg.at=Q.r*22+v;else{cfg.dc=v-2;cfg.deg=0}});slide('#sT',v=>{cfg.deg=v;cfg.dr=cfg.dc=0});slide('#sP',v=>{if(isPress()){cfg.n=v;cfg.at=Math.max(0,v-1)}else if(cfg.sc==='deep')cfg.seen=v;else if(cfg.sc==='tower')cfg.yr=v+1});
+window.MLb2={cfg,STAMP,PENG,HUMAN,NET,LINE,NET2,LEARN,EXAM,XX,YY,HIST,SCORE,MAPS,TURNS,DEEP,YEARS,EX,press,move,cut,board,spin,mixed,look,straight,soft,best,wrong,papers,school,fresh,view,stack,tell,get Q(){return Q},get code(){return $('#code').dataset.src},get S(){return X.S},E,X,at,finish:()=>{halt();const r=X.sc().run;if(r)ENDS[r]();recalc();X.refresh(true)}};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

@@ -11,3 +11,6 @@
 
 - 数据集：Alpaydin E, Kaynak C (1998). Optical Recognition of Handwritten Digits. UCI Machine Learning Repository. doi:10.24432/C50P49 ，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 这里是其中的测试集，和 scikit-learn 的 `load_digits` 一样，只换了写法，数没有改
+
+`strokes.txt` 是支线2练好的 3,198 个数，一行一个：图章网络 874 个（24 枚 5 × 5 的图章、24 个常数、24 × 10 的合成表、10 个常数），直接画线 1,450 个（144 × 10，再加 10 个常数），打乱格子以后重新练的图章网络 874 个。
+`strokes.js` 是同一份，给页面用。都是拿上面的手写数字练出来的，怎么练的在 `ref/branch2.py`。
